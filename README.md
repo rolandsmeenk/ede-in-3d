@@ -4,7 +4,7 @@ Explore Ede, the Netherlands, in a 3D browser game built around its real streets
 
 **[Play Ede in 3D](https://rolandsmeenk.github.io/ede-in-3d/)**
 
-![Oude Kerk rising above the rooftops of Ede town centre](assets/screenshots/oude-kerk.webp)
+![Oude Kerk in warm autumn light with Raadhuis Ede in the background](assets/screenshots/oude-kerk.webp)
 
 ## Find your way around Ede
 

@@ -18,6 +18,7 @@ import { buildFacadeMaskAtlasIncrementally, createFacadeMaskTextures, createBagF
 import { EDE_BUILDING_BASES } from './ede-building-bases.js';
 import { edeFacadeAt, isEdeShed } from './ede-neighbourhood-facades.js';
 import { windowLightKey } from './ede-window-lights.js';
+import { edeRoofProfileAt, edeRoofProfileCandidatesAt, loadEdeRoofProfiles } from './ede-roof-profiles.js';
 
 export { projectEcefToScene };
 
@@ -272,7 +273,7 @@ function linearColor(hex) {
   return new THREE.Color(hex).toArray();
 }
 
-function* colorBagRoofs(geometry, featureIds, roofColors, useAerial) {
+function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAerial) {
   const { position, buildingHeight } = geometry.attributes;
   const positions = position.array, heights = buildingHeight.array;
   const index = geometry.index;
@@ -286,7 +287,8 @@ function* colorBagRoofs(geometry, featureIds, roofColors, useAerial) {
     const ux = positions[b] - positions[a], uy = heights[ib] - heights[ia], uz = positions[b + 2] - positions[a + 2];
     const vx = positions[c] - positions[a], vy = heights[ic] - heights[ia], vz = positions[c + 2] - positions[a + 2];
     const area = uz * vx - ux * vz;
-    const horizontalNormal = Math.hypot(uy * vz - uz * vy, ux * vy - uy * vx);
+    const crossX = uy * vz - uz * vy, crossZ = ux * vy - uy * vx;
+    const horizontalNormal = Math.hypot(crossX, crossZ);
     const id = Math.round(featureIds.getX(ia));
     const roof = area > 0.35 * Math.hypot(horizontalNormal, area)
       && Math.max(heights[ia], heights[ib], heights[ic]) > 0.25
@@ -298,41 +300,74 @@ function* colorBagRoofs(geometry, featureIds, roofColors, useAerial) {
     }
     if (!roof) continue;
     if (!roofs.has(id)) roofs.set(id, []);
-    roofs.get(id).push({ i, a, b, c, area, kind });
+    const profile = roofProfiles.get(id);
+    let profileStyle;
+    const pitch = Math.atan2(horizontalNormal, Math.abs(area)) * 180 / Math.PI;
+    if (profile && pitch >= profile.scope.minimum_pitch_degrees && pitch <= profile.scope.maximum_pitch_degrees) {
+      const normalLength = Math.hypot(horizontalNormal, area);
+      const directionX = crossX * Math.sign(area) / normalLength;
+      const directionZ = crossZ * Math.sign(area) / normalLength;
+      const normalY = Math.abs(area) / normalLength;
+      if (profile.pattern === 'tile_courses') {
+        const axisLength = Math.hypot(directionX, directionZ);
+        const axisX = directionX / axisLength, axisZ = directionZ / axisLength;
+        const slope = (directionX * axisX + directionZ * axisZ) / Math.max(normalY, 1e-4);
+        const spacing = profile.course_spacing_m / Math.sqrt(1 + slope * slope);
+        profileStyle = [1, axisX / spacing, axisZ / spacing, profile.strength];
+      } else if (profile.pattern === 'corrugated_sheet' && profile.rib_direction_xz) {
+        const [ribX, ribZ] = profile.rib_direction_xz;
+        const axisLength = Math.hypot(ribX, ribZ);
+        const axisX = -ribZ / axisLength, axisZ = ribX / axisLength;
+        const slope = (directionX * axisX + directionZ * axisZ) / Math.max(normalY, 1e-4);
+        const spacing = profile.rib_spacing_m / Math.sqrt(1 + slope * slope);
+        profileStyle = [2, axisX / spacing, axisZ / spacing, profile.strength];
+      }
+    }
+    roofs.get(id).push({ i, a, b, c, area, kind, profileStyle });
   }
   const colors = geometry.attributes.color.array;
+  const profileStyles = new Float32Array(position.count * 4);
+  geometry.setAttribute('roofSurfaceStyle', new THREE.BufferAttribute(profileStyles, 4));
   const splits = new Map();
   let roofIndices;
+  const appliedProfiles = new Map();
   for (const [id, triangles] of roofs) {
     yield;
     const aerialTint = useAerial && triangles.some(triangle => triangle.kind === 1)
       ? estimateRoofColor(triangles, positions) : null;
-    for (const { i, a, b, c, kind } of triangles) {
+    for (const { i, a, b, c, kind, profileStyle } of triangles) {
       const tint = kind === 4 ? roofColors.get(id) : aerialTint;
-      if (!tint) continue;
+      if (!tint && !profileStyle) continue;
+      if (profileStyle) appliedProfiles.set(id, (appliedProfiles.get(id) ?? 0) + 1);
       const vertices = [a / 3, b / 3, c / 3];
       for (let corner = 0; corner < 3; corner++) {
         const vertex = vertices[corner];
-        if (!uses || uses[vertex] === kind) {
-          colors.set(tint, vertex * 3);
-          continue;
+        if (uses && (uses[vertex] !== kind || profileStyle)) {
+          roofIndices ??= Uint32Array.from(index.array);
+          const styleKey = profileStyle ? profileStyle.map(value => value.toFixed(4)).join(',') : 'plain';
+          const key = vertex + '/' + kind + '/' + styleKey;
+          if (!splits.has(key)) splits.set(key, {
+            source: vertex, vertex: position.count + splits.size, tint, profileStyle,
+          });
+          roofIndices[i + corner] = splits.get(key).vertex;
+        } else {
+          if (tint) colors.set(tint, vertex * 3);
+          if (profileStyle) profileStyles.set(profileStyle, vertex * 4);
         }
-        // Keep the tile indexed where both sides of an edge use the same finish.
-        roofIndices ??= Uint32Array.from(index.array);
-        const key = vertex * 2 + Number(kind === 4);
-        if (!splits.has(key)) splits.set(key, { source: vertex, vertex: position.count + splits.size, tint });
-        roofIndices[i + corner] = splits.get(key).vertex;
       }
     }
   }
+  geometry.userData.roofProfileApplications = [...appliedProfiles].map(([id, triangleCount]) => ({ id, triangleCount }));
   if (roofIndices) {
     const vertexCount = position.count + splits.size;
     for (const [name, { array, itemSize, normalized }] of Object.entries(geometry.attributes)) {
       yield;
       const expanded = new array.constructor(vertexCount * itemSize);
       expanded.set(array);
-      for (const { source, vertex, tint } of splits.values()) {
-        const values = name === 'color' ? tint : array.subarray(source * itemSize, (source + 1) * itemSize);
+      for (const { source, vertex, tint, profileStyle } of splits.values()) {
+        const values = name === 'color' && tint ? tint
+          : name === 'roofSurfaceStyle' && profileStyle ? profileStyle
+            : array.subarray(source * itemSize, (source + 1) * itemSize);
         expanded.set(values, vertex * itemSize);
       }
       geometry.setAttribute(name, new THREE.BufferAttribute(expanded, itemSize, normalized));
@@ -340,6 +375,40 @@ function* colorBagRoofs(geometry, featureIds, roofColors, useAerial) {
     geometry.setIndex(new THREE.BufferAttribute(vertexCount > 65536 ? roofIndices : Uint16Array.from(roofIndices), 1));
   }
   return geometry;
+}
+
+function* inferBagRoofShapes(position, featureIds, index, positions, baseByBuilding, candidates) {
+  const directions = new Map();
+  const triangleCount = index?.count ?? position.count;
+  for (let i = 0; i + 2 < triangleCount; i += 3) {
+    if (i % 1536 === 0) yield;
+    const ia = index ? index.getX(i) : i;
+    const ib = index ? index.getX(i + 1) : i + 1;
+    const ic = index ? index.getX(i + 2) : i + 2;
+    const seed = Math.round(featureIds.getX(ia));
+    const profiles = candidates.get(seed);
+    if (!profiles || Math.round(featureIds.getX(ib)) !== seed || Math.round(featureIds.getX(ic)) !== seed) continue;
+    const a = ia * 3, b = ib * 3, c = ic * 3;
+    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
+    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
+    const area = uz * vx - ux * vz;
+    const crossX = uy * vz - uz * vy, crossZ = ux * vy - uy * vx;
+    const horizontal = Math.hypot(crossX, crossZ), normalLength = Math.hypot(horizontal, area);
+    const pitch = Math.atan2(horizontal, Math.abs(area)) * 180 / Math.PI;
+    const ground = baseByBuilding.get(seed);
+    const high = Math.max(positions[a + 1] - ground, positions[b + 1] - ground, positions[c + 1] - ground);
+    if (!(area > 0.35 * normalLength && high > 0.25) || pitch < 18 || pitch > 80) continue;
+    const angle = Math.atan2(crossZ * Math.sign(area), crossX * Math.sign(area));
+    if (!directions.has(seed)) directions.set(seed, []);
+    const known = directions.get(seed);
+    if (!known.some(existing => Math.abs(Math.atan2(Math.sin(existing - angle), Math.cos(existing - angle))) < 0.25)) {
+      known.push(angle);
+    }
+  }
+  return new Map([...directions].flatMap(([seed, angles]) => {
+    const shape = angles.length === 2 ? 'gabled' : angles.length >= 3 && angles.length <= 5 ? 'hipped' : null;
+    return shape ? [[seed, shape]] : [];
+  }));
 }
 
 function* correctedBagBases(gltf, matrix, tables, meshes, project, prepared) {
@@ -380,7 +449,8 @@ export function bakeTile(...args) {
   return finishBagWork(bakeTileChunks(...args));
 }
 
-function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, yearTables, project, limitToMunicipality, ownershipTables, prepared) {
+function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, yearTables, roofProfileData,
+  project, limitToMunicipality, ownershipTables, prepared) {
   const geometries = [];
   const useAerial = getAerialColors();
   mappedRoofs ??= mappedRoofIndex();
@@ -404,7 +474,20 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
       const { positions, normals, colors, baseByBuilding, extents } = prepared?.get(o) ??
         (yield* projectBagMesh(pos, nor, fid, full, project, limitToMunicipality, bases?.projected.get(o)));
       const c = new THREE.Color();
-      const facades = new Map(), roofColors = new Map(), omitted = new Set();
+      const facades = new Map(), roofColors = new Map(), roofSurfaceProfiles = new Map(), omitted = new Set();
+      const profileCandidates = new Map();
+      if (fid && roofProfileData) for (const [seed, { minX, maxX, minZ, maxZ, top }] of extents) {
+        if (municipality?.get(seed) === -1 || excluded?.has(seed)) continue;
+        const footprint = mappedRoofAt((minX + maxX) / 2, (minZ + maxZ) / 2);
+        const candidates = edeRoofProfileCandidatesAt(roofProfileData, {
+          x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, height: top - baseByBuilding.get(seed),
+          kind: footprint?.source?.kind, osmId: footprint?.osmId ?? footprint?.source?.id,
+        });
+        if (candidates?.length) profileCandidates.set(seed, candidates);
+      }
+      const profileRoofShapes = profileCandidates.size
+        ? yield* inferBagRoofShapes(pos, fid, src.index, positions, baseByBuilding, profileCandidates)
+        : new Map();
       for (const [seed, { minX, maxX, minZ, maxZ, top }] of extents) {
         const side = municipality?.get(seed);
         if (side === -1 || (side !== 1 && limitToMunicipality && !playableBoundsCovered(minX, minZ, maxX, maxZ))) {
@@ -426,6 +509,13 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         if (style) facades.set(seed, { x, z, layout: style.layout, windowKey: windowLightKey(footprint?.source, x, z),
           rgb: c.setHex(style.color).toArray(), planes: new Map() });
         if (style?.roofColor) roofColors.set(seed, c.setHex(style.roofColor).toArray());
+        const roofProfile = edeRoofProfileAt(roofProfileData, {
+          x, z, height: top - baseByBuilding.get(seed),
+          kind: footprint?.source?.kind,
+          roofShape: profileRoofShapes.get(seed) ?? footprint?.source?.roofShape,
+          osmId: footprint?.osmId ?? footprint?.source?.id,
+        });
+        if (roofProfile) roofSurfaceProfiles.set(seed, roofProfile);
       }
       let kept;
       if (!fid && omitted.has(0)) continue;
@@ -530,13 +620,15 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
       g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       g.setAttribute('buildingHeight', new THREE.BufferAttribute(relativeHeights, 1));
+      g.setAttribute('roofSurfaceStyle', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
       g.setAttribute('edeFacadeLayout', new THREE.BufferAttribute(facadeLayouts, 4));
       g.setAttribute('edeFacadeBay', new THREE.BufferAttribute(facadeBays, 3));
       if (indices) {
         const IndexArray = count > 65535 ? Uint32Array : Uint16Array;
         g.setIndex(new THREE.BufferAttribute(IndexArray.from(indices), 1));
       }
-      if (fid && (useAerial || roofColors.size)) yield* colorBagRoofs(g, fid, roofColors, useAerial);
+      if (fid && (useAerial || roofColors.size || roofSurfaceProfiles.size))
+        yield* colorBagRoofs(g, fid, roofColors, roofSurfaceProfiles, useAerial);
       if (fid && facadeFeatures?.size) {
         const applied = yield* applyBagFacadeChunks(g, fid, facadeFeatures, groundByBuilding, atlas, projectFacadeUv, linearColor);
         if (applied) g.userData.facades = applied;
@@ -609,7 +701,7 @@ function disposeFacadeAtlas(atlas) {
   atlas?.palette.dispose();
 }
 
-async function bagGeometry(gltf, facades, tile, stillWanted = () => true, pacing, replacementBagIds, worker) {
+async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = () => true, pacing, replacementBagIds, worker) {
   let features, atlas;
   const excluded = landmarkBagExclusions(tile.bounds);
   for (const id of replacementBagIds ?? []) excluded.set(id, true);
@@ -663,7 +755,8 @@ async function bagGeometry(gltf, facades, tile, stillWanted = () => true, pacing
       disposeFacadeAtlas(atlas);
       return null;
     }
-    const work = bakeTileChunks(gltf, matrix, atlas ? features : null, atlas, bases, exclusions, years, projectBagVertex,
+    const work = bakeTileChunks(gltf, matrix, atlas ? features : null, atlas, bases, exclusions, years, roofProfileData,
+      projectBagVertex,
       limitToMunicipality, ownershipTables, prepared);
     const geometries = pacing ? await finishBagWorkIncrementally(work, stillWanted, pacing) : finishBagWork(work);
     if (!geometries) {
@@ -683,14 +776,29 @@ async function bagGeometry(gltf, facades, tile, stillWanted = () => true, pacing
 
 function addBagGeometry(group, geometries, material, detailedMaterial) {
   const matched = new Set();
-  let recesses = 0;
+  const profiledBuildings = new Set();
+  let recesses = 0, profileTriangles = 0;
   for (const geometry of geometries) {
+    for (const profile of geometry.userData.roofProfileApplications ?? []) {
+      profiledBuildings.add(profile.id);
+      profileTriangles += profile.triangleCount;
+    }
     const detail = geometry.userData.facades;
     if (detail) {
       for (const wall of detail.matched) matched.add(wall);
       recesses += detail.recesses;
       delete geometry.userData.facades;
       // Keep detailed façades within WebGPU's eight vertex buffer slots.
+      const { buildingHeight: height, roofSurfaceStyle: roofStyle } = geometry.attributes;
+      const surfaceData = new Float32Array(height.count * 5);
+      for (let i = 0; i < height.count; i++) {
+        const offset = i * 5;
+        surfaceData[offset] = height.getX(i);
+        surfaceData.set([roofStyle.getX(i), roofStyle.getY(i), roofStyle.getZ(i), roofStyle.getW(i)], offset + 1);
+      }
+      const surfaceBuffer = new THREE.InterleavedBuffer(surfaceData, 5);
+      geometry.setAttribute('buildingHeight', new THREE.InterleavedBufferAttribute(surfaceBuffer, 1, 0));
+      geometry.setAttribute('roofSurfaceStyle', new THREE.InterleavedBufferAttribute(surfaceBuffer, 4, 1));
       const { edeFacadeLayout: layout, edeFacadeBay: bay } = geometry.attributes;
       const interleaved = new THREE.InterleavedBuffer(new Float32Array(layout.count * 7), 7);
       const data = interleaved.array;
@@ -711,14 +819,24 @@ function addBagGeometry(group, geometries, material, detailedMaterial) {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   }
-  return { walls: matched.size, observed: [...matched].filter(wall => wall.status === 'observed').length, recesses };
+  return {
+    walls: matched.size,
+    observed: [...matched].filter(wall => wall.status === 'observed').length,
+    recesses,
+    roofProfileBuildings: profiledBuildings.size,
+    roofProfileTriangles: profileTriangles,
+  };
 }
 
 export async function loadBagBuildings(scene, { onProgress, concurrency = 4, fetchJson, loader, replacementBagIds } = {}) {
-  const [tiles, facades] = await Promise.all([
+  const [tiles, facades, roofProfileData] = await Promise.all([
     selectTileRecords({ fetchJson, boundary: true }),
     loadEdeFacades().catch(error => {
       console.warn('[facades] using procedural walls:', error.message);
+      return null;
+    }),
+    loadEdeRoofProfiles().catch(error => {
+      console.warn('[roof profiles] keeping existing roof treatment:', error.message);
       return null;
     }),
   ]);
@@ -727,13 +845,17 @@ export async function loadBagBuildings(scene, { onProgress, concurrency = 4, fet
   const group = new THREE.Group();
   group.name = 'bag3d-buildings';
   const material = createBagFacadeMaterial();
-  const stats = { walls: 0, observed: 0, recesses: 0, maskTextureBytes: 0, surfaceTextureBytes: 0 };
+  const stats = {
+    walls: 0, observed: 0, recesses: 0, roofProfileBuildings: 0, roofProfileTriangles: 0,
+    maskTextureBytes: 0, surfaceTextureBytes: 0,
+  };
   let surface, next = 0, done = 0;
   const worker = async () => {
     while (next < tiles.length) {
       const tile = tiles[next++];
       const gltf = await gltfLoader.loadAsync(tile.url);
-      const { geometries, atlas } = await bagGeometry(gltf, facades, tile, undefined, undefined, replacementBagIds);
+      const { geometries, atlas } = await bagGeometry(gltf, facades, roofProfileData, tile,
+        undefined, undefined, replacementBagIds);
       let detailedMaterial;
       if (atlas) {
         surface ??= createFacadeSurfaceTexture();
@@ -783,6 +905,7 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
   const stats = { catalogue: 0, requested: 0, completed: 0, evicted: 0, failed: 0, resident: 0, inFlight: 0,
     geometryBytes: 0, peakGeometryBytes: 0, sourceBytes: 0, coveredBuildings: 0, lastBuildMs: 0,
     maskTextureBytes: 0, surfaceTextureBytes: 0, facadeWalls: 0, observedWalls: 0, recesses: 0,
+    roofProfileBuildings: 0, roofProfileTriangles: 0,
     lastBuildSliceMs: 0, lastBuildYields: 0 };
   const gltfLoader = loader || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const worker = createBagWorker();
@@ -792,7 +915,7 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
   let lastDetailScale = 0;
   const material = createBagFacadeMaterial();
   const resident = new Map(), fetching = new Map(), buffered = new Map();
-  let tiles, facades, surface, desired = new Map(), enabled = true, disposed = false, building = false;
+  let tiles, facades, roofProfileData, surface, desired = new Map(), enabled = true, disposed = false, building = false;
   let catalogueRequested = false, generation = 0, buildingTile;
 
   function removeTile(tile) {
@@ -803,6 +926,8 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
     stats.facadeWalls -= record.measured.walls;
     stats.observedWalls -= record.measured.observed;
     stats.recesses -= record.measured.recesses;
+    stats.roofProfileBuildings -= record.measured.roofProfileBuildings;
+    stats.roofProfileTriangles -= record.measured.roofProfileTriangles;
     record.group.traverse(mesh => mesh.geometry?.dispose());
     record.group.removeFromParent();
     fallback?.replaceBuildings(record.covered, false);
@@ -827,6 +952,10 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
     });
     facades = loadEdeFacades().catch(error => {
       console.warn('[facades] using procedural walls:', error.message);
+      return null;
+    });
+    roofProfileData = loadEdeRoofProfiles().catch(error => {
+      console.warn('[roof profiles] keeping existing roof treatment:', error.message);
       return null;
     });
   }
@@ -904,7 +1033,8 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
       if (!loader) enableMeshoptWorker();
       const gltf = await gltfLoader.parseAsync(buffer, new URL('.', tile.url).href);
       if (!stillWanted()) return;
-      const appearance = await bagGeometry(gltf, await facades, tile, stillWanted, pacing, replacementBagIds, worker);
+      const appearance = await bagGeometry(gltf, await facades, await roofProfileData,
+        tile, stillWanted, pacing, replacementBagIds, worker);
       if (!appearance) return;
       ({ geometries, atlas } = appearance);
       const candidates = fallbackCandidates(geometries, fallback);
@@ -927,6 +1057,8 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
       }
       const tileGroup = new THREE.Group();
       const measured = addBagGeometry(tileGroup, geometries, material, detailedMaterial);
+      stats.roofProfileBuildings += measured.roofProfileBuildings;
+      stats.roofProfileTriangles += measured.roofProfileTriangles;
       tileGroup.updateMatrixWorld(true);
       group.add(tileGroup);
       fallback?.replaceBuildings(covered, true);

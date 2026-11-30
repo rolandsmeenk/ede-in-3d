@@ -323,8 +323,9 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
 
   const nextIndex = Uint32Array.from(input ?? { length: count }, (value, i) => input ? value : i);
   const extraIndex = [];
-  const added = { position: [], normal: [], color: [], buildingHeight: [], facadeUv: [], facadeStyle: [], facadeRelief: [] };
-  const customStride = { facadeUv: 3, facadeStyle: 3, facadeRelief: 2 };
+  const added = { position: [], normal: [], color: [], buildingHeight: [], roofSurfaceStyle: [],
+    facadeUv: [], facadeStyle: [], facadeRelief: [] };
+  const customStride = { roofSurfaceStyle: 4, facadeUv: 3, facadeStyle: 3, facadeRelief: 2 };
   const originalAttributes = Object.fromEntries(Object.entries(customStride).map(([name, stride]) =>
     [name, new Float32Array(originalCount * stride)]));
   const matched = [];
@@ -342,6 +343,7 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
       const id = originalCount + added.buildingHeight.length;
       added.position.push(...point); added.normal.push(...norm); added.color.push(...rgb);
       added.buildingHeight.push(height); added.facadeUv.push(...uv);
+      added.roofSurfaceStyle.push(0, 0, 0, 0);
       added.facadeStyle.push(...style); added.facadeRelief.push(...relief);
       addedWindowKeys.push(windowKey);
       return id;

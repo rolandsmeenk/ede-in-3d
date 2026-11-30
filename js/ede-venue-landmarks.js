@@ -130,9 +130,9 @@ export function buildVenue(name, survey, style, facade, entry) {
   const labels = [], masonry = [];
   const ground = Math.min(...survey.vertices.map(p => p[1]));
   const roof = Math.max(...survey.vertices.map(p => p[1]));
-  const addFace = (rings, color, amount) => {
+  const addFace = (rings, color, amount, roofStyle) => {
     const first = batch.vertices.length / 3;
-    batch.polygon(rings, color);
+    batch.polygon(rings, color, roofStyle);
     for (let i = first; i < batch.vertices.length / 3; i++) masonry[i] = amount;
   };
   const view = (index) => {
@@ -144,7 +144,8 @@ export function buildVenue(name, survey, style, facade, entry) {
   for (let index = 0; index < survey.faces.length; index++) {
     const [type, rings, frame] = view(index);
     if (type === 1) {
-      addFace(rings, style.roof(rings[0]), style.roofFinish?.(index) ?? 0);
+      addFace(rings, style.roof(rings[0]), style.roofFinish?.(index) ?? 0,
+        style.roofSurfaceStyles?.[index] ?? {});
       continue;
     }
     const color = style.wall(rings[0], frame);

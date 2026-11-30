@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedBox } from './vehicles.js';
 
-export const TRACTOR = { length: 4.8, width: 2.56, height: 3.22, axle: 1.43, mass: 6800, speed: 9 };
+export const TRACTOR = { length: 4.8, width: 2.56, height: 3.22, axle: 1.43, mass: 6800, speed: 9,
+  headlight: [0.28, 1.56], zFront: 2.19, lightRange: 40, lightIntensity: 700 };
 
 export const TRACTOR_PALETTES = [
   { name: 'John Deere', body: 0x367532, roof: 0x367532, rim: 0xe8bf36, accent: 0xe8bf36 },

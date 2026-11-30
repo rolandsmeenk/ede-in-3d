@@ -5,7 +5,8 @@ import { buildSteerableWheelGeo, createCarWheelMaterial } from './cars.js';
 import { mirrorSection, roundedBox } from './vehicles.js';
 
 export const AMBULANCE = {
-  length: 6.08, width: 2.32, height: 2.85, axle: 1.85, mass: 3300, speed: 16.7
+  length: 6.08, width: 2.32, height: 2.85, axle: 1.85, mass: 3300, speed: 16.7,
+  headlight: [0.713, 1.015], zFront: 2.926, lightRange: 44, lightIntensity: 700
 };
 
 const WHEEL_RADIUS = 0.365;

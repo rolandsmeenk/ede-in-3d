@@ -153,8 +153,9 @@ function setupSceneCulling(scene, roots, shadow = null) {
   // 1. Small props & pre-chunked decals: chunked & distance culled
   const chunkable = [];
   const largeMeshes = [];
-  const pushCulled = (mesh, sphere, cullDist) => {
+  const pushCulled = (mesh, sphere, cullDist, nightCullDist = cullDist) => {
     const maxDist = cullDist + sphere.radius;
+    const nightMaxDist = nightCullDist + sphere.radius;
     culled.push({
       mesh,
       x: sphere.center.x,
@@ -162,7 +163,8 @@ function setupSceneCulling(scene, roots, shadow = null) {
       z: sphere.center.z,
       r: sphere.radius,
       d: cullDist,
-      maxDistSq: maxDist * maxDist
+      maxDistSq: maxDist * maxDist,
+      nightMaxDistSq: nightMaxDist * nightMaxDist
     });
   };
   for (const root of roots) {
@@ -188,7 +190,10 @@ function setupSceneCulling(scene, roots, shadow = null) {
     // unlit (glowing) props, like signal lenses & lamp bulbs, read from much further away at night; a mesh may also
     // set its own (userData.cullDistance)
     const glow = mesh.material.isMeshBasicNodeMaterial || mesh.material.type === 'MeshBasicNodeMaterial' ? 3 : 1;
-    const cullDist = mesh.userData.cullDistance ?? Math.max(CULL_MIN, instanceSize(mesh) * CULL_PER_METRE * glow);
+    const size = instanceSize(mesh);
+    const cullDist = mesh.userData.cullDistance ?? Math.max(CULL_MIN, size * CULL_PER_METRE * glow);
+    const nightCullDist = !mesh.userData.cullDistance && glow === 1 && size <= 3.0
+      ? Math.max(CULL_MIN, cullDist * 0.75) : cullDist;
     if (cullDist > CULL_MAX) {
       largeMeshes.push(mesh);
       continue;
@@ -196,7 +201,7 @@ function setupSceneCulling(scene, roots, shadow = null) {
     const cell = Math.min(600, Math.max(250, cullDist * 0.5));
     for (const chunk of replaceWithChunks(mesh, cell)) {
       const sphere = chunk.boundingSphere.clone().applyMatrix4(chunk.matrixWorld);
-      pushCulled(chunk, sphere, cullDist);
+      pushCulled(chunk, sphere, cullDist, nightCullDist);
     }
   }
 
@@ -350,13 +355,15 @@ function setupSceneCulling(scene, roots, shadow = null) {
 const state = { culled: [] };
 
 // Per frame (after the warm-up frame, which must see everything): hide the chunks beyond their cull distance
-function updateSceneCulling(cameraPosition) {
+function updateSceneCulling(cameraPosition, nightFactor = 0) {
   const { x, y, z } = cameraPosition;
+  const night = THREE.MathUtils.smoothstep(nightFactor, 0.18, 0.72);
   for (const c of state.culled) {
     const dx = c.x - x;
     const dy = c.y - y;
     const dz = c.z - z;
-    c.mesh.visible = dx * dx + dy * dy + dz * dz < c.maxDistSq;
+    const maxDistSq = THREE.MathUtils.lerp(c.maxDistSq, c.nightMaxDistSq, night);
+    c.mesh.visible = dx * dx + dy * dy + dz * dz < maxDistSq;
   }
 }
 

@@ -32,6 +32,10 @@ import { selectStreetNameSigns, selectStreetNamePoles, addStreetNameSignBoards }
 
 // Instanced street furniture, traffic signals, trees and nearby light pools.
 
+const AERIAL_STREETLIGHT_SPOT_LIMIT = 96;
+const AERIAL_STREETLIGHT_FADE_SLOTS = 64;
+const STREETLIGHT_SPOT_CAPACITY = AERIAL_STREETLIGHT_SPOT_LIMIT + AERIAL_STREETLIGHT_FADE_SLOTS;
+
 function createStreetSignBladeTexture(label) {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -1248,23 +1252,28 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
     streetPointSites.push({ x: s.x, y: s.y, z: s.z, color: 0xffe4b4, intensity: 32, dist: 14.0 });
   }
 
-  const STREETLIGHT_SPOT_POOL = 36;
+  const STREETLIGHT_SPOT_LIMIT = 64;
+  const STREETLIGHT_FADE_SLOTS = 32;
   const STREET_POINT_POOL = 48;
-  const STREETLIGHT_DIST = 115;
+  const STREETLIGHT_BASE_DIST = 320;
+  const STREETLIGHT_MAX_DIST = 1600;
+  const STREETLIGHT_FADE_START = 0.45;
+  const STREETLIGHT_BEAM_ANGLE = 0.96;
+  const STREETLIGHT_BEAM_SPREAD = Math.tan(STREETLIGHT_BEAM_ANGLE);
   const STREET_POINT_DIST = 110;
 
   const streetLightsGroup = new THREE.Group();
   streetLightsGroup.name = 'StreetClusteredLights';
   scene.add(streetLightsGroup);
 
-  const streetlightSpotPool = [];
-  for (let i = 0; i < STREETLIGHT_SPOT_POOL; i++) {
+  const freeStreetlightSlots = [];
+  const streetlightSlots = new Map();
+  for (let i = 0; i < STREETLIGHT_SPOT_CAPACITY; i++) {
     // Cobra-head LED luminaire: wide downward spread (0.96 rad half-angle) illuminating both road and sidewalk
-    const spot = new THREE.SpotLight(0xffe8c2, 0, 25, 0.96, 0.82, 1.25);
-    spot.position.set(0, -1000, 0);
-    spot.target.position.set(0, -1001, 0);
+    const spot = new THREE.SpotLight(0xffe8c2, 0, 25, STREETLIGHT_BEAM_ANGLE, 0.82, 1.25);
+    spot.visible = false;
     streetLightsGroup.add(spot, spot.target);
-    streetlightSpotPool.push(spot);
+    freeStreetlightSlots.push({ spot, level: 0 });
   }
 
   const streetPointPool = [];
@@ -1275,24 +1284,44 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
     streetPointPool.push(pt);
   }
 
-  // Source positions are static. Query nearby cells instead of scanning the island every frame.
+  // Lamp positions and targets are static, so only cells near the camera need to be queried.
   const LIGHT_CELL = 128;
-  function indexLights(sites) {
+  function indexLights(sites, useTargets = false) {
     const cells = new Map();
     for (const s of sites) {
-      const key = Math.floor(s.x / LIGHT_CELL) + ',' + Math.floor(s.z / LIGHT_CELL);
+      const x = useTargets ? s.tx : s.x, z = useTargets ? s.tz : s.z;
+      const key = Math.floor(x / LIGHT_CELL) + ',' + Math.floor(z / LIGHT_CELL);
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = []);
       cell.push(s);
     }
     return cells;
   }
-  const cobraCells = indexLights(cobraLampSites);
+  const cobraCells = indexLights(cobraLampSites, true);
   const pointCells = indexLights(streetPointSites);
-  const lampHalos = EDE_DATA && createEdeLampHalos(cobraCells, LIGHT_CELL, cobraLampSites.length);
+  const lampHalos = EDE_DATA && createEdeLampHalos(indexLights(cobraLampSites), LIGHT_CELL, cobraLampSites.length);
   if (lampHalos) group.add(lampHalos.mesh);
+  const streetlightFrustum = new THREE.Frustum();
+  const footprintBounds = new THREE.Sphere();
+  const footprintOffsets = Array.from({ length: 8 }, (_, i) => {
+    const angle = i * Math.PI / 4;
+    return new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+  });
+  // Clipping a convex polygon adds at most one vertex per plane.
+  const footprint = Array.from({ length: footprintOffsets.length + 6 }, () => new THREE.Vector3());
+  const clippedFootprint = footprint.map(() => new THREE.Vector3());
 
-  function nearbyLights(cells, camera, range, active) {
+  function targetHeight(lamp) {
+    return lamp.ty ?? (lamp._groundTargetY ??= terrainHeightAt(lamp.tx, lamp.tz));
+  }
+
+  function beamRange(lamp, targetY) {
+    return lamp.dist ?? (lamp.layer > 0
+      ? Math.min(25, Math.hypot(lamp.tx - lamp.x, targetY - lamp.y, lamp.tz - lamp.z) + 2.6)
+      : 25);
+  }
+
+  function nearbyLights(cells, camera, range, active, spotlights = false) {
     const { x: cx, y: cy, z: cz } = camera.position;
     const me = camera.matrixWorld.elements;
     const fwdX = -me[8], fwdZ = -me[10];
@@ -1300,11 +1329,14 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
     for (let ix = Math.floor((cx - range) / LIGHT_CELL); ix <= Math.floor((cx + range) / LIGHT_CELL); ix++) {
       for (let iz = Math.floor((cz - range) / LIGHT_CELL); iz <= Math.floor((cz + range) / LIGHT_CELL); iz++) {
         for (const s of cells.get(ix + ',' + iz) || []) {
-          const dx = s.x - cx, dz = s.z - cz;
-          const vertical = s.layer && Number.isFinite(s.ty) ? 2 * (cy - s.ty) : cy;
-          const d2 = dx * dx + dz * dz + vertical * vertical;
+          const dx = (spotlights ? s.tx : s.x) - cx, dz = (spotlights ? s.tz : s.z) - cz;
+          const horizontalSq = dx * dx + dz * dz;
+          if (horizontalSq >= range * range) continue;
+          const vertical = spotlights ? cy - targetHeight(s) : cy;
+          const d2 = horizontalSq + vertical * vertical;
           if (d2 > range * range) continue;
-          const effDist = Math.sqrt(d2) + Math.max(0, 6.0 - dx * fwdX - dz * fwdZ) * 2.8;
+          const headingPenalty = spotlights ? 0 : Math.max(0, 6.0 - dx * fwdX - dz * fwdZ) * 2.8;
+          const effDist = Math.sqrt(d2) + headingPenalty;
           if (effDist >= range) continue;
           s._effDist = effDist;
           active[count++] = s;
@@ -1312,29 +1344,83 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
       }
     }
     active.length = count;
-    if (count > 1) active.sort((a, b) => a._effDist - b._effDist);
     return count;
   }
 
-  const activeCobras = [];
+  function projectedSurfaceArea(lamp, camera) {
+    const targetY = targetHeight(lamp);
+    const height = lamp.y - targetY;
+    const range = beamRange(lamp, targetY);
+    // Approximate the lit road around the aim point with a flat disk bounded by the cone and its reach.
+    const radius = lamp._footprintRadius ??= Math.min(height * STREETLIGHT_BEAM_SPREAD,
+      Math.sqrt(Math.max(0, range * range - height * height)));
+    if (radius <= 0) return 0;
+
+    const view = camera.matrixWorldInverse;
+    const projection = camera.projectionMatrix;
+    footprintBounds.center.set(lamp.tx, targetY, lamp.tz).applyMatrix4(view);
+    footprintBounds.radius = radius;
+    if (!streetlightFrustum.intersectsSphere(footprintBounds)) return 0;
+
+    let polygon = footprint, clipped = clippedFootprint, count = footprintOffsets.length;
+    for (let i = 0; i < count; i++) {
+      polygon[i].set(lamp.tx, targetY, lamp.tz).addScaledVector(footprintOffsets[i], radius).applyMatrix4(view);
+    }
+
+    // Clip in camera space before dividing by depth, including footprints that straddle the near plane.
+    for (const plane of streetlightFrustum.planes) {
+      let nextCount = 0;
+      let a = polygon[count - 1], da = plane.distanceToPoint(a);
+      for (let i = 0; i < count; i++) {
+        const b = polygon[i], db = plane.distanceToPoint(b);
+        if ((da >= 0) !== (db >= 0)) clipped[nextCount++].lerpVectors(a, b, da / (da - db));
+        if (db >= 0) clipped[nextCount++].copy(b);
+        a = b;
+        da = db;
+      }
+      if (nextCount < 3) return 0;
+      const previous = polygon;
+      polygon = clipped;
+      clipped = previous;
+      count = nextCount;
+    }
+
+    let twiceArea = 0;
+    let a = polygon[count - 1].applyMatrix4(projection);
+    for (let i = 0; i < count; i++) {
+      const b = i === count - 1 ? polygon[i] : polygon[i].applyMatrix4(projection);
+      twiceArea += a.x * b.y - b.x * a.y;
+      a = b;
+    }
+    return Math.abs(twiceArea) * 0.5;
+  }
+
+  const cobraCandidates = [];
+  const selectedCobras = new Set();
   const activePoints = [];
+  let streetlightFrame = 0;
 
   function smoothFade(d, start, end) {
     const t = Math.min(1, Math.max(0, (end - d) / (end - start)));
     return t * t * (3 - 2 * t);
   }
 
-  function update(camera) {
+  function releaseStreetlight(lamp, slot) {
+    slot.spot.intensity = 0;
+    slot.spot.visible = false;
+    streetlightSlots.delete(lamp);
+    freeStreetlightSlots.push(slot);
+  }
+
+  function update(camera, dt) {
     if (!camera) return;
+    const previousStreetlightFrame = streetlightFrame++;
     lampHalos?.update(camera.position);
     const glow = cityUniforms.uInteriorGlow.value;
     // Increase streetlight intensity toward dusk.
     const lampScale = Math.min(1.25, Math.max(0.0, (glow - 0.36) * 1.15));
     if (lampScale <= 0.001) {
-      for (let i = 0; i < STREETLIGHT_SPOT_POOL; i++) {
-        streetlightSpotPool[i].intensity = 0;
-        streetlightSpotPool[i].position.set(0, -1000, 0);
-      }
+      for (const [lamp, slot] of streetlightSlots) releaseStreetlight(lamp, slot);
       for (let i = 0; i < STREET_POINT_POOL; i++) {
         streetPointPool[i].intensity = 0;
         streetPointPool[i].position.set(0, -1000, 0);
@@ -1342,30 +1428,66 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
       return;
     }
 
-    const cobraCount = nearbyLights(cobraCells, camera, STREETLIGHT_DIST, activeCobras);
+    camera.updateMatrixWorld();
+    const cameraGround = terrainHeightAt(camera.position.x, camera.position.z);
+    const cameraAltitude = Number.isFinite(cameraGround) ? camera.position.y - cameraGround : 0;
+    const aerialBlend = THREE.MathUtils.smoothstep(cameraAltitude, 20, 400);
+    const { lerp } = THREE.MathUtils;
+    const spotLimit = Math.round(lerp(STREETLIGHT_SPOT_LIMIT, AERIAL_STREETLIGHT_SPOT_LIMIT, aerialBlend));
+    const fadeSlots = Math.round(lerp(STREETLIGHT_FADE_SLOTS, AERIAL_STREETLIGHT_FADE_SLOTS, aerialBlend));
+    const slotBudget = spotLimit + fadeSlots;
+    // An elevated camera sees much farther across the ground, including the centre of the aerial orbit.
+    const streetlightRange = Math.min(STREETLIGHT_MAX_DIST,
+      STREETLIGHT_BASE_DIST + Math.max(0, cameraAltitude - 20) * 3.4);
+    const cobraCount = nearbyLights(cobraCells, camera, streetlightRange, cobraCandidates, true);
+    streetlightFrustum.setFromProjectionMatrix(camera.projectionMatrix, camera.coordinateSystem, camera.reversedDepth);
+    for (const lamp of cobraCandidates) lamp._projectedArea = projectedSurfaceArea(lamp, camera);
+    cobraCandidates.sort((a, b) => b._projectedArea - a._projectedArea || a._effDist - b._effDist);
 
-    const cobraCutoff = cobraCount > STREETLIGHT_SPOT_POOL
-      ? Math.min(STREETLIGHT_DIST, activeCobras[STREETLIGHT_SPOT_POOL]._effDist)
-      : STREETLIGHT_DIST;
-    const spotUsed = Math.min(cobraCount, STREETLIGHT_SPOT_POOL);
-    for (let i = 0; i < spotUsed; i++) {
-      const s = activeCobras[i];
-      const fade = smoothFade(s._effDist, cobraCutoff * 0.62, cobraCutoff);
-      const spot = streetlightSpotPool[i];
-      const targetY = s.ty ?? terrainHeightAt(s.tx, s.tz);
-      spot.position.set(s.x, s.y, s.z);
-      spot.target.position.set(s.tx, targetY, s.tz);
-      spot.target.updateMatrixWorld();
-      spot.color.setHex(s.color ?? 0xffe8c2);
-      spot.distance = s.dist ?? (s.layer > 0 ? Math.min(25, Math.hypot(s.tx - s.x, targetY - s.y, s.tz - s.z) + 2.6) : 25);
-      spot.intensity = (s.intensity ?? 88) * lampScale * fade;
+    selectedCobras.clear();
+    const selectedCount = Math.min(cobraCount, spotLimit);
+    for (let i = 0; i < selectedCount; i++) selectedCobras.add(cobraCandidates[i]);
+
+    const fadeInStep = Math.min(1, dt / lerp(0.25, 0.65, aerialBlend));
+    const fadeOutStep = dt / lerp(0.5, 1.25, aerialBlend);
+    for (const [lamp, slot] of streetlightSlots) {
+      if (selectedCobras.has(lamp)) {
+        slot.level = Math.min(1, slot.level + fadeInStep);
+      } else {
+        slot.level = Math.max(0, slot.level - fadeOutStep);
+        if (slot.level === 0) releaseStreetlight(lamp, slot);
+      }
     }
-    for (let i = spotUsed; i < STREETLIGHT_SPOT_POOL; i++) {
-      streetlightSpotPool[i].intensity = 0;
-      streetlightSpotPool[i].position.set(0, -1000, 0);
+
+    // Let outgoing lamps finish fading, even if a descent lowers the slot budget.
+    for (const lamp of selectedCobras) {
+      if (streetlightSlots.size >= slotBudget) break;
+      if (streetlightSlots.has(lamp)) continue;
+      const slot = freeStreetlightSlots.pop();
+      const { spot } = slot;
+      const targetY = targetHeight(lamp);
+      slot.level = lamp._lastVisibleFrame === previousStreetlightFrame ? fadeInStep : 1;
+      spot.position.set(lamp.x, lamp.y, lamp.z);
+      spot.target.position.set(lamp.tx, targetY, lamp.tz);
+      spot.target.updateMatrixWorld();
+      spot.color.setHex(lamp.color ?? 0xffe8c2);
+      spot.distance = beamRange(lamp, targetY);
+      spot.visible = true;
+      streetlightSlots.set(lamp, slot);
+    }
+    for (const lamp of cobraCandidates) {
+      if (lamp._projectedArea > 0) lamp._lastVisibleFrame = streetlightFrame;
+    }
+
+    const { x: cx, y: cy, z: cz } = camera.position;
+    for (const [lamp, { spot, level }] of streetlightSlots) {
+      const distance = Math.hypot(lamp.tx - cx, targetHeight(lamp) - cy, lamp.tz - cz);
+      const distanceFade = smoothFade(distance, streetlightRange * STREETLIGHT_FADE_START, streetlightRange);
+      spot.intensity = (lamp.intensity ?? 88) * lampScale * distanceFade * THREE.MathUtils.smoothstep(level, 0, 1);
     }
 
     const ptCount = nearbyLights(pointCells, camera, STREET_POINT_DIST, activePoints);
+    if (ptCount > 1) activePoints.sort((a, b) => a._effDist - b._effDist);
 
     const ptCutoff = ptCount > STREET_POINT_POOL
       ? Math.min(STREET_POINT_DIST, activePoints[STREET_POINT_POOL]._effDist)
@@ -1390,4 +1512,4 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
   return { group, footprints, signalClock, signalIntersections, audioSignals, treeField, signSupports, update };
 }
 
-export { buildStreetDetails };
+export { buildStreetDetails, STREETLIGHT_SPOT_CAPACITY };

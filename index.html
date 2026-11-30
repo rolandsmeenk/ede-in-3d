@@ -12,12 +12,12 @@
       "imports": {
         "./js/ede-hartogshof.js": "./js/ede-hartogshof.js?v=20261127-facade-filter",
         "./js/ede-mural-landmarks.js": "./js/ede-mural-landmarks.js?v=20261127-facade-filter",
-        "./js/ede-venue-landmarks.js": "./js/ede-venue-landmarks.js?v=20261127-facade-filter",
+        "./js/ede-venue-landmarks.js": "./js/ede-venue-landmarks.js?v=20261128-roof-surfaces",
         "./js/ede-church-landmarks.js": "./js/ede-church-landmarks.js?v=20261127-facade-filter",
         "./js/ede-campus-landmark.js": "./js/ede-campus-landmark.js?v=20261127-facade-filter",
         "./js/ede-north-landmarks.js": "./js/ede-north-landmarks.js?v=20261126-flight-lights",
         "./js/ede-expansion-landmarks.js": "./js/ede-expansion-landmarks.js?v=20261126-flight-lights",
-        "./js/ede-civic-landmarks.js": "./js/ede-civic-landmarks.js?v=20261127-filtered-windows",
+        "./js/ede-civic-landmarks.js": "./js/ede-civic-landmarks.js?v=20261128-roof-surfaces",
         "./js/ede-lunteren-landmarks.js": "./js/ede-lunteren-landmarks.js?v=20261127-middelpunt-stone",
         "./js/ede-next-landmarks.js": "./js/ede-next-landmarks.js?v=20261127-kuil-paths",
         "./js/ede-concordia-buildings.js": "./js/ede-concordia-buildings.js?v=20261126-flight-lights",
@@ -48,18 +48,25 @@
         "./js/ede-paving-tiles.js": "./js/ede-paving-tiles.js?v=20261126-iphone-memory",
         "./js/ede-asphalt-lanes.js": "./js/ede-asphalt-lanes.js?v=20261124-workers",
         "./js/ede-coverage.js": "./js/ede-coverage.js?v=20261124-workers",
-        "./js/ede-facade-material.js": "./js/ede-facade-material.js?v=20261126-snow-ice",
+        "./js/ede-facade-material.js": "./js/ede-facade-material.js?v=20261128-roof-surfaces",
+        "./js/ede-facades.js": "./js/ede-facades.js?v=20261128-roof-surface-slots",
         "./js/bag3d-worker-client.js": "./js/bag3d-worker-client.js?v=20261127-holes-fix",
         "./js/bag3d-coverage.js": "./js/bag3d-coverage.js?v=20261127-holes-fix",
         "./js/building-collision.js": "./js/building-collision.js?v=20261127-holes-fix",
-        "./js/bag3d.js": "./js/bag3d.js?v=20261126-view-lod",
+        "./js/bag3d.js": "./js/bag3d.js?v=20261128-roof-profiles",
         "./js/ede-photo-sky.js": "./js/ede-photo-sky.js?v=20261127-aurora",
         "./js/city-config.js": "./js/city-config.js?v=20261126-iphone-memory",
         "./js/city-grid.js": "./js/city-grid.js?v=20261127-rail-tree-clearance",
-        "./js/buildings.js": "./js/buildings.js?v=20261127-veldhuizen-photos",
+        "./js/buildings.js": "./js/buildings.js?v=20261128-brocacef-roof",
+        "./js/ede-roof-surface.js": "./js/ede-roof-surface.js?v=20261128-roof-mip-filter",
+        "./js/ede-roof-profiles.js": "./js/ede-roof-profiles.js?v=20261128-roof-mip-filter",
+        "./js/ede-roof-survey-renderer.js": "./js/ede-roof-survey-renderer.js?v=20261128-brocacef-roof",
         "./js/controllers.js?v=20261122-municipal-coverage": "./js/controllers.js?v=20261127-bike-speed",
         "./js/cameras.js": "./js/cameras.js?v=20261127-binoculars",
-        "./js/ede-survey-landmark.js": "./js/ede-survey-landmark.js?v=20261127-filtered-windows",
+        "./js/ede-survey-landmark.js": "./js/ede-survey-landmark.js?v=20261128-roof-surfaces",
+        "./js/ede-street-pilots.js": "./js/ede-street-pilots.js?v=20261128-roof-mip-filter",
+        "./js/main.js": "./js/main.js?v=20261128-brocacef-roof",
+        "./js/landmarks.js": "./js/landmarks.js?v=20261128-roof-profiles",
         "./js/helicopter.js": "./js/helicopter.js?v=20261126-helicopter",
         "./js/ede-bus-schedule.js": "./js/ede-bus-schedule.js?v=20261126-route-graph",
         "./js/ede-detail.js?v=20261122-truecolor-signs": "./js/ede-detail.js?v=20261127-planting-types",
@@ -84,7 +91,6 @@
         "./js/ede-train-tracks.js": "./js/ede-train-tracks.js?v=20261123-municipal",
         "./js/ede-tree-data.js?v=20261122-safari-cache": "./js/ede-tree-data.js?v=20261126-pine-density",
         "./js/ede-enka-chimneys.js": "./js/ede-enka-chimneys.js?v=20261126-night-lights",
-        "./js/landmarks.js": "./js/landmarks.js?v=20261127-grandstands",
         "./js/ede-sport-landmarks.js": "./js/ede-sport-landmarks.js?v=20261127-grandstands",
         "./js/nyc-map.js?v=20261122-municipal-coverage": "./js/nyc-map.js?v=20261127-recreation-routes",
         "./js/terrain.js": "./js/terrain.js?v=20261127-seasonal-fields",
@@ -300,7 +306,7 @@
   <link rel="modulepreload" href="./js/passages.js" />
   <link rel="modulepreload" href="./js/ede-shops.js" />
   <link rel="modulepreload" href="./js/fire-escapes.js" />
-  <link rel="modulepreload" href="./js/landmarks.js?v=20261127-grandstands" />
+  <link rel="modulepreload" href="./js/landmarks.js?v=20261128-roof-profiles" />
   <link rel="modulepreload" href="./js/ede-outer-cultural-models.js?v=20261123-museum-trim" />
   <link rel="modulepreload" href="./js/ede-outer-cultural-sites.js" />
   <link rel="modulepreload" href="./js/ede-outer-cultural-survey.js?v=20261127-museum-arrival" />
@@ -310,14 +316,14 @@
   <link rel="modulepreload" href="./js/ede-estate-survey.js" />
   <link rel="modulepreload" href="./js/ede-research-landmarks.js" />
   <link rel="modulepreload" href="./js/ede-research-survey.js" />
-  <link rel="modulepreload" href="./js/ede-venue-landmarks.js?v=20261127-facade-filter" />
+  <link rel="modulepreload" href="./js/ede-venue-landmarks.js?v=20261128-roof-surfaces" />
   <link rel="modulepreload" href="./js/ede-mausoleum.js" />
   <link rel="modulepreload" href="./js/ede-point-growth.js" />
   <link rel="modulepreload" href="./js/ede-on-the-rocks.js?v=20261126-snow-surfaces" />
   <link rel="modulepreload" href="./js/ede-waterzuivering.js" />
   <link rel="modulepreload" href="./js/ede-kinderboerderij.js" />
   <link rel="modulepreload" href="./js/ede-venue-survey.js" />
-  <link rel="modulepreload" href="./js/ede-survey-landmark.js?v=20261127-filtered-windows" />
+  <link rel="modulepreload" href="./js/ede-survey-landmark.js?v=20261128-roof-surfaces" />
   <link rel="modulepreload" href="./js/ede-ulu-camii.js" />
   <link rel="modulepreload" href="./js/ede-ulu-camii-survey.js" />
   <link rel="modulepreload" href="./js/ede-mosque-landmarks.js" />
@@ -410,7 +416,7 @@
   <link rel="modulepreload" href="./js/ede-heritage-survey.js" />
   <link rel="modulepreload" href="./js/ede-heritage-landmarks.js" />
   <link rel="modulepreload" href="./js/ede-historic-landmarks.js" />
-  <link rel="modulepreload" href="./js/ede-civic-landmarks.js?v=20261127-filtered-windows" />
+  <link rel="modulepreload" href="./js/ede-civic-landmarks.js?v=20261128-roof-surfaces" />
   <link rel="modulepreload" href="./js/ede-work-garden.js" />
   <link rel="modulepreload" href="./js/ede-enka-chimneys.js?v=20261126-night-lights" />
   <link rel="modulepreload" href="./js/ede-lamp-halos.js" />
@@ -462,9 +468,9 @@
   <link rel="modulepreload" href="./js/bag3d.js?v=20261126-view-lod" />
   <link rel="modulepreload" href="./js/ede-bag-exterior.js" />
   <link rel="modulepreload" href="./js/ede-coverage.js?v=20261124-workers" />
-  <link rel="modulepreload" href="./js/ede-facades.js" />
+  <link rel="modulepreload" href="./js/ede-facades.js?v=20261128-roof-surface-slots" />
   <link rel="modulepreload" href="./js/ede-neighbourhood-facades.js" />
-  <link rel="modulepreload" href="./js/ede-facade-material.js?v=20261126-snow-ice" />
+  <link rel="modulepreload" href="./js/ede-facade-material.js?v=20261128-roof-surfaces" />
   <link rel="modulepreload" href="./js/ede-road-furniture-cells.js" />
   <link rel="modulepreload" href="./js/ede-road-furniture-placement.js?v=20261126-a12-lukkien" />
   <link rel="modulepreload" href="./js/retroreflective-sign-material.js" />
@@ -485,7 +491,7 @@
   <link rel="modulepreload" href="./js/ede-recreation-route-data.js" />
   <link rel="modulepreload" href="./js/ede-recreation-routes.js" />
   <link rel="modulepreload" href="./js/ede-grotestraat-sites.js" />
-  <link rel="modulepreload" href="./js/ede-street-pilots.js" />
+  <link rel="modulepreload" href="./js/ede-street-pilots.js?v=20261128-roof-ridges" />
   <link rel="modulepreload" href="./js/ede-dorpsstraat-survey.js" />
   <link rel="modulepreload" href="./js/ede-ambient-data.js" />
   <link rel="modulepreload" href="./js/ede-station-bay.js" />

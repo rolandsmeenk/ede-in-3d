@@ -4,7 +4,8 @@ import { BUS_SPEC, buildBusWheelGeo, createBusWheelMaterial } from './bus.js';
 import { roundedBox } from './vehicles.js';
 
 export const ACV_TRUCK = {
-  length: 8.55, width: 2.54, axle: 2.3, mass: 23600, speed: 8.4, wheelRadius: BUS_SPEC.wheelRadius
+  length: 8.55, width: 2.54, axle: 2.3, mass: 23600, speed: 8.4, wheelRadius: BUS_SPEC.wheelRadius,
+  headlight: [0.949, 1.14], zFront: 4.116, lightRange: 44, lightIntensity: 900
 };
 export const SALT_SPREADER = { ...ACV_TRUCK, width: 2.52, mass: 18000, speed: 70 / 3.6 };
 

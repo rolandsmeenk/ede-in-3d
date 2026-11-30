@@ -59,6 +59,9 @@ import { edeFacadeAt, EDE_FACADE_STYLES, isEdeShed, EDE_SHED_HEIGHT } from './ed
 import { createEdeFacadeBoxMaterial } from './ede-facade-material.js';
 import { applySnowMaterial } from './ede-snow.js';
 import { windowLightKey } from './ede-window-lights.js';
+import { roofSurfaceColor, roofSurfaceStyle } from './ede-roof-surface.js';
+import { edeRoofProfileAt } from './ede-roof-profiles.js';
+import { createSurveyedSolarGeometry } from './ede-roof-survey-renderer.js';
 
 // Match the exposed end walls while their streamed BAG tile is unavailable.
 const muralWallSeats = new Map([
@@ -282,6 +285,24 @@ function colorEdeRoof(roof, id, fallback, aerial, tiles) {
   roof.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
+function applyRoofProfileStyle(roof, profile) {
+  const position = roof.attributes.position, normal = roof.attributes.normal;
+  const styles = new Float32Array(position.count * 4);
+  if (profile?.pattern === 'tile_courses') for (let i = 0; i + 2 < position.count; i += 3) {
+    const nx = (normal.getX(i) + normal.getX(i + 1) + normal.getX(i + 2)) / 3;
+    const ny = Math.abs((normal.getY(i) + normal.getY(i + 1) + normal.getY(i + 2)) / 3);
+    const nz = (normal.getZ(i) + normal.getZ(i + 1) + normal.getZ(i + 2)) / 3;
+    const pitchSin = Math.hypot(nx, nz);
+    const pitch = Math.atan2(pitchSin, ny) * 180 / Math.PI;
+    if (pitch < profile.scope.minimum_pitch_degrees || pitch > profile.scope.maximum_pitch_degrees) continue;
+    const surfaceFactor = Math.sqrt(1 + (pitchSin / Math.max(ny, 1e-4)) ** 2);
+    const style = roofSurfaceStyle({ type: 'tile', spacing: profile.course_spacing_m / surfaceFactor,
+      axisXZ: [nx, nz], strength: profile.strength });
+    for (let j = 0; j < 3; j++) styles.set(style, (i + j) * 4);
+  }
+  roof.setAttribute('roofSurfaceStyle', new THREE.BufferAttribute(styles, 4));
+}
+
 function addAerialBuildingTiles(group, batches, linkFallback) {
   const material = new THREE.MeshLambertNodeMaterial({ flatShading: true });
   material.colorNode = vertexColor();
@@ -327,7 +348,8 @@ function addAerialBuildingTiles(group, batches, linkFallback) {
 }
 
 // `bag`: 3D BAG meshes already supply the facades and roofs, so only colliders and street-level details are built here.
-function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacades, replacementOsmIds, aerialLod = false, compact = false } = {}) {
+function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacades, replacementOsmIds, roofProfileData = null,
+  roofSurveyData = null, aerialLod = false, compact = false } = {}) {
   const group = new THREE.Group();
   group.name = EDE_DATA ? 'EdeCityBlocks' : 'ManhattanCityBlocks';
   const colliders = [];
@@ -2082,12 +2104,14 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
     const roofPalette = [0x655c51, 0x857369, 0x676b68].map(c => new THREE.Color(c).toArray());
     const aerial = [0, 0, 0];
     const roofMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 });
-    roofMaterial.colorNode = vertexColor().mul(mx_noise_float(positionWorld.xz.mul(0.9)).mul(0.12).add(0.94));
+    roofMaterial.colorNode = roofSurfaceColor(vertexColor().mul(mx_noise_float(positionWorld.xz.mul(0.9)).mul(0.12).add(0.94)));
     applySnowMaterial(roofMaterial);
     const signedArea = pts => pts.reduce((sum, a, i) => {
       const b = pts[(i + 1) % pts.length]; return sum + a.x * b.z - b.x * a.z;
     }, 0) / 2;
     const EMPTY = Object.freeze([]);
+    const surveyedRoofsByOsmId = new Map(Object.values(roofSurveyData?.records ?? {})
+      .filter(record => record.osm_id).map(record => [record.osm_id, record]));
     let built = 0;
     for (const source of EDE_DATA.buildings || []) {
       if (LANDMARK_SOURCE_EXCLUSIONS.has(source.id) || LANDMARK_SOURCE_EXCLUSIONS.has(source.osmId) ||
@@ -2101,7 +2125,9 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
       const area = signedArea(poly);
       const shed = isEdeShed(source, Math.abs(area));
       if (!shed && Math.abs(area) < 7) continue;
-      const renderExterior = !bag || shed;
+      const roofSurvey = surveyedRoofsByOsmId.get(source.osmId ?? source.id);
+      const surveyedSimpleFallback = roofSurvey?.geometry?.lod?.startsWith('BAG footprint');
+      const renderExterior = !bag || shed || surveyedSimpleFallback;
       let doorSide = -1;
       if (shed) {
         const road = nearestEdeRoad(cx, cz, 65);
@@ -2299,10 +2325,24 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
         }
         const tiles = !shed && pitched && neighbourhood.roofColor ? new THREE.Color(neighbourhood.roofColor).toArray() : null;
         colorEdeRoof(roof, source.id, roofPalette[Math.floor(tone * 3)], aerial, tiles);
+        const profile = pitched && roofProfileData ? edeRoofProfileAt(roofProfileData, {
+            x: cx, z: cz, height, kind: source.kind, roofShape: source.roofShape,
+            osmId: source.osmId ?? source.id,
+          }) : null;
+        applyRoofProfileStyle(roof, profile);
         roof.userData.buildingTile = tile;
         if (replacements) roof.userData.fallbackId = source.id;
         roofs.push(roof);
       }
+        if (roof && renderExterior && roofSurvey) {
+          const arrays = roofSurvey.planes?.flatMap(plane => plane.solar_panels ?? []) ?? [];
+          const panels = createSurveyedSolarGeometry(arrays, ground + eave + 0.085);
+          if (panels) {
+            panels.userData.buildingTile = tile;
+            panels.userData.fallbackId = source.id;
+            roofs.push(panels);
+          }
+        }
       if (roof && aerialBuilding) {
         const { positions, colors, indices } = aerialBuilding;
         const { position, color } = roof.attributes;

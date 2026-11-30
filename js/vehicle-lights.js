@@ -22,12 +22,13 @@ function createVehicleHeadlight() {
 function placeVehicleHeadlight(spot, spec, side, matrix = null) {
   const x = side * spec.headlight[0];
   const y = spec.headlight[1];
-  const z = spec.zFront + HEADLIGHTS.noseOffset;
+  const frontSign = spec.frontSign ?? 1;
+  const z = spec.zFront + HEADLIGHTS.noseOffset * frontSign;
   const aim = 10;
   spot.position.set(x, y, z);
   // The upper cone edge stays just below the vehicle's horizon. A soft circular cone approximates a low beam;
   // it is not a projector cutoff. Aim relative to the chassis so bumps, banking and highway slopes carry the beam.
-  spot.target.position.set(x + side * aim * HEADLIGHTS.toeOut, y - aim * Math.tan(HEADLIGHTS.pitch), z + aim);
+  spot.target.position.set(x + side * aim * HEADLIGHTS.toeOut, y - aim * Math.tan(HEADLIGHTS.pitch), z + aim * frontSign);
   if (matrix) {
     spot.position.applyMatrix4(matrix);
     spot.target.position.applyMatrix4(matrix);

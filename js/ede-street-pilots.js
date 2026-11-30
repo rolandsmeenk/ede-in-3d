@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { CivicBatch, civicSigns, facePanel, polygonNormal, roofSlice } from './ede-civic-landmarks.js';
+import { CivicBatch, civicSigns, facePanel, polygonNormal } from './ede-civic-landmarks.js';
 import { createSurveyLandmark, surveyWindow } from './ede-survey-landmark.js';
 import { terrainHeightAt } from './terrain.js';
+import { addRidgeCapStrips, addRoofSurfaceOverlays } from './ede-roof-survey-renderer.js';
+import { edeRoofProfileAt } from './ede-roof-profiles.js';
 import { DORPSSTRAAT_BUILDINGS } from './ede-dorpsstraat-survey.js';
 import { GROTESTRAAT_SHOPS } from './ede-grotestraat-sites.js';
 
@@ -152,6 +154,16 @@ const solarBanks = [
   [[-3543.12, -4447.08], [-3536.55, -4450.28], [-3535.4, -4447.6], [-3541.97, -4444.4]],
 ];
 
+// These shared high edges are the 3DBAG candidate ridge/hip lines for BAG 047411.
+// The short main ridge is visible; connected hips reuse its cap tint at lower confidence.
+const wilbrinkRidges = [
+  { supporting_faces: [31, 32], start_xyz_m: [-3548.96, -1.19, -4421.09], end_xyz_m: [-3551.18, 3.77, -4414.92], cap_strip: { tint: 'dark terracotta', confidence: 0.66 } },
+  { supporting_faces: [31, 34], start_xyz_m: [-3545.26, -1.29, -4411.79], end_xyz_m: [-3551.18, 3.77, -4414.92], cap_strip: { tint: 'orange-red', confidence: 0.63 } },
+  { supporting_faces: [32, 34], start_xyz_m: [-3551.18, 3.77, -4414.92], end_xyz_m: [-3553.07, 3.77, -4414.19], cap_strip: { tint: 'dark terracotta', confidence: 0.72 } },
+  { supporting_faces: [32, 36], start_xyz_m: [-3559.24, -1.46, -4417.39], end_xyz_m: [-3553.07, 3.77, -4414.19], cap_strip: { tint: 'orange-red', confidence: 0.60 } },
+  { supporting_faces: [34, 36], start_xyz_m: [-3555.42, -1.32, -4407.80], end_xyz_m: [-3553.07, 3.77, -4414.19], cap_strip: { tint: 'orange-red', confidence: 0.60 } },
+];
+
 function addSolarPanels(batch, ring) {
   const seat = planeHeight(ring);
   for (const [a, b, c, d] of solarBanks) {
@@ -190,9 +202,66 @@ const gutters = [
   [[-3534.09, -2.44, -4425.06], [-3536.93, -2.33, -4430.61]],
 ];
 
-export function buildDorpsstraatRoofs() {
+function hippedShapeFrom3DBag(building) {
+  const directions = [];
+  for (const [isRoof, ...rings] of building.faces) {
+    if (!isRoof) continue;
+    const ring = rings[0].map(index => building.points[index]);
+    const normal = polygonNormal(ring);
+    if (Math.abs(normal.y) < 1e-5) continue;
+    const pitch = Math.atan2(Math.hypot(normal.x, normal.z), Math.abs(normal.y)) * 180 / Math.PI;
+    if (pitch < 18 || pitch > 80) continue;
+    const sign = Math.sign(normal.y);
+    const angle = Math.atan2(normal.z * sign, normal.x * sign);
+    if (!directions.some(existing => Math.abs(Math.atan2(Math.sin(existing - angle), Math.cos(existing - angle))) < 0.25)) {
+      directions.push(angle);
+    }
+  }
+  return directions.length >= 3 && directions.length <= 5 ? 'hipped'
+    : directions.length === 2 ? 'gabled' : null;
+}
+
+function applyRoofProfile(building, profileData) {
+  const surveyedTile = ['0228100000047411', '0228100000022501'].includes(building.bagId);
+  if (!profileData && !surveyedTile) return { building, planeCount: 0, surveyedPlaneCount: 0 };
+  const ring = building.outline[0];
+  const x = ring.reduce((sum, point) => sum + point[0], 0) / ring.length;
+  const z = ring.reduce((sum, point) => sum + point[1], 0) / ring.length;
+  const height = Math.max(...building.points.map(point => point[1])) - building.ground;
+  const profile = edeRoofProfileAt(profileData, {
+    x, z, height, kind: 'house', roofShape: hippedShapeFrom3DBag(building), osmId: building.osmIds[0],
+  });
+  if ((!profile || profile.pattern !== 'tile_courses') && !surveyedTile)
+    return { building, planeCount: 0, surveyedPlaneCount: 0 };
+  const styles = [];
+  let planeCount = 0;
+  for (const [faceIndex, [isRoof, ...rings]] of building.faces.entries()) {
+    if (!isRoof || !surveyedTile && !profile) continue;
+    const points = rings[0].map(index => building.points[index]);
+    const normal = polygonNormal(points);
+    const pitch = Math.atan2(Math.hypot(normal.x, normal.z), Math.abs(normal.y)) * 180 / Math.PI;
+    const minimumPitch = profile?.scope.minimum_pitch_degrees ?? 18;
+    const maximumPitch = profile?.scope.maximum_pitch_degrees ?? 55;
+    if (pitch < minimumPitch || pitch > maximumPitch) continue;
+    styles[faceIndex] = {
+      material: 'tile',
+      spacing: profile?.course_spacing_m ?? 0.33,
+      strength: profile?.strength ?? 0.5,
+    };
+    planeCount++;
+  }
+  return planeCount ? {
+    building: { ...building, roofSurfaceStyles: styles },
+    planeCount: profile ? planeCount : 0,
+    surveyedPlaneCount: surveyedTile ? planeCount : 0,
+  } : { building, planeCount: 0, surveyedPlaneCount: 0 };
+}
+
+export function buildDorpsstraatRoofs(profileData = null) {
   const site = { name: 'Dorpsstraat · Roofscape' };
-  const model = createSurveyLandmark(site, DORPSSTRAAT_BUILDINGS, wall => {
+  const profiled = DORPSSTRAAT_BUILDINGS.map(building => applyRoofProfile(building, profileData));
+  const buildings = profiled.map(item => item.building);
+  const model = createSurveyLandmark(site, buildings, wall => {
     if (wall.buildingIndex === 4 && wall.faceIndex === 26) {
       surveyWindow(wall, wall.width * 0.22, wall.width * 0.75, wall.high - 0.40, wall.high - 0.065,
         { frame: 0xada394, color: 0x4c5a60, columns: 2 });
@@ -211,19 +280,14 @@ export function buildDorpsstraatRoofs() {
     }
   }, ({ trim, group }) => {
     for (const building of DORPSSTRAAT_BUILDINGS) {
-      const tiles = new THREE.Color(building.roofColor).multiplyScalar(0.82);
-      for (const [roof, face, ...holes] of building.faces) {
-        if (!roof || holes.length) continue;
-        const ring = face.map(i => building.points[i]);
-        const normal = polygonNormal(ring);
-        const low = Math.min(...ring.map(p => p[1])), high = Math.max(...ring.map(p => p[1]));
-        if (normal.y < 0.43 || normal.y > 0.95 || high - low < 0.8) continue;
-        // The variable rise keeps the tile spacing consistent on different pitches.
-        const rise = 0.33 * Math.hypot(normal.x, normal.z);
-        for (let h = low + rise; h < high - 0.015; h += rise) {
-          const strip = roofSlice(roofSlice(ring, h, true), h + 0.035, false);
-          if (strip.length > 2) trim.polygon([strip.map(([x, y, z]) => [x, y + 0.022, z])], tiles);
-        }
+      if (building.bagId === '0228100000047411') {
+        group.userData.ridgeCapStripCount = addRidgeCapStrips(trim, building, wilbrinkRidges);
+        const mainPlane = roofPlane(building, 34);
+        const surfacePlane = { heightAt: (x, z) => planeHeight(mainPlane)(x, z) };
+        group.userData.roofSurfaceOverlayCount = addRoofSurfaceOverlays(trim, surfacePlane, {
+          surfaceZones: [],
+          markings: [],
+        });
       }
     }
     for (const [a, b] of gutters) {
@@ -237,6 +301,9 @@ export function buildDorpsstraatRoofs() {
     addChimney(trim, roofPlane(DORPSSTRAAT_BUILDINGS[2], 42), -3533.16, -4435.01, 0.44);
     addChimney(trim, roofPlane(DORPSSTRAAT_BUILDINGS[4], 34), -3551.86, -4412.42, -0.38);
     group.userData.roofCount = DORPSSTRAAT_BUILDINGS.length;
+    group.userData.roofProfileBuildings = profiled.filter(item => item.planeCount > 0).length;
+    group.userData.roofProfilePlanes = profiled.reduce((sum, item) => sum + item.planeCount, 0);
+    group.userData.surveyedTilePlanes = profiled.reduce((sum, item) => sum + item.surveyedPlaneCount, 0);
     group.userData.solarPanelCount = solarBanks.length * 12;
   });
   return model;

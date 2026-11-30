@@ -57,6 +57,7 @@ import { GINKEL_LANDMARK_FACTORIES } from './ede-ginkel-landmarks.js';
 import { ZONNEOORD_LANDMARK_FACTORIES } from './ede-zonneoord-landmarks.js';
 import { LUNTEREN_LANDMARK_FACTORIES } from './ede-lunteren-landmarks.js';
 import { buildDorpsstraatRoofs, buildGrotestraatShopfronts } from './ede-street-pilots.js';
+import { loadEdeRoofProfiles } from './ede-roof-profiles.js';
 import { DORPSSTRAAT_BUILDINGS } from './ede-dorpsstraat-survey.js';
 import { createWesthoffhuis } from './ede-westhoffhuis.js';
 import { createLunterenFireStation } from './ede-lunteren-fire.js';
@@ -123,7 +124,7 @@ export const LANDMARK_EXCLUSIONS = [
   ...[chicoSite, chicaSite].map(({ x, z }) => ({ minX: x - 1.8, maxX: x + 1.8, minZ: z - 1.8, maxZ: z + 1.8 })),
 ];
 
-export function buildLandmarks(scene, { historicUtilities, stationPlatforms } = {}) {
+export async function buildLandmarks(scene, { historicUtilities, stationPlatforms } = {}) {
   const group = new THREE.Group();
   group.name = 'EdeLandmarks';
   const colliders = [], platforms = [], helipads = [], nearDetails = [], windUpdates = [], weatherCovers = [], forecourtLights = [];
@@ -300,7 +301,11 @@ export function buildLandmarks(scene, { historicUtilities, stationPlatforms } = 
   group.add(shopfronts);
   shopfronts.traverse(registerDetail);
   if (containsPlayablePoint(-3543, -4426)) {
-    const roofscape = buildDorpsstraatRoofs();
+    const roofProfileData = await loadEdeRoofProfiles().catch(error => {
+      console.warn('[roof profiles] keeping existing roofscape treatment:', error.message);
+      return null;
+    });
+    const roofscape = buildDorpsstraatRoofs(roofProfileData);
     group.add(roofscape);
     colliders.push(...roofscape.userData.colliders);
     roofscape.traverse(registerDetail);

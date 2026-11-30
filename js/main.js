@@ -10,12 +10,14 @@ import { createEdeMurals } from './ede-murals.js';
 import { buildCityBlocks } from './buildings.js';
 import { createBagBuildingStream, loadBagBuildings } from './bag3d.js';
 import { buildExteriorBagColliders, createExteriorBagStream, loadExteriorBagFootprints } from './ede-bag-exterior.js';
-import { buildStreetDetails } from './street-details.js?v=20261126-keesom-junction';
+import { buildStreetDetails, STREETLIGHT_SPOT_CAPACITY } from './street-details.js?v=20261126-keesom-junction';
 import { loadEdeSignalHardware } from './ede-signal-hardware.js?v=20261126-keesom-junction';
 import { createLiveSignalController, loadEdeLiveSignals, watchLiveSignals } from './live-signal-feed.js';
 import { buildLiveSignalSystem } from './live-signal-builders.js';
 import { createTrafficSystem, createHighwayTraffic } from './traffic.js?v=20261127-living-city';
 import { loadEdeParking } from './ede-parking.js';
+import { loadEdeRoofProfiles } from './ede-roof-profiles.js';
+import { loadEdeRoofSurvey } from './ede-roof-survey-renderer.js';
 import { buildRoadPaint } from './road-paint.js?v=20261126-keesom-junction';
 import { overlapsEdeTravelPavement } from './ede-geometry.js';
 import { ThirdPersonControllerManager } from './controllers.js?v=20261122-municipal-coverage';
@@ -154,9 +156,10 @@ export async function initApp() {
   renderer.setPixelRatio(graphics.scale);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = graphics.shadows;
+  // Include the full aerial streetlight pool alongside the other clustered lights.
   renderer.lighting = compactGraphics
-    ? new ClusteredLighting(128, 64, 16, 32)
-    : new ClusteredLighting(256, 32, 28, 48);
+    ? new ClusteredLighting(80 + STREETLIGHT_SPOT_CAPACITY, 64, 16, 32)
+    : new ClusteredLighting(208 + STREETLIGHT_SPOT_CAPACITY, 32, 28, 48);
   container.appendChild(renderer.domElement);
 
   // Start-up phase timings (logged once as "[init] ...") to keep load-time regressions traceable
@@ -357,7 +360,7 @@ export async function initApp() {
   }
   await showLoadingStage('Building landmarks…');
   if (historicUtilitiesResult.status === 'rejected') console.warn('[electricity landmarks] using existing buildings:', historicUtilitiesResult.reason);
-  const landmarks = buildLandmarks(scene, {
+  const landmarks = await buildLandmarks(scene, {
     historicUtilities: historicUtilitiesResult.value, stationPlatforms: bgtWorld?.platforms,
   });
   const lunterenPlatforms = buildEdeLunterenPlatforms(scene);
@@ -411,7 +414,17 @@ export async function initApp() {
   }
   await showLoadingStage('Adding building façades…');
   if (corridorFacadesResult.status === 'rejected') console.warn('[facades] using basic corridor fallback walls:', corridorFacadesResult.reason);
-  const cityBlocks = buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, aerialLod: !compactGraphics && Boolean(terrainTiles),
+  const fallbackRoofProfiles = !bagBuildings ? await loadEdeRoofProfiles().catch(error => {
+    console.warn('[roof profiles] keeping existing fallback roof treatment:', error.message);
+    return null;
+  }) : null;
+  const roofSurveyData = await loadEdeRoofSurvey().catch(error => {
+    console.warn('[roof survey] keeping existing roof details:', error.message);
+    return null;
+  });
+  const cityBlocks = buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, roofProfileData: fallbackRoofProfiles,
+    roofSurveyData,
+    aerialLod: !compactGraphics && Boolean(terrainTiles),
     compact: compactGraphics, corridorFacades: corridorFacadesResult.value, replacementOsmIds: replacements?.osm });
   const murals = createEdeMurals(scene, { enabled: enabled('murals'), isFallbackVisible: cityBlocks.isFallbackVisible });
   if (streamBag) bagBuildings = createBagBuildingStream(scene, { fallback: cityBlocks, replacementBagIds: replacements?.bag });
@@ -1643,7 +1656,8 @@ export async function initApp() {
       });
       profiler?.stage('Rail and signals');
       trafficSystem.update(dt, trafficClock, cameraSystem.currentPos, controllerManager.getActiveEntity(),
-        controllerManager.activeMode, cameraSystem.camera, liveWeather.trafficCondition, cityActivity);
+        controllerManager.activeMode, cameraSystem.camera, liveWeather.trafficCondition, cityActivity,
+        trainSystem?.headlightSources);
       profiler?.stage('Traffic simulation');
       highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
     }
@@ -1671,7 +1685,7 @@ export async function initApp() {
       nextPlayerSave = now + 5000;
     }
     if (cityBlocks.updateLights) cityBlocks.updateLights(cameraSystem.camera);
-    if (streetDetails.update) streetDetails.update(cameraSystem.camera);
+    if (streetDetails.update) streetDetails.update(cameraSystem.camera, fixedStep ? dt : Math.max(0, rawDt));
     if (now >= nextAdCheck) {
       nextAdCheck = now + 30000;
       const date = localClock(Date.now() / 1000).date;
@@ -1726,7 +1740,7 @@ export async function initApp() {
     profiler?.stage('Map and audio');
     if (warmedUp || !warmWholeScene) {
       expansionCulling?.update(camera, renderView);
-      updateSceneCulling(cameraSystem.camera.position);
+      updateSceneCulling(cameraSystem.camera.position, lightingSystem.uNightFactor.value);
     }
     // Traffic collisions can move the player after controller updates; finalize moving hierarchies here.
     for (const root of dynamicRoots) root.updateMatrixWorld();

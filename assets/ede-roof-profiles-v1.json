@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "source_survey": "assets/ede-roof-survey/roof-survey-v1.json",
+  "excludedOsmIds": [
+    "w1051455535",
+    "w271717668",
+    "w271720923"
+  ],
+  "excludedBagIds": [
+    "0228100000022501",
+    "0228100000047411",
+    "0228100000086666"
+  ],
+  "profiles": [
+    {
+      "id": "lunteren-residential-hipped-tile",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "colour_mode": "preserve the target roof's sampled or 3DBAG colour",
+      "confidence": 0.74,
+      "minimum_confidence": 0.62,
+      "scope": {
+        "description": "Lunteren residential hipped roofs in the Wilbrinkstraat survey neighbourhood",
+        "bounds_m": [
+          -3750,
+          -4600,
+          -3350,
+          -4260
+        ],
+        "height_m": [
+          2.5,
+          13
+        ],
+        "roof_shapes": [
+          "hipped"
+        ],
+        "building_kinds": [
+          "apartments",
+          "detached",
+          "house",
+          "residential",
+          "semidetached_house",
+          "terrace"
+        ],
+        "minimum_pitch_degrees": 18,
+        "maximum_pitch_degrees": 55
+      },
+      "source_samples": [
+        {
+          "bag_id": "0228100000047411",
+          "roof_plane_index": 5,
+          "roof_shape": "hipped",
+          "family": "tile",
+          "confidence": 0.92
+        },
+        {
+          "bag_id": "0228100000022501",
+          "roof_plane_index": 0,
+          "roof_shape": "hipped",
+          "family": "tile",
+          "confidence": 0.68
+        }
+      ],
+      "application": "Only inferred surface finish; keep each target's 3DBAG geometry, sampled colour, and site-specific features."
+    }
+  ],
+  "profile_sources": [
+    {
+      "bag_id": "0228100000047411",
+      "roof_plane_index": 5,
+      "roof_shape": "hipped",
+      "family": "tile",
+      "confidence": 0.92
+    },
+    {
+      "bag_id": "0228100000022501",
+      "roof_plane_index": 0,
+      "roof_shape": "hipped",
+      "family": "tile",
+      "confidence": 0.68
+    }
+  ],
+  "unlearned_materials": [
+    "smooth_metal",
+    "corrugated_sheet",
+    "membrane",
+    "gravel",
+    "vegetation"
+  ],
+  "coverage": {
+    "compatible_row_candidates": [
+      "0228100000007283",
+      "0228100000041696",
+      "0228100000048700"
+    ],
+    "candidate_count": 3,
+    "normal_bag_path_note": "These three are explicit custom replacements; profile fallback does not duplicate them."
+  }
+}

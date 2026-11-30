@@ -71,7 +71,8 @@ export function createSurveyLandmark(site, buildings, decorate, finish) {
       const rings = indices.map(ring => ring.map(index => points[index]));
       const ring = rings[0];
       if (roof) {
-        shell.polygon(rings, building.roofColors?.[faceIndex] ?? roofColor);
+        shell.polygon(rings, building.roofColors?.[faceIndex] ?? roofColor,
+          building.roofSurfaceStyles?.[faceIndex] ?? {});
         const low = Math.min(...rings.flatMap(points => points.map(p => p[1])));
         const high = Math.max(...rings.flatMap(points => points.map(p => p[1])));
         if (outline?.length && low > base + 0.5 && high - low <= 0.3 && polygonNormal(ring).y > 0.99) {

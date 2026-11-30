@@ -8,6 +8,7 @@ import { createWindFlag } from './ede-wind-props.js';
 import { sampleRoofColor } from './aerial-colors.js';
 import { applyBagFacades, loadEdeFacades } from './ede-facades.js';
 import { buildFacadeMaskAtlas, createBagFacadeMaterial, createFacadeSurfaceTexture, projectFacadeUv } from './ede-facade-material.js';
+import { roofSurfaceColor, roofSurfaceStyle } from './ede-roof-surface.js';
 
 const coffee = 0x726a63, grey = 0x706c69, dark = 0x333a3b, glass = 0x648994;
 const concrete = 0xaaa194, post = 0xc7bcab, orange = 0xa65c32, red = 0xa2363e;
@@ -526,15 +527,17 @@ function paneCoverage(position, border, repeat, gap) {
 function civicMaterial(windows) {
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: !windows });
   const sheen = attribute('civicGloss', 'float');
+  const color = roofSurfaceColor(attribute('color', 'vec3'));
   if (windows) {
     const opening = attribute('civicWindow', 'vec4');
     const grid = attribute('civicWindowGrid', 'vec4');
     const glass = paneCoverage(opening.x, opening.z, grid.x, grid.z)
       .mul(paneCoverage(opening.y, opening.w, grid.y, grid.w));
     const frame = glass.oneMinus().mul(grid.x.min(1)).toVar();
-    material.colorNode = mix(attribute('color', 'vec3'), attribute('civicWindowFrame', 'vec3'), frame);
+    material.colorNode = mix(color, attribute('civicWindowFrame', 'vec3'), frame);
     material.roughnessNode = mix(0.86, 0.26, sheen.mul(frame.oneMinus()));
   } else {
+    material.colorNode = color;
     material.roughnessNode = mix(0.86, 0.26, sheen);
   }
   return material;
@@ -545,16 +548,18 @@ export class CivicBatch {
   vertices = [];
   colors = [];
   glossy = [];
+  roofSurface = [];
   normalOverrides = [];
   windows = [];
   tint = new THREE.Color();
 
-  triangle(a, b, c, color, sheen = 0) {
+  triangle(a, b, c, color, sheen = 0, roofStyle = [0, 0, 0, 0]) {
     this.vertices.push(...a, ...b, ...c);
     this.tint.set(color);
     const { r, g, b: blue } = this.tint;
     this.colors.push(r, g, blue, r, g, blue, r, g, blue);
     this.glossy.push(sheen, sheen, sheen);
+    for (let i = 0; i < 3; i++) this.roofSurface.push(...roofStyle);
   }
 
   quad(a, b, c, d, color, sheen = 0) {
@@ -578,9 +583,29 @@ export class CivicBatch {
     });
   }
 
-  polygon(rings, color) {
+  polygon(rings, color, options = {}) {
     const normal = polygonNormal(rings[0]);
     if (normal.lengthSq() === 0) return;
+    let roofStyle = [0, 0, 0, 0];
+    if (options.corrugation) {
+      const { directionXZ = [1, 0], spacing = 0.18, strength = 0.8 } = options.corrugation;
+      const axisXZ = [-directionXZ[1], directionXZ[0]];
+      const pitchCos = Math.abs(normal.y);
+      const surfaceFactor = Math.sqrt(1 + ((normal.x * axisXZ[0] + normal.z * axisXZ[1]) / Math.max(pitchCos, 1e-4)) ** 2);
+      roofStyle = roofSurfaceStyle({
+        type: 'corrugated_sheet',
+        spacing: spacing / surfaceFactor,
+        axisXZ,
+        strength,
+      });
+    } else if (options.material === 'tile' || options.material === 'clay_tile' || options.material === 'concrete_tile') {
+      const axisXZ = [normal.x, normal.z];
+      const pitchCos = Math.abs(normal.y);
+      const pitchSin = Math.hypot(...axisXZ);
+      const surfaceFactor = pitchSin > 1e-4 ? Math.sqrt(1 + (pitchSin / Math.max(pitchCos, 1e-4)) ** 2) : 1;
+      roofStyle = roofSurfaceStyle({ type: 'tile', spacing: (options.spacing ?? 0.33) / surfaceFactor, axisXZ,
+        strength: options.strength ?? 0.5 });
+    }
     const x = Math.abs(normal.x), y = Math.abs(normal.y), z = Math.abs(normal.z);
     const axis = x > y && x > z ? 0 : y > z ? 1 : 2;
     const projected = rings.map(ring => ring.map(p => new THREE.Vector2(p[(axis + 1) % 3], p[(axis + 2) % 3])));
@@ -588,8 +613,8 @@ export class CivicBatch {
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(projected[0], projected.slice(1))) {
       const a = points[i], b = points[j], c = points[k];
       const orientation = polygonNormal([a, b, c]).dot(normal);
-      if (orientation > 0) this.triangle(a, b, c, color);
-      else if (orientation < 0) this.triangle(a, c, b, color);
+      if (orientation > 0) this.triangle(a, b, c, color, 0, roofStyle);
+      else if (orientation < 0) this.triangle(a, c, b, color, 0, roofStyle);
     }
   }
 
@@ -612,6 +637,7 @@ export class CivicBatch {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.vertices, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('civicGloss', new THREE.Float32BufferAttribute(this.glossy, 1));
+    geometry.setAttribute('roofSurfaceStyle', new THREE.Float32BufferAttribute(this.roofSurface, 4));
     geometry.computeVertexNormals();
     for (const { start, normals } of this.normalOverrides) geometry.attributes.normal.array.set(normals, start);
     geometry.computeBoundingBox();

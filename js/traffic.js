@@ -533,7 +533,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   const drawBikeParking = bikeParking && renderBikeParking(group, bikeParking, bikeModels);
   function modeledVehicle(model, spec, roadProfile, driver, engine) {
     const v = createVehicle(false, spec.length / 2, spec.width / 2, spec.axle, driver, spec.speed);
-    Object.assign(v, { model, roadProfile, maxSpeed: spec.speed, wheelRadius: spec.wheelRadius,
+    Object.assign(v, { model, spec, roadProfile, maxSpeed: spec.speed, wheelRadius: spec.wheelRadius,
       halfL: v.half, mass: spec.mass, engine });
     const shadow = new THREE.Mesh(unitPlane, contactShadowMat);
     shadow.scale.set(spec.width + 0.32, 1, spec.length + 0.42);
@@ -548,10 +548,13 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   refuseTruck.refuseTruck = true;
   const refuseTrucks = [refuseTruck];
   const tractors = [modeledVehicle(buildEdeTractor(), TRACTOR, 'tractor', BUS_DRIVER, 'bus')];
-  const ambulances = [modeledVehicle(buildEdeAmbulance(), AMBULANCE, 'ambulance', CAR_DRIVER, 'suv')];
-  const fireEngines = [modeledVehicle(buildEdeFireEngine(), FIRE_ENGINE, 'fire', BUS_DRIVER, 'bus')];
+  const ambulances = [Object.assign(modeledVehicle(buildEdeAmbulance(), AMBULANCE, 'ambulance', CAR_DRIVER, 'suv'),
+    { warningBeacon: { x: 0, y: 2.781, z: 0.29, color: 0x2870ff } })];
+  const fireEngines = [Object.assign(modeledVehicle(buildEdeFireEngine(), FIRE_ENGINE, 'fire', BUS_DRIVER, 'bus'),
+    { warningBeacon: { x: 0, y: 3.116, z: 3.02, color: 0x2870ff } })];
   const saltSpreaders = Array.from({ length: TRAFFIC_WEATHER.snow.spreaders }, () =>
-    modeledVehicle(buildSaltSpreader(), SALT_SPREADER, 'spreader', BUS_DRIVER, 'bus'));
+    Object.assign(modeledVehicle(buildSaltSpreader(), SALT_SPREADER, 'spreader', BUS_DRIVER, 'bus'),
+      { warningBeacon: { x: 0, y: 3.35, z: -2.8, color: 0xff9209 } }));
   const responseFleet = { police: cars.filter(v => v.isPolice), ambulance: ambulances, fire: fireEngines };
   const modeledVehicles = [...refuseTrucks, ...tractors, ...ambulances, ...fireEngines, ...saltSpreaders];
   const cargoMaterial = createCargoTruckMaterial();
@@ -606,11 +609,11 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   });
   group.add(...pedestrianSystem.meshes);
 
-  // Add vehicle contact shadows last + pre-allocated Clustered SpotLight / PointLight pools
+  // Add vehicle contact shadows last + pre-allocated clustered headlight and warning-beacon pools
   group.add(carShadowInst, busShadowInst);
 
   const HEADLIGHT_POOL_SIZE = 96;
-  const POLICE_LIGHT_POOL_SIZE = 6;
+  const WARNING_BEACON_POOL_SIZE = 6;
   const MAX_LIGHT_DIST = 115;
   const MAX_LIGHT_DIST_SQ = MAX_LIGHT_DIST * MAX_LIGHT_DIST;
 
@@ -627,12 +630,12 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     headlightPool.push(spot);
   }
 
-  const policeLightPool = [];
-  for (let i = 0; i < POLICE_LIGHT_POOL_SIZE; i++) {
+  const warningLightPool = [];
+  for (let i = 0; i < WARNING_BEACON_POOL_SIZE; i++) {
     const pt = new THREE.PointLight(0x2870ff, 0, 12.0, 1.25);
     pt.position.set(0, -1000, 0);
     trafficLightsGroup.add(pt);
-    policeLightPool.push(pt);
+    warningLightPool.push(pt);
   }
 
   // Nothing shows until it has been placed
@@ -2766,6 +2769,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   let dirtyWheelStyles = false;
   const litVehicles = [];
   let litVehicleCount = 0;
+  const litWarningVehicles = [];
+  let litWarningVehicleCount = 0;
   let wheelCars = 0;
   let visibleCars = 0;
   let policeDrawn = 0;
@@ -2912,6 +2917,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
         c._cosY = cosY;
         c._braking = b0;
         litVehicles[litVehicleCount++] = c;
+        if (c.isPolice) litWarningVehicles[litWarningVehicleCount++] = c;
       }
     }
 
@@ -2967,9 +2973,22 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     root.rotation.set(v.roadPitch + v.pitch, yaw, v.roadRoll + v.roll, 'YXZ');
     for (const { pivot, front } of wheels) if (front) pivot.rotation.y = v.steer;
     if (brake) brake.emissiveIntensity = v.acc < -0.8 || v.speed < 0.3 ? 1.3 : 0.19;
-    if (v.refuseTruck) beacon.emissiveIntensity = clock < v.collectionUntil && (clock * 2.2) % 1 < 0.48 ? 2.5 : 0.23;
-    else if (v.roadProfile === 'spreader') beacon.emissiveIntensity = (clock * 2.2) % 1 < 0.48 ? 3.4 : 0.23;
-    else if (beacon) beacon.emissiveIntensity = v.liveResponse && (clock * 3.1) % 1 < 0.38 ? 3.4 : 0.20;
+    if (v.refuseTruck) v.beaconFlash = clock < v.collectionUntil && (clock * 2.2) % 1 < 0.48 ? 1 : 0;
+    else if (v.roadProfile === 'spreader') v.beaconFlash = (clock * 2.2) % 1 < 0.48 ? 1 : 0;
+    else v.beaconFlash = v.liveResponse && (clock * 3.1) % 1 < 0.38 ? 1 : 0;
+    if (beacon) beacon.emissiveIntensity = v.beaconFlash ? (v.refuseTruck ? 2.5 : 3.4)
+      : (v.refuseTruck || v.roadProfile === 'spreader' ? 0.23 : 0.20);
+    if (v.spec?.headlight || (v.warningBeacon && v.beaconFlash)) {
+      const dx = v.x - camX, dy = v.y - camY, dz = v.z - camZ;
+      const distance = Math.hypot(dx, dy, dz) + Math.max(0, 5 - dx * camFwdX - dz * camFwdZ) * 3.2;
+      if (distance < MAX_LIGHT_DIST) {
+        v._effDist = distance;
+        v._sinY = sin;
+        v._cosY = cos;
+        if (v.spec?.headlight) litVehicles[litVehicleCount++] = v;
+        if (v.warningBeacon && v.beaconFlash) litWarningVehicles[litWarningVehicleCount++] = v;
+      }
+    }
   }
 
   function renderBike(b) {
@@ -3044,6 +3063,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
 
   function updateTrafficLights() {
     litVehicles.length = litVehicleCount;
+    litWarningVehicles.length = litWarningVehicleCount;
     if (litVehicleCount > 1) {
       litVehicles.sort((a, b) => a._effDist - b._effDist);
     }
@@ -3064,7 +3084,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
         const fade = smoothDistFade(v._effDist, vehCutoff * 0.62, vehCutoff);
         if (fade <= 0.001) continue;
         const spec = v.bus ? BUS_SPEC : v.spec ?? BODY_SPECS[v.bodyType];
-        const fullReach = HEADLIGHTS.distance;
+        if (!spec?.headlight) continue;
+        const fullReach = v.lightRange ?? spec.lightRange ?? HEADLIGHTS.distance;
         let maxReach = fullReach;
         if (player.active && v.pAhead > 0 && v.pAhead < 30) {
           const latWeight = smoothDistFade(Math.abs(v.pRight), 2.2, 5.5);
@@ -3072,15 +3093,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
           maxReach = fullReach + (clampedReach - fullReach) * latWeight;
         }
 
-        const baseInt = (v.bus || v.cargo ? HEADLIGHTS.busIntensity : HEADLIGHTS.intensity) * beamScale * fade;
-        // Match the body instance, including suspension and impact rotation.
-        dummy.position.set(v.x, v.y, v.z);
-        dummy.rotation.set(v.roadPitch + v.pitch, v.yaw + v.yawOffset, v.roadRoll + v.roll, 'YXZ');
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
+        const baseInt = (v.lightIntensity ?? spec.lightIntensity ??
+          (v.bus || v.cargo ? HEADLIGHTS.busIntensity : HEADLIGHTS.intensity)) * beamScale * fade;
+        if (!v.lightMatrix) {
+          // Match the body instance, including suspension and impact rotation.
+          dummy.position.set(v.x, v.y, v.z);
+          dummy.rotation.set(v.roadPitch + v.pitch, v.yaw + v.yawOffset, v.roadRoll + v.roll, 'YXZ');
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+        }
         for (let side = -1; side <= 1; side += 2) {
           const spot = headlightPool[spotUsed++];
-          placeVehicleHeadlight(spot, spec, side, dummy.matrix);
+          placeVehicleHeadlight(spot, spec, side, v.lightMatrix ?? dummy.matrix);
           spot.distance = maxReach;
           spot.intensity = baseInt;
         }
@@ -3092,22 +3116,29 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       spot.position.set(0, -1000, 0);
     }
 
-    // Blue light reflected on the street and nearby vehicles.
-    let policeLightsUsed = 0;
-    for (let i = 0; i < litVehicleCount && policeLightsUsed < POLICE_LIGHT_POOL_SIZE; i++) {
-      const v = litVehicles[i];
-      if (!v.isPolice || v._effDist >= 88 || !v.beaconFlash) continue;
+    if (litWarningVehicleCount > 1) {
+      litWarningVehicles.sort((a, b) => a._effDist - b._effDist);
+    }
+
+    // Warning-beacon color spills onto nearby surfaces, sharing six lights across the closest active vehicles.
+    let warningLightsUsed = 0;
+    for (let i = 0; i < litWarningVehicleCount && warningLightsUsed < WARNING_BEACON_POOL_SIZE; i++) {
+      const v = litWarningVehicles[i];
+      if (v._effDist >= 88 || !v.beaconFlash) continue;
       const fade = smoothDistFade(v._effDist, 52, 88);
       if (fade <= 0.001) continue;
       const pulse = Math.abs(v.beaconFlash);
-      const side = Math.sign(v.beaconFlash) * beacon.x;
-      const pt = policeLightPool[policeLightsUsed++];
-      pt.position.set(v.x + side * v._cosY + beacon.z * v._sinY, v.y + beacon.y, v.z - side * v._sinY + beacon.z * v._cosY);
+      const source = v.isPolice ? beacon : v.warningBeacon;
+      const lateral = v.isPolice ? Math.sign(v.beaconFlash) * source.x : source.x;
+      const pt = warningLightPool[warningLightsUsed++];
+      pt.color.setHex(v.isPolice ? 0x2870ff : source.color);
+      pt.position.set(v.x + lateral * v._cosY + source.z * v._sinY, v.y + source.y,
+        v.z - lateral * v._sinY + source.z * v._cosY);
       pt.distance = 12.0;
       pt.intensity = 42.0 * tailScale * fade * pulse;
     }
-    for (let i = policeLightsUsed; i < POLICE_LIGHT_POOL_SIZE; i++) {
-      const pt = policeLightPool[i];
+    for (let i = warningLightsUsed; i < WARNING_BEACON_POOL_SIZE; i++) {
+      const pt = warningLightPool[i];
       pt.intensity = 0;
       pt.position.set(0, -1000, 0);
     }
@@ -3289,7 +3320,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     }
   }
 
-  function update(dt, elapsed, focusPos = null, playerEntity = null, activeMode = 'car', camera = null, weather = 'dry', activity = null) {
+  function update(dt, elapsed, focusPos = null, playerEntity = null, activeMode = 'car', camera = null, weather = 'dry', activity = null,
+    trainHeadlights = []) {
     clock = elapsed;
     trafficWeather = TRAFFIC_WEATHER[weather];
     if (activity !== activitySnapshot) {
@@ -3367,6 +3399,14 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     for (const m of bodyMeshes) m.count = 0;
     dirtyWheelStyles = false;
     litVehicleCount = 0;
+    litWarningVehicleCount = 0;
+    for (const source of trainHeadlights) {
+      const dx = source.x - camX, dy = source.y - camY, dz = source.z - camZ;
+      const distance = Math.hypot(dx, dy, dz) + Math.max(0, 5 - dx * camFwdX - dz * camFwdZ) * 3.2;
+      if (distance >= MAX_LIGHT_DIST) continue;
+      source._effDist = distance;
+      litVehicles[litVehicleCount++] = source;
+    }
     wheelCars = 0;
     visibleCars = 0;
     policeDrawn = 0;

@@ -19,13 +19,18 @@ function makeActor(group, material, initial) {
     return mesh;
   });
   group.add(root);
-  return { root, cars, key: null, train: null };
+  return { root, cars, key: null, train: null, headlightSource: { x: 0, y: 0, z: 0 } };
 }
 
 function configure(actor, plan, models) {
   const model = models[trainModel(plan.trip)];
   if (actor.model === model) return;
   actor.model = model;
+  actor.headlightSource.spec = {
+    headlight: [0.67, 0.285], zFront: -model.length / 2 + 0.10, frontSign: -1
+  };
+  actor.headlightSource.lightRange = 90;
+  actor.headlightSource.lightIntensity = 900;
   for (let i = 0; i < actor.cars.length; i++) {
     const mesh = actor.cars[i];
     mesh.geometry = i === 0 ? model.cab : i === model.cars - 1 ? model.rearCab : model.coach;
@@ -44,6 +49,7 @@ export function createEdeTrainSystem(scene, timetable, hud, options) {
   scene.add(group);
   const pool = Array.from({ length: POOL_SIZE }, () => makeActor(group, material, models.intercity));
   const active = new Map();
+  const headlightSources = [];
   const front = {}, rear = {}, location = {};
   const departureDisplay = options?.departureDisplay;
   const arrivalSounds = createValleilijnArrivalSounds();
@@ -120,7 +126,7 @@ export function createEdeTrainSystem(scene, timetable, hud, options) {
 
   watchEdeTrains(traffic);
   return {
-    group, traffic, tracks, pool,
+    group, traffic, tracks, pool, headlightSources,
     update(dt, camera, at = Date.now() / 1000) {
       traffic.advance(dt, at);
       trainClock = at;
@@ -136,6 +142,17 @@ export function createEdeTrainSystem(scene, timetable, hud, options) {
       for (const [key, actor] of active) {
         if (traffic.progress.get(actor.train.plan.key) === actor.train) positionActor(actor);
         else retire(key, actor);
+      }
+      headlightSources.length = 0;
+      for (const actor of active.values()) {
+        const cab = actor.cars[0];
+        if (!cab.visible) continue;
+        const source = actor.headlightSource;
+        source.x = cab.position.x;
+        source.y = cab.position.y;
+        source.z = cab.position.z;
+        source.lightMatrix = cab.matrixWorld;
+        headlightSources.push(source);
       }
     },
     pollArrivalSounds(listener, emit) {

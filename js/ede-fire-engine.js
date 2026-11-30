@@ -5,7 +5,7 @@ import { roundedBox } from './vehicles.js';
 
 export const FIRE_ENGINE = {
   length: 7.50, width: 2.55, height: 3.24, axle: 2.20, mass: 14600, speed: 14.2,
-  wheelRadius: BUS_SPEC.wheelRadius
+  wheelRadius: BUS_SPEC.wheelRadius, headlight: [0.93, 1.28], zFront: 3.648, lightRange: 52, lightIntensity: 900
 };
 
 export function buildEdeFireEngine() {

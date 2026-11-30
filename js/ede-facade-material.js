@@ -6,6 +6,7 @@ import { bumpNormal, cityUniforms, filteredPulse, WALL_KINDS } from './tsl-mater
 import { isCorridorFacade } from './ede-facades.js';
 import { applySnowMaterial } from './ede-snow.js';
 import { bakeFacadeMaskAtlas, mipBytes } from './ede-facade-atlas.js';
+import { roofSurfaceColor } from './ede-roof-surface.js';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -201,7 +202,7 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
       floor(mix(u, bay.x, hasLayout).div(2)), bay.z);
     measuredGlow = glass => windowEmission(glass, floor(storey), float(0), bay.z);
   }
-  material.colorNode = procedural;
+  material.colorNode = roofSurfaceColor(procedural);
   material.emissiveNode = proceduralGlow ?? null;
   if (!atlas) return applySnowMaterial(material);
 
@@ -246,8 +247,8 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
     const metalRange = float(1).sub(smoothstep(140, 420, viewDistance)).mul(assigned).mul(metal);
     wallRgb = wallRgb.mul(mix(1, metalCladding(style.x, style.y, masonryCode), metalRange));
   }
-  material.colorNode = wallRgb.add(glazing.rgb.mul(glass)).add(finish(1).rgb.mul(door))
-    .add(finish(2).rgb.mul(frame).mul(0.82)).add(finish(3).rgb.mul(sill));
+  material.colorNode = roofSurfaceColor(wallRgb.add(glazing.rgb.mul(glass)).add(finish(1).rgb.mul(door))
+    .add(finish(2).rgb.mul(frame).mul(0.82)).add(finish(3).rgb.mul(sill)));
   material.roughnessNode = bare.mul(0.92).add(glass.mul(0.2)).add(door.mul(0.59))
     .add(frame.mul(0.62)).add(sill.mul(0.67));
   material.metalnessNode = glass.mul(0.20).add(frame.mul(0.02));
