@@ -227,20 +227,21 @@ function* terrainGridGeometries(grid, y, coarse, waterCuts) {
       yield makeSurfaceGeometry(THREE, positions, indices, undefined, normalGrid);
       continue;
     }
-    const clipped = grade.length ? [] : Array.from(positions);
-    const clippedIndices = grade.length ? null : [];
+    // Uncut triangles keep sharing their grid vertices even in chunks crossed by a road or shoreline.
+    const clipped = Array.from(positions);
+    const clippedIndices = [];
     for (let i = 0; i < indices.length; i += 3) {
       const vertices = indices.slice(i, i + 3);
       const triangle = vertices.map(v => ({
         x: positions[v * 3], y: positions[v * 3 + 1], z: positions[v * 3 + 2]
       }));
       const parts = clipEdeGround(triangle, cuts);
-      if (clippedIndices && parts.length === 1 && parts[0] === triangle) {
+      if (parts.length === 1 && parts[0] === triangle) {
         clippedIndices.push(...vertices);
       } else {
         const start = clipped.length / 3;
         for (const part of parts) emitSurface(part, clipped, terrainHeightAt);
-        if (clippedIndices) for (let j = start; j < clipped.length / 3; j++) clippedIndices.push(j);
+        for (let j = start; j < clipped.length / 3; j++) clippedIndices.push(j);
       }
     }
     yield makeSurfaceGeometry(THREE, clipped, clippedIndices, undefined, normalGrid);

@@ -29,7 +29,7 @@ import { createEderKuil, createPallasAthene, createTechnova, createTesqua } from
 import { createCropOffice, createPatheEde, createStadspoort } from './ede-retail-landmarks.js';
 import { createRiedelSilos, createKappaDocie } from './ede-riedel-silos.js';
 import { buildMuralWalls } from './ede-mural-surfaces.js';
-import { buildPaintedUtilities, POLLENSTEIN_TRANSFORMER } from './ede-painted-utilities.js';
+import { buildPaintedUtilities, MARKTSTEEG_TRANSFORMER, POLLENSTEIN_TRANSFORMER } from './ede-painted-utilities.js';
 import { createRaadhuis, createCultura } from './ede-civic-landmarks.js';
 import { createWaterzuivering } from './ede-waterzuivering.js';
 import { createOudeHofstede, createProosdij } from './ede-kinderboerderij.js';
@@ -58,6 +58,7 @@ import { ZONNEOORD_LANDMARK_FACTORIES } from './ede-zonneoord-landmarks.js';
 import { LUNTEREN_LANDMARK_FACTORIES } from './ede-lunteren-landmarks.js';
 import { buildDorpsstraatRoofs, buildGrotestraatShopfronts } from './ede-street-pilots.js';
 import { loadEdeRoofProfiles } from './ede-roof-profiles.js';
+import { withSurveyedRoof } from './ede-roof-survey-renderer.js';
 import { DORPSSTRAAT_BUILDINGS } from './ede-dorpsstraat-survey.js';
 import { createWesthoffhuis } from './ede-westhoffhuis.js';
 import { createLunterenFireStation } from './ede-lunteren-fire.js';
@@ -124,7 +125,8 @@ export const LANDMARK_EXCLUSIONS = [
   ...[chicoSite, chicaSite].map(({ x, z }) => ({ minX: x - 1.8, maxX: x + 1.8, minZ: z - 1.8, maxZ: z + 1.8 })),
 ];
 
-export async function buildLandmarks(scene, { historicUtilities, stationPlatforms } = {}) {
+export async function buildLandmarks(scene, { historicUtilities, stationPlatforms, roofSurveyData } = {}) {
+  const reviewRoof = building => withSurveyedRoof(building, roofSurveyData?.records[building.bagId]);
   const group = new THREE.Group();
   group.name = 'EdeLandmarks';
   const colliders = [], platforms = [], helipads = [], nearDetails = [], windUpdates = [], weatherCovers = [], forecourtLights = [];
@@ -167,7 +169,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     'pegasus-flat': createPegasusFlat,
     plantion: createPlantion,
     'johan-willem-friso': createFrisoKazerne,
-    'enka-westhal': createEnkaWesthal,
+    'enka-westhal': (footprints, site) => createEnkaWesthal(footprints, roofSurveyData?.records[site.bagIds[0]]),
     mauritskazerne: createMauritskazerne,
     oudekerk: createOudeKerk,
     edecentrum: createEdeCentrumStation,
@@ -221,7 +223,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     ...HORAPARK_NAK_FACTORIES,
     ...HORAPARK_VILLA_FACTORIES,
     'de-lange-weide': (_, site) => buildEdeLangeWeideLandmark(site),
-    'waterzoom-kernhem': (_, site) => buildEdeKernhemNeighborhoodLandmark(site),
+    'waterzoom-kernhem': (_, site) => buildEdeKernhemNeighborhoodLandmark(site, roofSurveyData?.records[site.bagIds[0]]),
     'winkelcentrum-parkweide': (_, site) => buildEdeKernhemNeighborhoodLandmark(site),
     'p-bos-veevoeders': (_, site) => buildEdePBosLandmark(site),
     'rembrandtlaan-hat': (_, site) => buildRembrandtlaanLandmark(site),
@@ -243,12 +245,14 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     ...EDE_AMADEUS_LANDMARK_FACTORIES,
     ...REEMST_LANDMARK_FACTORIES,
     ...WEST_EXPANSION_LANDMARK_FACTORIES,
+    'de-klomp-maalderij': (footprints, site) => WEST_EXPANSION_LANDMARK_FACTORIES[site.id](
+      footprints, site, reviewRoof),
     ...GINKEL_LANDMARK_FACTORIES,
     ...ZONNEOORD_LANDMARK_FACTORIES,
     ...LUNTEREN_LANDMARK_FACTORIES,
     westhoffhuis: createWesthoffhuis,
     'brandweerkazerne-lunteren': createLunterenFireStation,
-    'kulturhus-wekerom': createKulturhus,
+    'kulturhus-wekerom': (footprints, site) => createKulturhus(footprints, site, reviewRoof),
     ...LUNTEREN_SCHOOL_LANDMARK_FACTORIES,
     ...EDE_NORTH_LOOKOUT_FACTORIES,
     ...EDE_LUNTEREN_ART_LANDMARK_FACTORIES,
@@ -356,8 +360,10 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     group.add(model);
     colliders.push(...model.userData.colliders);
   }
-  replacements.osm.add(POLLENSTEIN_TRANSFORMER.osmId);
-  replacements.bag.add(POLLENSTEIN_TRANSFORMER.bagId);
+  for (const { osmId, bagId } of [MARKTSTEEG_TRANSFORMER, POLLENSTEIN_TRANSFORMER]) {
+    replacements.osm.add(osmId);
+    replacements.bag.add(bagId);
+  }
   const station = createEdeStationLandmark(stationPlatforms);
   group.add(station);
   station.traverse(registerDetail);

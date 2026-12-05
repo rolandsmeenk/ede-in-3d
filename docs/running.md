@@ -31,11 +31,11 @@ The game can stay on GitHub Pages while the feed server runs separately over HTT
 
 ## Graphics and profiling
 
-**Graphics quality** in the **Menu** offers **Fast** and **Standard**. Fast is the default. Both presets use color grading, the 12 m AHN town grid, and streamed outer terrain down to 5 m spacing. Standard adds multisample antialiasing. Fast on desktop renders screen-space reflections at a lower resolution with shorter rays.
+**Graphics quality** in the **Menu** offers **Fast** (default) and **Standard**. On desktop, both use color grading, the 12 m AHN town grid, streamed outer terrain, bloom and dynamic shadows. Standard adds multisample antialiasing. Fast renders screen-space reflections at a lower resolution with shorter rays.
 
-The camera draws up to 2.6 km at street level and gradually extends its range to 13 km by 320 m above local terrain. Fast on iPhone and iPad draws up to 1.5 km at street level and extends to 5 km by the same altitude. Terrain and scenery use coarser geometry as their projected detail gets smaller, with a larger pixel error budget in flight.
+Fast on iPhone and iPad uses WebGL 2 at reduced resolution. It draws directly to the screen, uses planar clouds, and submits the starting view in small batches as the GPU finishes each one. The town retains the 12 m AHN grid, surveyed paving with a 12 MiB cache, building footprints and collisions. Aerial ground color shows grass and woodland, pitches use basic surfaces, and roadside signs prioritize speed limits, stops and yield signs. Standard on these devices uses WebGL 2 with the full municipality, regional paving, detailed scenery and post-processing.
 
-Fast keeps bloom and dynamic shadows on desktop. On iPhone and iPad, both presets use WebGL 2. Fast on those devices lowers the internal resolution, scopes the map to the Ede town extent on the 12 m AHN grid, uses sparser woodland and fallback buildings, and turns off screen-space reflections, bloom, and dynamic shadows. It keeps the town paving survey with a 12 MiB paving cache budget. Standard loads the full municipality, outer terrain tiles, additional regional paving, curbs, and detailed roadside assets.
+At street level the camera draws up to 650 m in Fast on iPhone and iPad, increasing to 2.5 km at 320 m above ground. Other configurations draw up to 2.6 km at street level and 13 km at the same altitude.
 
 Append `?debug=1` and choose **Debug → Traffic lanes** to see the motor traffic graph near the camera. `?laneDebug=on` opens the game with the overlay enabled. Arrows show the travel direction, thin lines show junction connections, cyan marks fitted paths, amber marks fallback paths, and purple marks paths used only by scheduled buses.
 

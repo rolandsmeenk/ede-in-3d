@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.571223879148418,
+    52.04364033080291,
+    5.571369939886301,
+    52.04374812863699
+  ],
+  "scene_bounds_m": [
+    -6869.0,
+    251.0,
+    -6859.0,
+    263.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.0793695423170206,
+    0.07947056218629668
+  ],
+  "width": 126,
+  "height": 151,
+  "image": "de-klomp-veenendaalseweg-detail-8cm.jpg"
+}

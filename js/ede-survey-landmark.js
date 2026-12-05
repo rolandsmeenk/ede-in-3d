@@ -102,6 +102,7 @@ export function createSurveyLandmark(site, buildings, decorate, finish) {
         ? rings.map(points => points.map(p => p[1] <= base + 0.03 ? [p[0], foundation(p[0], p[2]), p[2]] : p))
         : rings, color);
     }
+    building.addRoofDetails?.(shell);
   }
   const group = makeGroup(site.name, shell, colliders);
   finish?.({ group, trim, labels, colliders, platforms });

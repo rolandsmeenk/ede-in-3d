@@ -37,3 +37,37 @@ test('the four civic landmarks match their replacement footprints and public app
       && !holes.some(hole => pointInPoly(toPts(hole), x, z)))));
   assert.ok(paving.covered.w1446864183?.length);
 });
+
+test('civic batches allocate roof patterns only for styled surfaces and preserve window data', async () => {
+  const { loadModule } = require('./helpers/module.cjs');
+  const three = await import('../vendor/three/build/three.webgpu.js');
+  const tsl = await import('../vendor/three/build/three.tsl.js');
+  const load = (file, imports) => loadModule(readFileSync(join(__dirname, '../js', file), 'utf8'), { imports });
+  const roof = load('ede-roof-surface.js', { 'three/tsl': tsl });
+  const { CivicBatch } = load('ede-civic-landmarks.js', {
+    'three/webgpu': three, 'three/tsl': tsl, './ede-roof-surface.js': roof, './bag3d.js': {},
+    './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': {}, './ede-wind-props.js': {},
+    './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+  });
+  const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 1]];
+  const plain = new CivicBatch();
+  plain.polygon([triangle], 0xffffff);
+  plain.polygon([triangle], 0xffffff, { corrugation: { strength: 0 } });
+  const plainMesh = plain.mesh();
+  assert.equal(plainMesh.geometry.hasAttribute('roofSurfaceStyle'), false);
+  assert.equal(plainMesh.material.colorNode.getAttributeName(), 'color');
+
+  const mixed = new CivicBatch();
+  mixed.triangle(...triangle, 0xffffff);
+  mixed.polygon([triangle], 0xffffff, { material: 'tile' });
+  mixed.polygon([triangle], 0xffffff, { corrugation: {} });
+  mixed.window([0, 0, 0], [1, 0, 0], [1, 2, 0], [0, 2, 0],
+    { color: 0xffffff, frame: 0xff0000, border: [0.25, 0.5] });
+  const { position, roofSurfaceStyle, civicWindow, civicWindowFrame } = mixed.mesh().geometry.attributes;
+  assert.equal(roofSurfaceStyle.count, position.count);
+  assert.deepEqual(Array.from({ length: 15 }, (_, i) => roofSurfaceStyle.getX(i)),
+    [0, 0, 0, 1, 1, 1, 2, 2, 2, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([civicWindow.getX(11), civicWindow.getY(11), civicWindow.getZ(11), civicWindow.getW(11)],
+    [1, 1, 0.25, 0.25]);
+  assert.equal(civicWindowFrame.getX(11), 1);
+});

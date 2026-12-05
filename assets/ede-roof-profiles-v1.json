@@ -2,14 +2,34 @@
   "version": 1,
   "source_survey": "assets/ede-roof-survey/roof-survey-v1.json",
   "excludedOsmIds": [
+    "r3623096",
     "w1051455535",
+    "w1259164028",
+    "w267687077",
+    "w267690731",
+    "w271178330",
+    "w271180486",
+    "w271180977",
+    "w271209409",
+    "w271209633",
+    "w271473159",
     "w271717668",
     "w271720923"
   ],
   "excludedBagIds": [
+    "0228100000011952",
+    "0228100000013810",
     "0228100000022501",
     "0228100000047411",
-    "0228100000086666"
+    "0228100000052435",
+    "0228100000054697",
+    "0228100000062084",
+    "0228100000063607",
+    "0228100000066484",
+    "0228100000068887",
+    "0228100000075900",
+    "0228100000086666",
+    "0228100000088545"
   ],
   "profiles": [
     {
@@ -65,6 +85,1058 @@
         }
       ],
       "application": "Only inferred surface finish; keep each target's 3DBAG geometry, sampled colour, and site-specific features."
+    },
+    {
+      "id": "enka-charcoal-gable",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "charcoal grey",
+      "fallback_colour_hex": 5725790,
+      "confidence": 0.84,
+      "scope": {
+        "description": "Matched Spinnerij and Oversteek housing rows in Enka",
+        "bounds_m": [
+          495,
+          2476,
+          680,
+          2653
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace"
+        ],
+        "minimum_pitch_degrees": 34,
+        "maximum_pitch_degrees": 50,
+        "osm_ids": [
+          "w436603846",
+          "w436603832",
+          "w436603891",
+          "w436603966",
+          "w436603936",
+          "w436603826",
+          "w436603824",
+          "w436603851",
+          "w436603986"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w436603846",
+          "w436603832",
+          "w436603891",
+          "w436603966",
+          "w436603936",
+          "w436603826",
+          "w436603824",
+          "w436603851",
+          "w436603986"
+        ],
+        "pitch_degrees": 41.9,
+        "ridge_degrees": 108.5,
+        "height_m": 10.5
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000078192",
+          "osm_id": "w436603846",
+          "main_pitch_degrees": 41.75,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000078190",
+          "osm_id": "w436603891",
+          "main_pitch_degrees": 41.8,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000078013",
+          "osm_id": "w436603966",
+          "main_pitch_degrees": 42.099999999999994,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000078017",
+          "osm_id": "w436603851",
+          "main_pitch_degrees": 42.25,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000078191",
+          "osm_id": "w436603832",
+          "main_pitch_degrees": 41.7,
+          "holdout": true,
+          "pitch_error_degrees": 0.2
+        },
+        {
+          "bag_id": "0228100000078015",
+          "osm_id": "w436603826",
+          "main_pitch_degrees": 42.400000000000006,
+          "holdout": true,
+          "pitch_error_degrees": 0.5
+        }
+      ]
+    },
+    {
+      "id": "kernhem-houtrakbos-warm-gable",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "warm red-brown",
+      "fallback_colour_hex": 10844254,
+      "confidence": 0.79,
+      "scope": {
+        "description": "Warm tile gables on the reviewed Houtrakbos and Cannenburgerbos rows",
+        "bounds_m": [
+          -2550,
+          -669,
+          -2445,
+          -600
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 30,
+        "maximum_pitch_degrees": 42,
+        "osm_ids": [
+          "w271558651",
+          "w271558475",
+          "w271555477",
+          "w271559997",
+          "w271555881",
+          "w271555979",
+          "w271556970",
+          "w271557909",
+          "w271558079",
+          "w271558198",
+          "w271558217",
+          "w271558721",
+          "w271558807",
+          "w271558853",
+          "w271559018",
+          "w271559080",
+          "w271559102",
+          "w271559309",
+          "w271560002",
+          "w271560022",
+          "w271560042"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271555881",
+          "w271555979",
+          "w271556970",
+          "w271557909",
+          "w271558079",
+          "w271558198",
+          "w271558217"
+        ],
+        "pitch_degrees": 37.0,
+        "ridge_degrees": 67.4,
+        "height_m": 9.4
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000001847",
+          "osm_id": "w271558651",
+          "main_pitch_degrees": 34.95,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000017519",
+          "osm_id": "w271555477",
+          "main_pitch_degrees": 36.95,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000058436",
+          "osm_id": "w271559997",
+          "main_pitch_degrees": 37.150000000000006,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000008029",
+          "osm_id": "w271558475",
+          "main_pitch_degrees": 35.3,
+          "holdout": true,
+          "pitch_error_degrees": 1.7
+        }
+      ]
+    },
+    {
+      "id": "maandereng-judith-leysterstraat-gable",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "neutral grey",
+      "fallback_colour_hex": 6118486,
+      "confidence": 0.76,
+      "scope": {
+        "description": "Matched grey gables near Judith Leysterstraat",
+        "bounds_m": [
+          -1097,
+          2922,
+          -1073,
+          2975
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "terrace"
+        ],
+        "minimum_pitch_degrees": 41,
+        "maximum_pitch_degrees": 53,
+        "osm_ids": [
+          "w271470941",
+          "w271465593",
+          "w271463424",
+          "w271463622",
+          "w271467625",
+          "w271378114",
+          "w271465780",
+          "w271464823",
+          "w271465774",
+          "w271466072"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271465593",
+          "w271463424",
+          "w271463622",
+          "w271467625",
+          "w271378114",
+          "w271465780",
+          "w271464823",
+          "w271465774",
+          "w271466072"
+        ],
+        "pitch_degrees": 47.2,
+        "ridge_degrees": 168.9,
+        "height_m": 9.6
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000056154",
+          "osm_id": "w271463424",
+          "main_pitch_degrees": 47.349999999999994,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000030283",
+          "osm_id": "w271467625",
+          "main_pitch_degrees": 47.1,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000049858",
+          "osm_id": "w271463622",
+          "main_pitch_degrees": 47.45,
+          "holdout": true,
+          "pitch_error_degrees": 0.2
+        }
+      ]
+    },
+    {
+      "id": "rietkampen-trumandreef-gable",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "medium grey",
+      "fallback_colour_hex": 6644575,
+      "confidence": 0.84,
+      "scope": {
+        "description": "Matched steep grey gables along Trumandreef",
+        "bounds_m": [
+          -2190,
+          2740,
+          -2130,
+          2832
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "terrace"
+        ],
+        "minimum_pitch_degrees": 45,
+        "maximum_pitch_degrees": 60,
+        "osm_ids": [
+          "w271463318",
+          "w271464923",
+          "w271464715",
+          "w271469741",
+          "w271378234",
+          "w271464305",
+          "w271379473",
+          "w271379563",
+          "w271377722",
+          "w271467680",
+          "w271465465",
+          "w271378477",
+          "w271463817",
+          "w271464605"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271463318",
+          "w271464923",
+          "w271464715",
+          "w271378234",
+          "w271464305",
+          "w271379473",
+          "w271379563",
+          "w271377722",
+          "w271467680",
+          "w271465465",
+          "w271378477",
+          "w271463817",
+          "w271464605"
+        ],
+        "pitch_degrees": 51.8,
+        "ridge_degrees": 24.3,
+        "height_m": 9.8
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000001475",
+          "osm_id": "w271378234",
+          "main_pitch_degrees": 51.8,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000001425",
+          "osm_id": "w271379473",
+          "main_pitch_degrees": 51.9,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000006082",
+          "osm_id": "w271464305",
+          "main_pitch_degrees": 51.8,
+          "holdout": true,
+          "pitch_error_degrees": 0.0
+        }
+      ]
+    },
+    {
+      "id": "veldhuizen-vanenburg-flat-gravel",
+      "material_family": "gravel",
+      "material_type": "gravel",
+      "pattern": "none",
+      "colour": "grey",
+      "fallback_colour_hex": 7565680,
+      "confidence": 0.7,
+      "scope": {
+        "description": "Comparable flat apartment blocks on Vanenburg",
+        "bounds_m": [
+          -1760,
+          -8,
+          -1660,
+          100
+        ],
+        "height_m": [
+          7,
+          17
+        ],
+        "roof_shapes": [
+          "flat"
+        ],
+        "building_kinds": [
+          "apartments"
+        ],
+        "minimum_pitch_degrees": 0,
+        "maximum_pitch_degrees": 3,
+        "osm_ids": [
+          "w272137031",
+          "w272141447"
+        ]
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "source_samples": [
+        {
+          "bag_id": "0228100000032403",
+          "osm_id": "w272141447",
+          "main_pitch_degrees": 0.2,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000023660",
+          "osm_id": "w272137031",
+          "main_pitch_degrees": 0.2,
+          "holdout": true
+        }
+      ]
+    },
+    {
+      "id": "bennekom-spinakker-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "warm brown",
+      "fallback_colour_hex": 9336167,
+      "confidence": 0.78,
+      "scope": {
+        "description": "Matched roofs in the reviewed bennekom spinakker tile sample",
+        "bounds_m": [
+          -187,
+          4915,
+          -142,
+          4985
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 24,
+        "maximum_pitch_degrees": 35,
+        "osm_ids": [
+          "w271148610",
+          "w271148614",
+          "w271148644",
+          "w271148676",
+          "w271148785",
+          "w271148934",
+          "w271149313",
+          "w271149532",
+          "w271149540"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271148610",
+          "w271148614",
+          "w271148644",
+          "w271148676",
+          "w271148785",
+          "w271148934",
+          "w271149313",
+          "w271149532",
+          "w271149540"
+        ],
+        "pitch_degrees": 29.6,
+        "ridge_degrees": 165.5,
+        "height_m": 7.7
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000015473",
+          "osm_id": "w271148614",
+          "main_pitch_degrees": 29.55,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000055997",
+          "osm_id": "w271149532",
+          "main_pitch_degrees": 29.55,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000021478",
+          "osm_id": "w271148610",
+          "main_pitch_degrees": 29.700000000000003,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000006031",
+          "osm_id": "w271149540",
+          "main_pitch_degrees": 29.549999999999997,
+          "holdout": true,
+          "pitch_error_degrees": 0.1
+        }
+      ]
+    },
+    {
+      "id": "lunteren-bisschopweg-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "warm reddish brown",
+      "fallback_colour_hex": 9336169,
+      "confidence": 0.83,
+      "scope": {
+        "description": "Matched roofs in the reviewed lunteren bisschopweg tile sample",
+        "bounds_m": [
+          -4144,
+          -4725,
+          -4105,
+          -4660
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 24,
+        "maximum_pitch_degrees": 35,
+        "osm_ids": [
+          "w271850660",
+          "w271850462",
+          "w271851373",
+          "w271850347",
+          "w271852076",
+          "w271850076"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271850660",
+          "w271850462",
+          "w271851373",
+          "w271850347",
+          "w271852076",
+          "w271850076"
+        ],
+        "pitch_degrees": 29.5,
+        "ridge_degrees": 16.6,
+        "height_m": 7.8
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000046959",
+          "osm_id": "w271850660",
+          "main_pitch_degrees": 29.5,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000014487",
+          "osm_id": "w271851373",
+          "main_pitch_degrees": 29.5,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000003887",
+          "osm_id": "w271850462",
+          "main_pitch_degrees": 29.45,
+          "holdout": true,
+          "pitch_error_degrees": 0.1
+        }
+      ]
+    },
+    {
+      "id": "ederveen-goudenregenstraat-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "charcoal grey",
+      "fallback_colour_hex": 6054752,
+      "confidence": 0.85,
+      "scope": {
+        "description": "Matched roofs in the reviewed ederveen goudenregenstraat tile sample",
+        "bounds_m": [
+          -6198,
+          -1998,
+          -6172,
+          -1932
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 45,
+        "maximum_pitch_degrees": 60,
+        "osm_ids": [
+          "w267692508",
+          "w267692606",
+          "w267693320",
+          "w267692971",
+          "w267691961",
+          "w267692220",
+          "w267693278",
+          "w267692733",
+          "w267692612",
+          "w267691687"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w267692508",
+          "w267692606",
+          "w267693320",
+          "w267692971",
+          "w267691961",
+          "w267692220",
+          "w267693278",
+          "w267692733",
+          "w267692612",
+          "w267691687"
+        ],
+        "pitch_degrees": 52.5,
+        "ridge_degrees": 178.9,
+        "height_m": 9.5
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000035272",
+          "osm_id": "w267692508",
+          "main_pitch_degrees": 52.45,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000035552",
+          "osm_id": "w267692606",
+          "main_pitch_degrees": 52.45,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000004953",
+          "osm_id": "w267692971",
+          "main_pitch_degrees": 52.25,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000035254",
+          "osm_id": "w267693320",
+          "main_pitch_degrees": 52.4,
+          "holdout": true,
+          "pitch_error_degrees": 0.1
+        }
+      ]
+    },
+    {
+      "id": "de-klomp-veenendaalseweg-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "warm tan grey",
+      "fallback_colour_hex": 9208436,
+      "confidence": 0.77,
+      "scope": {
+        "description": "Matched roofs in the reviewed de klomp veenendaalseweg tile sample",
+        "bounds_m": [
+          -6876,
+          244,
+          -6852,
+          270
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 36,
+        "maximum_pitch_degrees": 50,
+        "osm_ids": [
+          "w267690576",
+          "w267690706"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w267690576",
+          "w267690706"
+        ],
+        "pitch_degrees": 42.8,
+        "ridge_degrees": 115.3,
+        "height_m": 9.0
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000012858",
+          "osm_id": "w267690576",
+          "main_pitch_degrees": 42.75,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000009373",
+          "osm_id": "w267690706",
+          "main_pitch_degrees": 42.9,
+          "holdout": true,
+          "pitch_error_degrees": 0.1
+        }
+      ]
+    },
+    {
+      "id": "harskamp-harskamper-engweg-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "charcoal grey",
+      "fallback_colour_hex": 5791579,
+      "confidence": 0.81,
+      "scope": {
+        "description": "Matched roofs in the reviewed harskamp harskamper engweg tile sample",
+        "bounds_m": [
+          5627,
+          -9756,
+          5685,
+          -9727
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 29,
+        "maximum_pitch_degrees": 41,
+        "osm_ids": [
+          "w436605969",
+          "w436605978",
+          "w436605985",
+          "w436606003",
+          "w436606018",
+          "w436606020",
+          "w436606022",
+          "w436606027"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w436605969",
+          "w436605978",
+          "w436605985",
+          "w436606003",
+          "w436606018",
+          "w436606020",
+          "w436606022",
+          "w436606027"
+        ],
+        "pitch_degrees": 35.0,
+        "ridge_degrees": 85.0,
+        "height_m": 9.2
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000076862",
+          "osm_id": "w436606018",
+          "main_pitch_degrees": 35.0,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000076863",
+          "osm_id": "w436606020",
+          "main_pitch_degrees": 34.95,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000076865",
+          "osm_id": "w436605969",
+          "main_pitch_degrees": 35.05,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000076864",
+          "osm_id": "w436606003",
+          "main_pitch_degrees": 35.05,
+          "holdout": true,
+          "pitch_error_degrees": 0.0
+        }
+      ]
+    },
+    {
+      "id": "otterlo-prangsmalaan-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "neutral grey",
+      "fallback_colour_hex": 7631979,
+      "confidence": 0.87,
+      "scope": {
+        "description": "Matched roofs in the reviewed otterlo prangsmalaan tile sample",
+        "bounds_m": [
+          7125,
+          -6047,
+          7162,
+          -5987
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 45,
+        "maximum_pitch_degrees": 60,
+        "osm_ids": [
+          "w271876115",
+          "w271876223",
+          "w271876294",
+          "w271876551",
+          "w271876678",
+          "w271877056",
+          "w271877129"
+        ]
+      },
+      "layout": {
+        "shape": "gabled",
+        "osm_ids": [
+          "w271876115",
+          "w271876223",
+          "w271876294",
+          "w271876551",
+          "w271876678",
+          "w271877056",
+          "w271877129"
+        ],
+        "pitch_degrees": 52.0,
+        "ridge_degrees": 175.9,
+        "height_m": 9.3
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000042287",
+          "osm_id": "w271876115",
+          "main_pitch_degrees": 52.05,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000001789",
+          "osm_id": "w271876678",
+          "main_pitch_degrees": 52.150000000000006,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000022293",
+          "osm_id": "w271877129",
+          "main_pitch_degrees": 51.8,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000058303",
+          "osm_id": "w271876223",
+          "main_pitch_degrees": 51.9,
+          "holdout": true,
+          "pitch_error_degrees": 0.1
+        }
+      ]
+    },
+    {
+      "id": "wekerom-de-riemt-tile",
+      "area_type": "village",
+      "material_family": "tile",
+      "material_type": "unknown",
+      "pattern": "tile_courses",
+      "colour": "weathered grey",
+      "fallback_colour_hex": 7828843,
+      "confidence": 0.68,
+      "scope": {
+        "description": "Matched roofs in the reviewed wekerom de riemt tile sample",
+        "bounds_m": [
+          2796,
+          -7377,
+          2848,
+          -7326
+        ],
+        "height_m": [
+          5,
+          15
+        ],
+        "roof_shapes": [
+          "gabled"
+        ],
+        "building_kinds": [
+          "house",
+          "residential",
+          "terrace",
+          "semidetached_house"
+        ],
+        "minimum_pitch_degrees": 44,
+        "maximum_pitch_degrees": 56,
+        "osm_ids": [
+          "w267685553",
+          "w267685981",
+          "w267686135",
+          "w267686166",
+          "w267686206",
+          "w267686333"
+        ]
+      },
+      "minimum_confidence": 0.62,
+      "inferred": true,
+      "colour_mode": "Preserve sampled roof colour. Use the profile tint when there is no sample.",
+      "course_spacing_m": 0.33,
+      "strength": 0.5,
+      "source_samples": [
+        {
+          "bag_id": "0228100000052238",
+          "osm_id": "w267685553",
+          "main_pitch_degrees": 50.25,
+          "holdout": false
+        },
+        {
+          "bag_id": "0228100000039336",
+          "osm_id": "w267686166",
+          "main_pitch_degrees": 50.2,
+          "holdout": false
+        }
+      ],
+      "holdouts": [
+        {
+          "bag_id": "0228100000060323",
+          "osm_id": "w267686206",
+          "main_pitch_degrees": 49.400000000000006,
+          "holdout": true
+        }
+      ]
     }
   ],
   "profile_sources": [
@@ -81,13 +1153,186 @@
       "roof_shape": "hipped",
       "family": "tile",
       "confidence": 0.68
+    },
+    {
+      "bag_id": "0228100000078192",
+      "osm_id": "w436603846",
+      "main_pitch_degrees": 41.75,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000078190",
+      "osm_id": "w436603891",
+      "main_pitch_degrees": 41.8,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000078013",
+      "osm_id": "w436603966",
+      "main_pitch_degrees": 42.099999999999994,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000078017",
+      "osm_id": "w436603851",
+      "main_pitch_degrees": 42.25,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000001847",
+      "osm_id": "w271558651",
+      "main_pitch_degrees": 34.95,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000017519",
+      "osm_id": "w271555477",
+      "main_pitch_degrees": 36.95,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000058436",
+      "osm_id": "w271559997",
+      "main_pitch_degrees": 37.150000000000006,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000056154",
+      "osm_id": "w271463424",
+      "main_pitch_degrees": 47.349999999999994,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000030283",
+      "osm_id": "w271467625",
+      "main_pitch_degrees": 47.1,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000001475",
+      "osm_id": "w271378234",
+      "main_pitch_degrees": 51.8,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000001425",
+      "osm_id": "w271379473",
+      "main_pitch_degrees": 51.9,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000032403",
+      "osm_id": "w272141447",
+      "main_pitch_degrees": 0.2,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000015473",
+      "osm_id": "w271148614",
+      "main_pitch_degrees": 29.55,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000055997",
+      "osm_id": "w271149532",
+      "main_pitch_degrees": 29.55,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000021478",
+      "osm_id": "w271148610",
+      "main_pitch_degrees": 29.700000000000003,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000046959",
+      "osm_id": "w271850660",
+      "main_pitch_degrees": 29.5,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000014487",
+      "osm_id": "w271851373",
+      "main_pitch_degrees": 29.5,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000035272",
+      "osm_id": "w267692508",
+      "main_pitch_degrees": 52.45,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000035552",
+      "osm_id": "w267692606",
+      "main_pitch_degrees": 52.45,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000004953",
+      "osm_id": "w267692971",
+      "main_pitch_degrees": 52.25,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000012858",
+      "osm_id": "w267690576",
+      "main_pitch_degrees": 42.75,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000076862",
+      "osm_id": "w436606018",
+      "main_pitch_degrees": 35.0,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000076863",
+      "osm_id": "w436606020",
+      "main_pitch_degrees": 34.95,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000076865",
+      "osm_id": "w436605969",
+      "main_pitch_degrees": 35.05,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000042287",
+      "osm_id": "w271876115",
+      "main_pitch_degrees": 52.05,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000001789",
+      "osm_id": "w271876678",
+      "main_pitch_degrees": 52.150000000000006,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000022293",
+      "osm_id": "w271877129",
+      "main_pitch_degrees": 51.8,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000052238",
+      "osm_id": "w267685553",
+      "main_pitch_degrees": 50.25,
+      "holdout": false
+    },
+    {
+      "bag_id": "0228100000039336",
+      "osm_id": "w267686166",
+      "main_pitch_degrees": 50.2,
+      "holdout": false
     }
   ],
   "unlearned_materials": [
-    "smooth_metal",
     "corrugated_sheet",
     "membrane",
-    "gravel",
+    "smooth_metal",
     "vegetation"
   ],
   "coverage": {

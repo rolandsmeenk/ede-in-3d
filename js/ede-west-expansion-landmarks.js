@@ -157,7 +157,8 @@ function churchDetail({ trim }) {
 }
 
 export const WEST_EXPANSION_LANDMARK_FACTORIES = {
-  'de-klomp-maalderij': (_, site) => createSurveyLandmark(site, WEST_EXPANSION_SURVEYS[site.id],
+  'de-klomp-maalderij': (_, site, reviewRoof) => createSurveyLandmark(site,
+    WEST_EXPANSION_SURVEYS[site.id].map(building => reviewRoof?.(building) ?? building),
     wall => wall.building.kind === 'mill' ? millWall(wall) : farmWall(wall)),
   'hervormde-kerk-ederveen': (_, site) => createSurveyLandmark(site, WEST_EXPANSION_SURVEYS[site.id], churchWall, churchDetail),
 };

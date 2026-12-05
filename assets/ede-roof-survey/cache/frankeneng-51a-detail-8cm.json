@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.627325808569139,
+    52.03348936809297,
+    5.627457263233233,
+    52.033704963761146
+  ],
+  "scene_bounds_m": [
+    -3028.0,
+    1369.0,
+    -3019.0,
+    1393.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07966848946910662,
+    0.07973458399020789
+  ],
+  "width": 113,
+  "height": 301,
+  "image": "frankeneng-51a-detail-8cm.jpg"
+}

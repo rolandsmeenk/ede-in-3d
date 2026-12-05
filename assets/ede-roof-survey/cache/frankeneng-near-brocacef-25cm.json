@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.630130174736485,
+    52.032438339210614,
+    5.632730055870796,
+    52.034163104556015
+  ],
+  "scene_bounds_m": [
+    -2836.0,
+    1318.0,
+    -2658.0,
+    1510.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24972146204563542,
+    0.2496760445383648
+  ],
+  "width": 713,
+  "height": 769,
+  "image": "frankeneng-near-brocacef-25cm.jpg"
+}

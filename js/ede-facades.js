@@ -289,7 +289,7 @@ export function applyBagFacades(...args) {
 }
 
 function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, projectUv, linearColor) {
-  const { position, normal, color, buildingHeight, edeFacadeLayout, edeFacadeBay } = geometry.attributes;
+  const { position, normal, color, buildingHeight, edeFacadeLayout, edeFacadeBay, houseDoors } = geometry.attributes;
   const originalCount = position.count;
   const input = geometry.index?.array;
   const count = input?.length ?? originalCount;
@@ -330,7 +330,7 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
     [name, new Float32Array(originalCount * stride)]));
   const matched = [];
   let recesses = 0;
-  const addedWindowKeys = [];
+  const addedWindowKeys = [], copiedVertices = [];
   function fan(vertices) {
     for (let i = 1; i + 1 < vertices.length; i++) extraIndex.push(vertices[0], vertices[i], vertices[i + 1]);
   }
@@ -338,14 +338,18 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
     yield;
     const { wall, nx, nz, tx, tz } = frame;
     const first = triangles[0].ids[0];
-    const windowKey = edeFacadeBay?.itemSize === 3 ? edeFacadeBay.getZ(first) : 0;
-    const add = (point, norm, rgb, height, uv, style, relief = [0, 0]) => {
+    // A ground dwelling's front/garden layout supersedes a generic inferred wall mask.
+    // Measured layouts, party walls and corridor surveys retain their own openings.
+    if (houseDoors?.getW(first) > 0 && wall.status !== 'observed' && wall.wallType !== 'shared' && !isCorridorFacade(wall)) continue;
+    const windowKey = edeFacadeBay?.itemSize >= 3 ? edeFacadeBay.getZ(first) : 0;
+    const add = (point, norm, rgb, height, uv, style, relief = [0, 0], original = -1) => {
       const id = originalCount + added.buildingHeight.length;
       added.position.push(...point); added.normal.push(...norm); added.color.push(...rgb);
       added.buildingHeight.push(height); added.facadeUv.push(...uv);
       added.roofSurfaceStyle.push(0, 0, 0, 0);
       added.facadeStyle.push(...style); added.facadeRelief.push(...relief);
       addedWindowKeys.push(windowKey);
+      copiedVertices.push(original);
       return id;
     };
     const base = buildingHeight.getX(first) - triangles[0].verts[0][1];
@@ -411,13 +415,17 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
           if (!newId.has(id)) {
             const pixel = uv(point), style = surfaceUv(verts[j]);
             if (localUses.get(id) === useCount[id]) {
-              if (wallColor) color.array.set(wallColor, id * 3);
+              if (wallColor) {
+                color.array.set(wallColor, id * 3);
+                // A colour-only observation keeps procedural openings with its measured masonry.
+                if (pixel[2] === 0 && edeFacadeBay?.itemSize === 4) edeFacadeBay.setW(id, 0);
+              }
               originalAttributes.facadeUv.set(pixel, id * 3);
               originalAttributes.facadeStyle.set(style, id * 3);
               newId.set(id, id);
             } else {
               newId.set(id, add(point, [normal.getX(id), normal.getY(id), normal.getZ(id)],
-                vertexColor(id), buildingHeight.getX(id), pixel, style));
+                vertexColor(id), buildingHeight.getX(id), pixel, style, [0, 0], pixel[2] === 0 ? id : -1));
             }
           }
           nextIndex[i + j] = newId.get(id);
@@ -474,13 +482,21 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
     geometry.setAttribute(name, new BufferAttribute(combined, stride));
   }
   // New vertices sample the atlas and retain the building's lighting schedule.
-  if (finalCount > originalCount) for (const name of ['edeFacadeLayout', 'edeFacadeBay']) {
+  if (finalCount > originalCount) for (const name of ['edeFacadeLayout', 'edeFacadeBay', 'houseDoors']) {
     const attribute = geometry.attributes[name];
     if (!attribute) continue;
     const padded = new Float32Array(finalCount * attribute.itemSize);
     padded.set(attribute.array);
-    if (name === 'edeFacadeBay' && attribute.itemSize === 3) {
-      for (let i = 0; i < addedWindowKeys.length; i++) padded[(originalCount + i) * 3 + 2] = addedWindowKeys[i];
+    if (name === 'edeFacadeBay' && attribute.itemSize >= 3) {
+      for (let i = 0; i < addedWindowKeys.length; i++) padded[(originalCount + i) * attribute.itemSize + 2] = addedWindowKeys[i];
+    }
+    // A duplicated colour-only wall still uses the original procedural layout and doors.
+    for (let i = 0; i < copiedVertices.length; i++) {
+      const original = copiedVertices[i];
+      if (original < 0) continue;
+      const start = original * attribute.itemSize, dest = (originalCount + i) * attribute.itemSize;
+      padded.set(attribute.array.subarray(start, start + attribute.itemSize), dest);
+      if (name === 'edeFacadeBay' && attribute.itemSize === 4) padded[dest + 3] = 0;
     }
     geometry.setAttribute(name, new BufferAttribute(padded, attribute.itemSize));
   }

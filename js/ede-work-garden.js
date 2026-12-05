@@ -32,6 +32,47 @@ const surfaces = [
   [1,[53,54,34,37,40,49,41,25]], [1,[33,19,16,18,47,31]], [1,[44,29,28,48,17,12,15,38,36,35,55,52]], [1,[46,20,23,39]], [1,[30,43,8,11,32,27]],
 ];
 
+const mansardRing = surfaces[29][1];
+const eaveY = 6.68;
+const eave = mansardRing.map(i => [vertices[i][0], eaveY, vertices[i][2]]);
+const roofCenter = [-43.87, -227.65];
+const crown = mansardRing.map(i => {
+  const [x, y, z] = vertices[i];
+  return [x + (roofCenter[0] - x) * 0.18, y, z + (roofCenter[1] - z) * 0.18];
+});
+
+function addMansard(batch) {
+  batch.polygon([crown], 0x60696c);
+  for (const [i, a] of eave.entries()) {
+    const j = (i + 1) % eave.length;
+    const b = eave[j], c = crown[j], d = crown[i];
+    const ring = [a, b, c, d];
+    const normal = polygonNormal(ring);
+    const point = (u, v, depth = 0) => a.map((value, axis) =>
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(value, b[axis], u),
+        THREE.MathUtils.lerp(d[axis], c[axis], u), v) + normal.getComponent(axis) * depth);
+    const panel = (lo, hi, bottom, top, color, depth = 0.015, sheen = 0) => {
+      batch.quad(point(lo, bottom, depth), point(hi, bottom, depth),
+        point(hi, top, depth), point(lo, top, depth), color, sheen);
+    };
+    const windows = i === 3 ? [[0.19, 0.37], [0.61, 0.79]] : [];
+    batch.polygon([ring], 0x737b7e);
+    const seams = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.48);
+    for (let seam = 1; seam < seams; seam++) {
+      const t = seam / seams;
+      panel(t - 0.002, t + 0.002, 0.03, 0.995, 0x5c6468);
+    }
+    panel(0, 1, 0, 0.052, 0xadb0ad, 0.028);
+    for (const [left, right] of windows) {
+      const middle = (left + right) / 2;
+      panel(left, right, 0.19, 0.85, 0x555d61, 0.022);
+      panel(left + 0.011, right - 0.011, 0.23, 0.81, 0xaaa9a1, 0.030);
+      panel(left + 0.017, middle - 0.006, 0.26, 0.78, 0x45535b, 0.035, 0.78);
+      panel(middle + 0.006, right - 0.017, 0.26, 0.78, 0x56656c, 0.035, 0.78);
+    }
+  }
+}
+
 function storefront(batch, masonry, rings, a, b, width, normal, ground) {
   const point = (u, y, depth = 0) => {
     const p = along(a, b, u / width);
@@ -45,16 +86,13 @@ function storefront(batch, masonry, rings, a, b, width, normal, ground) {
     [0.48, 2.20], [2.27, 4.03], [4.10, 5.87], [5.94, 7.73], [7.80, 9.95]
   ].map(([u, v], i) => ({ u, v, low: ground + (i === 1 ? 0.06 : 0.22), high: ground + 3.30,
     transom: ground + 2.55, storefront: true, door: i === 1 }));
-  // shortcut: The upper openings are estimated from the residential floor heights until an exterior view is available.
-  for (const floor of [4.56, 7.54]) {
-    for (const u of [0.95, 4.52, 8.08]) {
-      bays.push({ u, v: u + 1.73, low: ground + floor, high: ground + floor + 1.45 });
-    }
+  for (const u of [1.63, 6.64]) {
+    bays.push({ u, v: u + 2.19, low: eaveY - 2.26, high: eaveY - 0.84 });
   }
   const apertures = bays.map(({ u, v, low, high }) =>
     [point(u, low), point(v, low), point(v, high), point(u, high)]);
-  masonry.polygon([...rings, ...apertures], 0x906a59);
-  panel(0.04, width - 0.04, ground + 3.37, ground + 3.53, 0xc0b8aa, 0.023);
+  masonry.polygon([...rings, ...apertures], 0x51433d);
+  panel(0.04, width - 0.04, eaveY - 2.35, eaveY - 2.29, 0x80584a, 0.023);
 
   for (const [i, bay] of bays.entries()) {
     const { u, v, low, high, transom, door } = bay;
@@ -63,16 +101,16 @@ function storefront(batch, masonry, rings, a, b, width, normal, ground) {
     const inset = [point(u, low, depth), point(v, low, depth), point(v, high, depth), point(u, high, depth)];
     for (let edge = 0; edge < 4; edge++) {
       const next = (edge + 1) % 4;
-      batch.quad(opening[edge], opening[next], inset[next], inset[edge], bay.storefront ? 0x4a4340 : 0xaa8a78);
+      batch.quad(opening[edge], opening[next], inset[next], inset[edge], bay.storefront ? 0x44403d : 0x625c53);
     }
 
-    panel(u, v, low, high, 0x242727, depth);
+    panel(u, v, low, high, bay.storefront ? 0x303437 : 0xb9b7ac, depth);
     const glass = bay.storefront ? 0x414b4a : 0x465458;
-    const bar = transom ?? low + (high - low) * 0.68;
-    panel(u + 0.064, v - 0.064, low + 0.068, bar - 0.032, glass, depth + 0.006, 0.65);
-    panel(u + 0.064, v - 0.064, bar + 0.032, high - 0.068, 0x607172, depth + 0.006, 0.7);
+    panel(u + 0.064, v - 0.064, low + 0.068, transom ? transom - 0.032 : high - 0.068,
+      glass, depth + 0.006, 0.65);
+    if (transom) panel(u + 0.064, v - 0.064, transom + 0.032, high - 0.068, 0x607172, depth + 0.006, 0.7);
     const middle = (u + v) / 2;
-    panel(middle - 0.021, middle + 0.021, door || !bay.storefront ? low : bar, high, 0x282a28, depth + 0.014);
+    panel(middle - 0.021, middle + 0.021, door || !bay.storefront ? low : transom, high, bay.storefront ? 0x333739 : 0xb9b7ac, depth + 0.014);
     if (door) {
       panel(middle + 0.13, middle + 0.37, low + 0.91, low + 0.95, 0xa29c8d, depth + 0.025);
       panel(middle - 0.37, middle - 0.13, low + 0.91, low + 0.95, 0xa29c8d, depth + 0.025);
@@ -104,10 +142,14 @@ function storefront(batch, masonry, rings, a, b, width, normal, ground) {
 export function createWorkGarden() {
   const batch = new CivicBatch(), masonry = new CivicBatch(), colliders = [];
   let lettering;
+  addMansard(batch);
   for (const [index, face] of surfaces.entries()) {
-    if (!face) continue;
+    if (!face || index === 29) continue;
     const [roof, ...rings] = face;
-    const polygons = rings.map(ring => ring.map(i => vertices[i]));
+    const polygons = rings.map(ring => ring.map(i => {
+      const upper = mansardRing.indexOf(i);
+      return upper === -1 ? vertices[i] : eave[upper];
+    }));
     if (roof) {
       batch.polygon(polygons, 0x595954);
       continue;
@@ -120,11 +162,15 @@ export function createWorkGarden() {
     if (index === 3) {
       lettering = storefront(batch, masonry, polygons, a, b, width, normal, Math.max(low, pavement));
     } else {
-      masonry.polygon(polygons, 0x8b6b5e);
+      masonry.polygon(polygons, 0x514640);
+      if (high === eaveY && low < eaveY - 2.4) {
+        facePanel(batch, a, b, normal, 0.01, 0.99, eaveY - 2.35, eaveY - 2.29, 0x80584a, 0.023);
+      }
     }
     const foundation = low < pavement + 1 ? Math.min(low, pavement - 0.06) : low;
     if (foundation < low) facePanel(batch, a, b, normal, 0, 1, foundation, low, 0x675b54, 0);
-    colliders.push(...wallColliders(a, b, foundation, high));
+    const collisionTop = Math.max(...rings[0].map(i => vertices[i][1]));
+    colliders.push(...wallColliders(a, b, foundation, collisionTop));
   }
   const group = makeGroup('Work Garden', batch, colliders);
   const walls = masonry.mesh();
@@ -133,11 +179,11 @@ export function createWorkGarden() {
   const coords = [];
   for (let i = 0; i < positions.count; i++) {
     const u = positions.getX(i) * normals.getZ(i) - positions.getZ(i) * normals.getX(i);
-    coords.push(u / 0.88, positions.getY(i) / 0.61);
+    coords.push(u / 0.84, positions.getY(i) / 0.38);
   }
   walls.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(coords, 2));
   const brick = texture(createFacadeSurfaceTexture().texture, uv()).r;
-  walls.material.colorNode = vertexColor().mul(brick.mul(0.58).add(0.49));
+  walls.material.colorNode = vertexColor().mul(brick.mul(0.36).add(0.67));
   group.add(walls);
   group.userData.bagId = '0228100000077693';
   if (lettering) group.add(lettering);

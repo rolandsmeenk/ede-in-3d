@@ -284,9 +284,11 @@ function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedP
     if (index >= baseParks && index < EDE_DATA.parks.length
         && !['pitch', 'square', 'pedestrian', 'plaza'].includes(park.kind)) continue;
     if (!park.ring || park.ring.length < 6 || park.kind === 'pitch' && replacedPitches?.has(park.id)) continue;
-    const ring = edePoints(park.ring), holes = (park.holes || []).map(edePoints);
     const paved = ['square', 'pedestrian', 'plaza'].includes(park.kind);
     const sand = park.id === 'w572342371';
+    // The aerial terrain already shows grass and woodland. Draping them again duplicates the ground mesh.
+    if (compact && terrain && aerial && !paved && !sand && park.kind !== 'pitch') continue;
+    const ring = edePoints(park.ring), holes = (park.holes || []).map(edePoints);
     const geometry = drapeEdeSurface(edePolygonGeometry(ring, holes, paved ? 0.05 : 0.045),
       true, undefined, false, undefined, shorelineCuts, false, !paved);
     if (sand) collectPaving(geometry, 'sand', 0);
@@ -818,8 +820,8 @@ function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedP
         for (const groupList of [indexed, nonIndexed]) {
           for (let i = 0; i < groupList.length; i += 300) {
             const chunk = groupList.slice(i, i + 300);
-            const merged = mergeGeometries(chunk, false);
-            chunk.forEach(g => g.dispose());
+            const merged = chunk.length === 1 ? chunk[0] : mergeGeometries(chunk, false);
+            if (chunk.length > 1) chunk.forEach(g => g.dispose());
             if (!merged) continue;
             const mesh = new THREE.Mesh(merged, material);
             mesh.receiveShadow = material !== waterMat; mesh.castShadow = material === curbMat;

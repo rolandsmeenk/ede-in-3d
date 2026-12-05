@@ -181,7 +181,8 @@ body::after {
    Loading screen
    ------------------------------------------------------------------------------------------------------------------ */
 #loading-overlay {
-  --loader-map-position: max(12px, calc(50vw - 530px)) 46%;
+  --loader-lift: 0px;
+  --loader-map-position: max(12px, calc(50vw - 530px)) calc(46% - var(--loader-lift));
   --loader-map-height: min(75vh, 640px);
   --loader-glow-position: 73% 43%;
   position: fixed;
@@ -217,6 +218,7 @@ body::after {
 
 .loader-heading {
   position: relative;
+  bottom: var(--loader-lift);
   z-index: 1;
   animation: rise-in 0.6s var(--ease-out) both;
 }
@@ -383,7 +385,8 @@ body::after {
 
 @media (max-width: 600px) and (orientation: portrait) {
   #loading-overlay {
-    --loader-map-position: center;
+    --loader-lift: clamp(12px, 3dvh, 28px);
+    --loader-map-position: center calc(50% - var(--loader-lift));
     --loader-map-height: min(52dvh, 440px, calc(118vw - 32px));
     --loader-glow-position: 50% 43%;
     gap: 16px;
@@ -436,6 +439,10 @@ body::after {
   .loader-state {
     width: min(100%, 220px);
   }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #loading-overlay { --loader-lift: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

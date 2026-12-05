@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from ede_roof_expansion import review_expansion
+
 
 ROOT = Path(__file__).resolve().parents[1]
 FETCH = ROOT / "tools/fetch-ede-aerial.py"
@@ -365,6 +367,7 @@ def main():
     for roof in ROOFS:
         first = fetch_crop(roof, "25cm", roof["first_bounds"], BASE_LAYER, 0.25)
         crops[roof["bag_id"]] = {"first_pass": first}
+    districts, expanded_records, profiles = review_expansion(fetch_crop, args.first_pass_only)
     if args.first_pass_only:
         print("First-pass crops ready; inspect them before running the full pilot.")
         return
@@ -387,7 +390,9 @@ def main():
         "schema": "ede-roof-survey-v1",
         "attribution": "Beeldmateriaal Nederland via PDOK, CC BY 4.0",
         "imagery_source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
-        "records": records,
+        "district_samples": districts,
+        "shared_profile_reviews": profiles,
+        "records": {**records, **expanded_records},
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {DATA.relative_to(ROOT)}")
     subprocess.run([sys.executable, str(ROOT / "tools/build-ede-roof-profiles.py")], cwd=ROOT, check=True)

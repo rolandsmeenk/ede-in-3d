@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.775781942553048,
+    52.10007249694789,
+    5.775986427586084,
+    52.100198261087655
+  ],
+  "scene_bounds_m": [
+    7136.0,
+    -6033.0,
+    7150.0,
+    -6019.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07990342747224569,
+    0.07954581840273534
+  ],
+  "width": 175,
+  "height": 176,
+  "image": "otterlo-prangsmalaan-detail-8cm.jpg"
+}

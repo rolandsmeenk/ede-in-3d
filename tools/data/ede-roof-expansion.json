@@ -1,0 +1,92 @@
+{
+  "district_samples": [
+    {"district":"Ede-Oost","road":"Arnhemseweg","first":["ede-oost-centre",[175,240,295,360]],"observation":"Mixed dark pitched roofs, red tile and flat surfaces. No uniform layout across this block."},
+    {"district":"Veluwse Poort","road":"Elias Beeckmanlaan","first":["veluwse-poort-beeckman",[622,1080,755,1175]],"observation":"Construction is visible in the 2025 capture. Use the completed Enka rows as the first reusable example in this district."},
+    {"district":"Veluwse Poort","road":"Spinnerij","first":["enka-spinnerij",[495,2476,545,2510]],"detail":["enka-spinnerij-detail",[500,2480,511,2491]],"detail_reason":"Verify whether the dark repeated surface shows tile courses.","observation":"The 8 cm crop shows charcoal tile courses. The exact tile material is unclear."},
+    {"district":"Veluwse Poort","road":"Oversteek","first":["enka-oversteek",[632,2617,680,2653]],"detail":["enka-oversteek-detail",[644,2627,664,2642]],"detail_reason":"Check framed rectangles and verify that the row shares the broad dark gable finish.","observation":"Paired gables recur. Framed rectangles differ by house and remain ambiguous in shadow."},
+    {"district":"Ede-West","road":"Kolkakkerweg","first":["ede-west-kolkakkerweg",[-975,805,-840,914]],"observation":"Dark and warm tiles occur in adjacent houses with different roof breaks and rear additions."},
+    {"district":"Ede-Veldhuizen","road":"Vanenburg","first":["veldhuizen-vanenburg",[-1760,-8,-1660,100]],"detail":["veldhuizen-vanenburg-detail",[-1745,31,-1721,51]],"detail_reason":"Resolve a grid of bright rectangles and check the flat surface between them.","observation":"A regular grid and dark shadows are consistent with tilted PV. Exposed grey aggregate is consistent with gravel or ballast."},
+    {"district":"Kernhem","road":"Houtrakbos","first":["kernhem-houtrakbos",[-2550,-669,-2445,-600]],"detail":["kernhem-houtrakbos-detail",[-2496,-641,-2473,-620]],"detail_reason":"Check whether the exposed warm surface is tiled and separate it from dark fittings.","observation":"Warm tiles recur on opposite gable planes. Dark fittings and pale dormers vary by roof."},
+    {"district":"Ede-Zuid","road":"Prins Bernhardlaan","first":["ede-zuid-irenelaan",[-587,1590,-472,1705]],"detail":["ede-zuid-bernhardlaan",[-558,1641,-541,1654]],"detail_reason":"Check dark bands and the large rectangle on the row.","observation":"The surveyed row has very shallow opposing planes, about 5 to 10 degrees. The dark rectangle is consistent with PV. The surrounding roof material remains unclear.","geometry_samples":[["0228100000035343","w271511375"],["0228100000044675","w271511523"],["0228100000012746","w271511607"]]},
+    {"district":"Maandereng","road":"Judith Leysterstraat","first":["maandereng",[-1155,2890,-1020,3010]],"detail":["maandereng-judith-leysterstraat",[-1094,2935,-1077,2950]],"detail_reason":"Check the grey courses and the small recurring rectangles.","observation":"Grey tile courses show on the lit face. Small rectangular fittings vary and are kept with the individual roofs."},
+    {"district":"Rietkampen","road":"Trumandreef","first":["rietkampen",[-2230,2710,-2090,2840]],"detail":["rietkampen-trumandreef",[-2165,2766,-2151,2783]],"detail_reason":"Verify whether the repeating grey roof surface is tiled and check the pale rectangles.","observation":"The crop shows grey tiles and small skylights. The skylights are specific to their roof. Nearby lakeside blocks have a different layout."}
+  ],
+  "shared_profiles": [
+    {
+      "id":"enka-charcoal-gable", "material_family":"tile", "material_type":"unknown", "pattern":"tile_courses",
+      "colour":"charcoal grey", "fallback_colour_hex":5725790, "confidence":0.84,
+      "scope":{"description":"Matched Spinnerij and Oversteek housing rows in Enka","bounds_m":[495,2476,680,2653],"height_m":[5,15],"roof_shapes":["gabled"],"building_kinds":["house","residential","terrace"],"minimum_pitch_degrees":34,"maximum_pitch_degrees":50,
+        "osm_ids":["w436603846","w436603832","w436603891","w436603966","w436603936","w436603826","w436603824","w436603851","w436603986"]},
+      "layout":{"shape":"gabled","osm_ids":["w436603846","w436603832","w436603891","w436603966","w436603936","w436603826","w436603824","w436603851","w436603986"]},
+      "samples":[
+        ["0228100000078192","w436603846","enka-spinnerij",false],
+        ["0228100000078191","w436603832","enka-spinnerij",true],
+        ["0228100000078190","w436603891","enka-spinnerij",false],
+        ["0228100000078013","w436603966","enka-oversteek",false],
+        ["0228100000078015","w436603826","enka-oversteek",true],
+        ["0228100000078017","w436603851","enka-oversteek",false]
+      ]
+    },
+    {
+      "id":"kernhem-houtrakbos-warm-gable", "material_family":"tile", "material_type":"unknown", "pattern":"tile_courses",
+      "colour":"warm red-brown", "fallback_colour_hex":10844254, "confidence":0.79,
+      "scope":{"description":"Warm tile gables on the reviewed Houtrakbos and Cannenburgerbos rows","bounds_m":[-2550,-669,-2445,-600],"height_m":[5,15],"roof_shapes":["gabled"],"building_kinds":["house","residential","terrace","semidetached_house"],"minimum_pitch_degrees":30,"maximum_pitch_degrees":42,
+        "osm_ids":["w271558651","w271558475","w271555477","w271559997","w271555881","w271555979","w271556970","w271557909","w271558079","w271558198","w271558217","w271558721","w271558807","w271558853","w271559018","w271559080","w271559102","w271559309","w271560002","w271560022","w271560042"]},
+      "layout":{"shape":"gabled","osm_ids":["w271555881","w271555979","w271556970","w271557909","w271558079","w271558198","w271558217"]},
+      "samples":[
+        ["0228100000001847","w271558651","kernhem-houtrakbos",false],
+        ["0228100000008029","w271558475","kernhem-houtrakbos",true],
+        ["0228100000017519","w271555477","kernhem-houtrakbos",false],
+        ["0228100000058436","w271559997","kernhem-houtrakbos",false]
+      ]
+    },
+    {
+      "id":"maandereng-judith-leysterstraat-gable", "material_family":"tile", "material_type":"unknown", "pattern":"tile_courses",
+      "colour":"neutral grey", "fallback_colour_hex":6118486, "confidence":0.76,
+      "scope":{"description":"Matched grey gables near Judith Leysterstraat","bounds_m":[-1097,2922,-1073,2975],"height_m":[5,15],"roof_shapes":["gabled"],"building_kinds":["house","terrace"],"minimum_pitch_degrees":41,"maximum_pitch_degrees":53,
+        "osm_ids":["w271470941","w271465593","w271463424","w271463622","w271467625","w271378114","w271465780","w271464823","w271465774","w271466072"]},
+      "layout":{"shape":"gabled","osm_ids":["w271465593","w271463424","w271463622","w271467625","w271378114","w271465780","w271464823","w271465774","w271466072"]},
+      "samples":[["0228100000056154","w271463424","maandereng",false],["0228100000049858","w271463622","maandereng",true],["0228100000030283","w271467625","maandereng",false]]
+    },
+    {
+      "id":"rietkampen-trumandreef-gable", "material_family":"tile", "material_type":"unknown", "pattern":"tile_courses",
+      "colour":"medium grey", "fallback_colour_hex":6644575, "confidence":0.84,
+      "scope":{"description":"Matched steep grey gables along Trumandreef","bounds_m":[-2190,2740,-2130,2832],"height_m":[5,15],"roof_shapes":["gabled"],"building_kinds":["house","terrace"],"minimum_pitch_degrees":45,"maximum_pitch_degrees":60,
+        "osm_ids":["w271463318","w271464923","w271464715","w271469741","w271378234","w271464305","w271379473","w271379563","w271377722","w271467680","w271465465","w271378477","w271463817","w271464605"]},
+      "layout":{"shape":"gabled","osm_ids":["w271463318","w271464923","w271464715","w271378234","w271464305","w271379473","w271379563","w271377722","w271467680","w271465465","w271378477","w271463817","w271464605"]},
+      "samples":[["0228100000001475","w271378234","rietkampen",false],["0228100000006082","w271464305","rietkampen",true],["0228100000001425","w271379473","rietkampen",false]]
+    },
+    {
+      "id":"veldhuizen-vanenburg-flat-gravel", "material_family":"gravel", "material_type":"gravel", "pattern":"none",
+      "colour":"grey", "fallback_colour_hex":7565680, "confidence":0.7,
+      "scope":{"description":"Comparable flat apartment blocks on Vanenburg","bounds_m":[-1760,-8,-1660,100],"height_m":[7,17],"roof_shapes":["flat"],"building_kinds":["apartments"],"minimum_pitch_degrees":0,"maximum_pitch_degrees":3,
+        "osm_ids":["w272137031","w272141447"]},
+      "samples":[["0228100000032403","w272141447","veldhuizen-vanenburg",false],["0228100000023660","w272137031","veldhuizen-vanenburg",true]]
+    }
+  ],
+  "individual_roofs": [
+    {
+      "bag_id":"0228100000062084","osm_id":"w271473159","place":"ENKA Westhal, Veluwse Poort","nearest_road":"Akulaan",
+      "geometry":{"module":"js/ede-heritage-survey.js","lod":"3DBAG LoD 2.2","roof_shape":"sawtooth","layout":"L-shaped factory, repeated shallow panel-bearing slopes, steeper returns and separate flat roof sections"},
+      "first":["enka-westhal",[310,2245,495,2418]],"detail":["enka-westhal-sawtooth",[333,2318,370,2347]],
+      "detail_reason":"Resolve module divisions and fit representative solar bands to the original 3DBAG faces.",
+      "observation":"PV follows the shallow sawtooth planes. Warm edges remain visible. Exact substrate and rib direction remain unknown. Orthophoto and mesh edges differ by roughly a metre or two near some seams. Only three supported PV segments are fitted.",
+      "planes":[
+        {"face_index":377,"pitch_degrees":25.1,"downslope_aspect_degrees":198,"material":{"type":"unknown","colour":"warm red-brown","colour_hex":10454629,"confidence":0.74},"solar_panels":[{"type":"solar_array","confidence":0.8,"outline_scene_xz_m":[[347.78,2333.18],[360.49,2337.01],[360.17,2337.97],[347.38,2334.14]]}]},
+        {"face_index":378,"pitch_degrees":25.1,"downslope_aspect_degrees":198,"material":{"type":"unknown","colour":"warm red-brown","colour_hex":10454629,"confidence":0.74},"solar_panels":[{"type":"solar_array","confidence":0.8,"outline_scene_xz_m":[[350.98,2326.63],[364.17,2330.14],[363.77,2330.86],[350.74,2327.35]]}]},
+        {"face_index":402,"pitch_degrees":25.6,"downslope_aspect_degrees":199,"material":{"type":"unknown","colour":"warm red-brown","colour_hex":10454629,"confidence":0.74},"solar_panels":[{"type":"solar_array","confidence":0.77,"outline_scene_xz_m":[[346.5,2340.67],[359.37,2343.96],[359.12,2344.59],[346.32,2341.05]]}]}
+      ]
+    },
+    {
+      "bag_id":"0228100000088545","osm_id":"w1259164028","place":"Waterzoom, Kernhem","nearest_road":"Bemmelsewaard",
+      "geometry":{"module":"js/ede-kernhem-neighborhood-survey.js","lod":"BAG footprint with imagery-fitted roof tiers","roof_shape":"stepped flat","layout":"Separate lower roof and L-shaped upper plane"},
+      "first":["0228100000088545",[-3218,-427,-3178,-392]],"detail":["0228100000088545",[-3214,-424,-3182,-399]],
+      "detail_reason":"Distinguish the dark upper plane from the lighter perimeter of the lower tier.",
+      "observation":"The stepped outline matches the existing shell. Dark seams on the upper roof suggest membrane. The mottled grey-green lower tier is ambiguous.",
+      "planes":[
+        {"face_index":21,"pitch_degrees":0,"downslope_aspect_degrees":null,"material":{"type":"unknown","colour":"mottled grey-green","colour_hex":6974809,"confidence":0.76}},
+        {"face_index":22,"pitch_degrees":0,"downslope_aspect_degrees":null,"material":{"type":"membrane","colour":"dark grey","colour_hex":5396571,"confidence":0.68}}
+      ]
+    }
+  ]
+}

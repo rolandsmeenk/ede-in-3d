@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.625806776895159,
+    52.03439666652987,
+    5.62605508014956,
+    52.03478294210202
+  ],
+  "scene_bounds_m": [
+    -3132.0,
+    1249.0,
+    -3115.0,
+    1292.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07983295276453312,
+    0.07992601615504658
+  ],
+  "width": 213,
+  "height": 538,
+  "image": "frankeneng-114-rooflights-8cm.jpg"
+}

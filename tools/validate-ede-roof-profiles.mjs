@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
+import { EDE_DATA as city } from '../js/ede-geodata.js';
 import { DORPSSTRAAT_BUILDINGS } from '../js/ede-dorpsstraat-survey.js';
-import { edeRoofProfileAt, edeRoofProfileCandidatesAt } from '../js/ede-roof-profiles.js';
+import { edeGableLayoutAt, edeRoofProfileAt, edeRoofProfileCandidatesAt } from '../js/ede-roof-profiles.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const survey = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-roof-survey/roof-survey-v1.json'), 'utf8'));
 const production = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-roof-profiles-v1.json'), 'utf8'));
-const city = JSON.parse(gunzipSync(fs.readFileSync(path.join(root, 'assets/ede-map-v1.json.gz'))));
 const sourceOsmIds = {
   '0228100000047411': 'w271720923',
   '0228100000022501': 'w271717668',
@@ -61,7 +60,7 @@ function roofShapeOf(building) {
 const holdoutResults = heldOut.map(({ bagId, point, height, kind }) => {
   const roofShape = survey.records[bagId].geometry.roof_shape;
   const training = Object.entries(survey.records)
-    .filter(([id]) => id !== bagId)
+    .filter(([id]) => id !== bagId && heldOut.some(roof => roof.bagId === id))
     .flatMap(([id, record]) => record.planes.map(plane => ({
       bagId: id, family: familyOf(plane), confidence: plane.material.confidence,
     })))
@@ -117,19 +116,39 @@ const rowCoverage = DORPSSTRAAT_BUILDINGS.filter(building => candidateIds.has(bu
 const normalPathCandidates = city.buildings.flatMap(building => {
   const ring = building.ring ?? [];
   if (!ring.length) return [];
-  const x = ring.filter((_, index) => index % 2 === 0).reduce((sum, value) => sum + value, 0)
-    / (ring.length / 2);
-  const z = ring.filter((_, index) => index % 2 === 1).reduce((sum, value) => sum + value, 0)
-    / (ring.length / 2);
+  const xs = ring.filter((_, index) => index % 2 === 0), zs = ring.filter((_, index) => index % 2 === 1);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
   const profiles = edeRoofProfileCandidatesAt(production, {
     x, z, height: building.h, kind: building.kind, osmId: building.id,
   });
-  return profiles?.length ? [{ osm_id: building.id, kind: building.kind, roof_shape_tag: building.roofShape }] : [];
+  return profiles?.length ? [{ ...building, x, z, profiles }] : [];
+});
+
+const districtProfiles = production.profiles.filter(profile => profile.inferred).map(profile => {
+  const matches = normalPathCandidates.filter(building => building.profiles.includes(profile));
+  const simpleGables = matches.filter(b => b.ring.length === 8 && !b.holes?.length && !b.roofHeight
+    && ['flat', 'gabled'].includes(b.roofShape) && edeGableLayoutAt(production, {
+      x: b.x, z: b.z, height: b.h, kind: b.kind, osmId: b.id,
+    }, Array.from({ length: 4 }, (_, i) => ({ x: b.ring[i * 2], z: b.ring[i * 2 + 1] }))));
+  const holdouts = profile.holdouts.map(sample => {
+    const b = matches.find(building => building.id === sample.osm_id);
+    const record = survey.records[sample.bag_id];
+    const planes = record.planes.filter(plane => plane.material.confidence > 0);
+    const predicted = b && edeRoofProfileAt(production, {
+      x: b.x, z: b.z, height: b.h, kind: b.kind, osmId: b.id, roofShape: record.geometry.roof_shape,
+    });
+    const passed = predicted === profile && planes.length > 0 && planes.every(plane =>
+      familyOf(plane) === profile.material_family) && (sample.pitch_error_degrees ?? 0) <= 3;
+    return { bag_id: sample.bag_id, pitch_error_degrees: sample.pitch_error_degrees, passed };
+  });
+  return { id: profile.id, area_type: profile.area_type ?? 'district', candidate_footprints: matches.length,
+    simple_gable_candidates: simpleGables.length, holdouts };
 });
 
 const result = {
   holdout_validation: holdoutResults,
-  passed: holdoutResults.every(row => row.passed),
+  district_profiles: districtProfiles,
+  passed: holdoutResults.every(row => row.passed) && districtProfiles.every(p => p.holdouts.every(row => row.passed)),
   row_fallback_coverage: {
     compatible_custom_roof_candidates: rowCoverage.filter(row => row.inferred_family).length,
     compatible_pitched_planes: rowCoverage.filter(row => row.inferred_family)
@@ -138,7 +157,8 @@ const result = {
     custom_roofscape_profile_planes: rowCoverage.filter(row => row.inferred_family)
       .reduce((sum, row) => sum + row.compatible_pitched_planes, 0),
     normal_bag_path_additions_in_row: 0,
-    unprocessed_map_footprints_passing_type_location_height_prefilter: normalPathCandidates.length,
+    unprocessed_map_footprints_passing_type_location_height_prefilter: normalPathCandidates
+      .filter(building => building.profiles.includes(production.profiles[0])).length,
     final_shape_check: 'The normal loader applies only if loaded 3DBAG roof-plane directions also classify as hipped.',
     note: 'Two compatible hipped custom roofs receive the inferred profile in the roofscape path. The normal BAG loader skips all three replacements to avoid duplicates and remains enabled for other compatible unprocessed BAG roofs.',
     candidates: rowCoverage,

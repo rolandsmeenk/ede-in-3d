@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.67878300652519,
+    52.02345518636996,
+    5.679513310214604,
+    52.023760613566544
+  ],
+  "scene_bounds_m": [
+    495.0,
+    2476.0,
+    545.0,
+    2510.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.248881993899718,
+    0.24817631769353796
+  ],
+  "width": 201,
+  "height": 137,
+  "image": "enka-spinnerij-25cm.jpg"
+}

@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.6246090788445215,
+    52.04958717798342,
+    5.625076473205746,
+    52.04981175680444
+  ],
+  "scene_bounds_m": [
+    -3214.0,
+    -424.0,
+    -3182.0,
+    -399.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07999374855048594,
+    0.07987256982691172
+  ],
+  "width": 400,
+  "height": 313,
+  "image": "0228100000088545-8cm.jpg"
+}

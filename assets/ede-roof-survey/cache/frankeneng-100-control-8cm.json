@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.632131206845477,
+    52.03452243066965,
+    5.6323649040260895,
+    52.0346661611151
+  ],
+  "scene_bounds_m": [
+    -2699.0,
+    1262.0,
+    -2683.0,
+    1278.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07962267359906926,
+    0.07960235416732359
+  ],
+  "width": 201,
+  "height": 201,
+  "image": "frankeneng-100-control-8cm.jpg"
+}

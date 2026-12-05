@@ -260,30 +260,47 @@ export function createReehorst() {
 }
 
 export function createBuitenzorg() {
+  const ochre = 0xc49b53, green = 0x495f53, cornice = 0x303433;
   return buildVenue('Buitenzorg', BUITENZORG, {
-    wall: points => Math.max(...points.map(p => p[0])) > -291 ? 0xf0e6d8 : 0xf2ebdc,
+    wall: points => Math.max(...points.map(p => p[0])) > -291 ? 0xeeeae0 : 0xf4f0e2,
     roof: points => Math.max(...points.map(p => p[1])) > 4 ? 0x514d46 : 0x615c55,
     masonry: 0,
   }, (index, frame, labels, trim) => {
     const windows = [], middle = frame.width / 2;
     if ([23, 38, 63, 86].includes(index)) {
       windows.push(windowSpec(middle, Math.min(frame.width - 0.22, 1.16), -2.40, -0.02,
-        { arch: 0.24, shutters: true, frame: brass, transom: true }));
-      windows.push(windowSpec(middle, Math.min(frame.width - 0.22, 1.02), 1.21, 3.54, { rows: 3, frame: brass }));
+        { arch: 0.24, shutters: true, frame: ochre, transom: true }));
+      windows.push(windowSpec(middle, Math.min(frame.width - 0.22, 1.02), 1.21, 3.54, { rows: 3, frame: ochre }));
     }
     if (index === 59) {
-      windows.push(windowSpec(middle, 1.08, -2.48, 0.22, { arch: 0.24, cols: 1, frame: brass, transom: true }));
-      windows.push(windowSpec(middle, 0.93, 1.78, 3.62, { rows: 3, frame: brass }));
+      windows.push(windowSpec(middle, 1.08, -2.48, 0.22, { arch: 0.24, cols: 1, frame: ochre, transom: true }));
+      windows.push(windowSpec(middle, 0.93, 1.78, 3.62, { rows: 3, frame: ochre }));
       label(labels, frame, middle, 2.77, 0.61, 1.13, 'BUITENZORG', '#f5ecda', '#222922');
-      panel(trim, frame, 0.04, frame.width - 0.04, 3.85, 4.28, 0x7a5b3d, 0.12);
+      panel(trim, frame, 0.04, frame.width - 0.04, 3.85, 4.28, ochre, 0.12);
+      panel(trim, frame, 0.02, frame.width - 0.02, 3.83, 3.95, cornice, 0.132);
       const p = frame.point;
       trim.triangle(p(0.11,4.25,0.12), p(frame.width - 0.11,4.25,0.12), p(middle,4.82,0.12), 0xb38d5e);
     }
     if ([13, 114].includes(index))
-      windows.push(windowSpec(middle, 1.27, 1.91, 3.46, { rows: 2, frame: brass }));
+      windows.push(windowSpec(middle, 1.27, 1.91, 3.46, { rows: 2, frame: ochre }));
     if (index === 80) {
-      for (let u = 1.88; u < frame.width - 1; u += 3.16)
-        windows.push(windowSpec(u, 1.97, -2.37, -0.04, { frame: brass, cols: 3, rows: 2 }));
+      const p = frame.point;
+      const left = 0.28, right = frame.width - 0.27, depth = 2.04;
+      for (let u = 1.85; u < right - 0.80; u += 3.13) {
+        windows.push(windowSpec(u, 2.42, -2.38, -0.32, { frame: cornice, cols: 3, rows: 1 }));
+        windows.push(windowSpec(u, 1.31, 0.34, 1.41, { frame: cornice, cols: 2, rows: 1 }));
+      }
+      trim.quad(p(right, 0.19, 0.04), p(left, 0.19, 0.04), p(left, -0.38, depth), p(right, -0.38, depth), green);
+      panel(trim, frame, left, right, -0.49, -0.38, green, depth);
+      for (let u = left + 0.10; u < right; u += 1.04) {
+        const v = Math.min(right, u + 0.038);
+        trim.quad(p(v, 0.207, 0.04), p(u, 0.207, 0.04), p(u, -0.363, depth), p(v, -0.363, depth), 0x728277);
+      }
+      for (let u = left + 0.10; u < right; u += 3.10) {
+        const [x, , z] = p(u, 0, depth - 0.05);
+        trim.solid(new THREE.BoxGeometry(0.095, 2.11, 0.095).translate(x, -1.53, z), ochre);
+      }
+      panel(trim, frame, 0.025, frame.width - 0.025, frame.high - 0.13, frame.high, cornice, 0.075);
     }
     if ([59, 63, 86, 114].includes(index)) panel(trim, frame, 0.025, frame.width - 0.025, 0.57, 0.64, 0xd6c5a9, 0.035);
     return { windows };
@@ -298,14 +315,31 @@ export function createBuitenzorg() {
       trim.solid(new THREE.BoxGeometry(0.53, 2.18 - ground, 0.55).translate(x, (2.18 + ground) / 2, z), 0xd4cbb9);
       trim.solid(new THREE.BoxGeometry(0.64, 0.19, 0.66).translate(x, 2.20, z), 0xc4bcae);
       trim.solid(new THREE.BoxGeometry(0.72, 0.22, 0.72).translate(x, ground + 0.11, z), 0x786c62);
+      trim.solid(new THREE.CylinderGeometry(0.042, 0.056, 0.19, 6).translate(x, 2.38, z), cornice);
+      trim.solid(new THREE.CylinderGeometry(0.19, 0.12, 0.31, 4).rotateY(Math.PI / 4).translate(x, 2.60, z), 0x9a8f72);
+      for (const dx of [-0.09, 0.09]) {
+        for (const dz of [-0.09, 0.09]) {
+          trim.solid(new THREE.BoxGeometry(0.026, 0.33, 0.026).translate(x + dx, 2.60, z + dz), cornice);
+        }
+      }
+      trim.solid(new THREE.CylinderGeometry(0.018, 0.19, 0.16, 4).rotateY(Math.PI / 4).translate(x, 2.82, z), cornice);
       colliders.push({ minX: x - 0.26, maxX: x + 0.26, minZ: z - 0.27, maxZ: z + 0.27, minY: ground, maxY: 2.3 });
     }
     for (let i = 0; i < 16; i++) {
       const u = 0.68 + (gate.width - 1.36) * i / 16, v = 0.68 + (gate.width - 1.36) * (i + 1) / 16;
-      const at = t => 3.15 - Math.pow((t - mid) / mid, 2) * 2.76;
-      trim.quad(g(u, at(u) - 0.47, 0.028), g(v, at(v) - 0.47, 0.028), g(v, at(v), 0.028), g(u, at(u), 0.028), 0xe0d5bd);
+      const at = t => 3.15 - Math.pow((t - mid) / mid, 2) * 1.45;
+      for (const depth of [-0.075, 0.075]) {
+        const face = [g(u, at(u) - 0.47, depth), g(v, at(v) - 0.47, depth), g(v, at(v), depth), g(u, at(u), depth)];
+        if (depth < 0) face.reverse();
+        trim.quad(...face, 0xe0d5bd);
+      }
+      trim.quad(g(u, at(u), 0.075), g(v, at(v), 0.075), g(v, at(v), -0.075), g(u, at(u), -0.075), 0xc6b89a);
     }
-    label(labels, gate, mid, 4.22, 2.71, 3.08, 'RESTAURANT BUITENZORG', '#e0d5bd', '#332d23', 0.095);
+    label(labels, gate, mid, 2.96, 2.73, 2.86, 'RESTAURANT BUITENZORG', '#e0d5bd', '#332d23', 0.095);
+    for (const [scale, depth, color] of [[1, 0.105, ochre], [0.83, 0.116, 0x873f39], [0.51, 0.126, 0x36554d]]) {
+      const crest = [[-0.34, 0.27], [-0.27, -0.11], [0, -0.36], [0.27, -0.11], [0.34, 0.27], [0, 0.41]];
+      trim.polygon([crest.map(([u, y]) => g(mid + u * scale, 3.36 + y * scale, depth))], color);
+    }
   });
 }
 

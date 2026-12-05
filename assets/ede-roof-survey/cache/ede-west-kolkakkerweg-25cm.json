@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.657312078056443,
+    52.03779229830364,
+    5.659283898017859,
+    52.03877146196327
+  ],
+  "scene_bounds_m": [
+    -975.0,
+    805.0,
+    -840.0,
+    914.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2495821441732528,
+    0.2494290585581301
+  ],
+  "width": 541,
+  "height": 437,
+  "image": "ede-west-kolkakkerweg-25cm.jpg"
+}

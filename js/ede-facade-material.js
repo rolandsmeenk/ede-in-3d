@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, color, float, floor, Fn, fract, fwidth, If, length, mix, mx_noise_float,
   normalGeometry, normalWorld, positionGeometry, positionView, positionWorld, smoothstep, step, texture,
-  vec2, vec3, vec4, vertexColor } from 'three/tsl';
+  uniform, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { bumpNormal, cityUniforms, filteredPulse, WALL_KINDS } from './tsl-materials.js';
 import { isCorridorFacade } from './ede-facades.js';
 import { applySnowMaterial } from './ede-snow.js';
@@ -83,8 +83,51 @@ export function projectFacadeUv(wall, rect, x, y, z, bottomY = wall.minY) {
   return [rect[0] + clamp(u, 0, 1) * rect[2], rect[1] + clamp(v, 0, 1) * rect[3], assigned];
 }
 
+// These are shared across streamed tiles and fallback footprint materials. Both maps
+// must be ready before their finish replaces the existing procedural windows.
+let residentialAtlas;
+function residentialFacadeAtlas() {
+  if (residentialAtlas) return residentialAtlas;
+  const loader = new THREE.TextureLoader();
+  const ready = uniform(0);
+  let loaded = 0;
+  const load = (name, space) => {
+    const url = new URL('../assets/ede-residential-facades/' + name, import.meta.url);
+    url.searchParams.set('v', 'four-door-roles');
+    const map = loader.load(url.href, () => {
+      if (++loaded === 2) ready.value = 1;
+    }, undefined, () => console.warn('[facades] Could not load ' + name));
+    map.colorSpace = space;
+    return map;
+  };
+  residentialAtlas = { ready, albedo: load('color.webp', THREE.SRGBColorSpace), glass: load('glass.png', THREE.NoColorSpace) };
+  return residentialAtlas;
+}
+
+// A wall selects its own ground-floor door bays. Short runs have an exact bit mask;
+// longer runs encode a count distributed between the first and last selected bays.
+const houseDoorRole = Fn(([doors, u, v]) => {
+  const role = float(0).toVar();
+  const bay = floor(u);
+  If(doors.w.greaterThan(0).and(v.greaterThanEqual(0)).and(v.lessThan(1))
+    .and(bay.greaterThanEqual(doors.x)).and(bay.lessThanEqual(doors.z)), () => {
+    const offset = bay.sub(doors.x);
+    If(doors.y.lessThan(0), () => {
+      const span = doors.z.sub(doors.x);
+      const intervals = doors.y.negate().sub(1);
+      const nearest = floor(offset.mul(intervals).div(span.max(1)).add(0.5));
+      const selected = floor(nearest.mul(span).div(intervals.max(1)).add(0.5));
+      role.assign(selected.equal(offset).select(doors.w, 0));
+    }).Else(() => {
+      const selected = floor(doors.y.div(offset.clamp(0, 23).exp2())).mod(2);
+      role.assign(selected.mul(doors.w));
+    });
+  });
+  return role;
+});
+
 // Use the same window proportions and finishes for streamed BAG and fallback footprints.
-function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0), eaves = float(1e6), motorway = false) {
+function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0), eaves = float(1e6), motorway = false, pattern = null, plannedDoor = null) {
   const x = fract(u), y = fract(v);
   const depth = positionView.z.negate();
   const brickNear = float(1).sub(smoothstep(16, 48, depth)).mul(visible);
@@ -100,8 +143,9 @@ function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0
   const top = layout.w.mul(0.5).add(0.53), bottom = float(1.06).sub(top);
   const near = float(1).sub(motorway ? smoothstep(245, 550, depth) : smoothstep(80, 180, depth)).mul(visible);
   const fitsUnderRoof = step(floor(v).add(top).mul(layout.y).add(0.12), eaves);
+  const doorBay = plannedDoor ? entrance.max(step(0.5, plannedDoor)) : entrance;
   const opening = filteredPulse(x, left, right, fw).mul(filteredPulse(y, bottom, top, fh))
-    .mul(step(0.01, layout.z)).mul(float(1).sub(entrance)).mul(fitsUnderRoof).mul(near);
+    .mul(step(0.01, layout.z)).mul(float(1).sub(doorBay)).mul(fitsUnderRoof).mul(near);
   const glass = filteredPulse(x, left.add(0.022), right.sub(0.022), fw)
     .mul(filteredPulse(y, bottom.add(0.022), top.sub(0.022), fh))
     .mul(float(1).sub(filteredPulse(x, 0.491, 0.509, fw))).mul(opening);
@@ -109,7 +153,61 @@ function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0
   const door = filteredPulse(x, 0.32, 0.68, fw).mul(filteredPulse(y, 0, 0.77, fh)).mul(entrance).mul(near);
   const walls = mix(base, color(0xbbb5a9), band.mul(0.68));
   const frames = mix(walls, color(0xcec8b7), opening);
-  return { finish: mix(mix(frames, color(0x354652), glass), color(0x42423c), door), glass };
+  let finish = mix(mix(frames, color(0x354652), glass), color(0x42423c), door);
+  let pane = glass;
+  if (plannedDoor) {
+    // Keep an identifiable entry and glazing on older/unthemed houses and at distances
+    // where the atlas fades. This also supplies the matching night-light mask.
+    const baseFinish = finish;
+    const plannedFinish = Fn(() => {
+      const result = vec4(baseFinish.rgb, glass).toVar();
+      If(plannedDoor.greaterThan(0), () => {
+        const garden = step(1.5, plannedDoor);
+        const halfWidth = mix(.475, .89, garden).div(layout.x.max(1)).min(.46);
+        const head = float(2.15).div(layout.y.max(1)).min(.94);
+        const left = float(.5).sub(halfWidth), right = float(.5).add(halfWidth);
+        const doorway = filteredPulse(x, left, right, fw).mul(filteredPulse(y, .01, head, fh))
+          .mul(near).mul(fitsUnderRoof);
+        const inset = float(.06).div(layout.x.max(1));
+        const jamb = filteredPulse(x, left.add(inset), right.sub(inset), fw);
+        const leaf = jamb.mul(filteredPulse(y, .035, head.sub(.025), fh)).mul(doorway);
+        const glazedLeaf = jamb.mul(filteredPulse(y, .085, head.sub(.057), fh));
+        const split = float(1).sub(filteredPulse(x, .49, .51, fw));
+        const frontLight = filteredPulse(x, left.add(inset.mul(2)), float(.5).sub(inset), fw)
+          .mul(filteredPulse(y, .23, head.sub(.12), fh));
+        const doorGlass = mix(frontLight, glazedLeaf.mul(split), garden).mul(doorway);
+        const surface = mix(mix(mix(baseFinish, color(0xc9c5b5), doorway), color(0x48534c), leaf), color(0x354652), doorGlass);
+        result.assign(vec4(surface.rgb, glass.max(doorGlass)));
+      });
+      return result;
+    })().toVar();
+    finish = plannedFinish.rgb;
+    pane = plannedFinish.a;
+  }
+  if (!pattern) return { finish, glass: pane };
+  const maps = residentialFacadeAtlas();
+  const surface = Fn(() => {
+    // Evaluate derivatives before divergent control flow and before wrapping by bay.
+    // Four gutter pixels protect through mip 2.
+    const footprint = fw.max(fh).mul(120).toVar();
+    const lod = footprint.max(1).log2().min(2).toVar();
+    const blend = maps.ready.mul(step(0.5, pattern)).mul(step(0.01, layout.z))
+      .mul(step(0, v)).mul(fitsUnderRoof).mul(near).mul(float(1).sub(smoothstep(4, 12, footprint))).toVar();
+    const result = vec4(finish.rgb, pane).toVar();
+    If(blend.greaterThan(0), () => {
+      const index = pattern.round().sub(1).clamp(0, 19);
+      const upper = step(1, v);
+      const groundRole = plannedDoor ? entrance.mul(2).max(step(.5, plannedDoor).mul(plannedDoor.add(1))) : entrance.mul(2);
+      const role = mix(groundRole, 1, upper);
+      const cell = vec2(index.mod(4).mul(4).add(role), float(4).sub(floor(index.div(4))));
+      const uv = cell.mul(128).add(4).add(vec2(x, y).mul(120)).div(vec2(2048, 640));
+      const albedo = texture(maps.albedo, uv).level(lod).rgb;
+      const glazing = texture(maps.glass, uv).level(lod).r;
+      result.assign(mix(result, vec4(albedo, glazing), blend));
+    });
+    return result;
+  })().toVar();
+  return { finish: surface.rgb, glass: surface.a };
 }
 
 const windowEmission = Fn(([glass, storey, bay, key]) => {
@@ -147,7 +245,9 @@ export function createEdeFacadeBoxMaterial({ layout, motorway, cladding }) {
   const box = attribute('box', 'vec4'), faces = attribute('faces', 'vec4');
   const appearance = attribute('facadeAppearance', 'vec4');
   const wallLayout = layout ? vec4(...layout) : attribute('facadeLayout', 'vec4');
-  const shed = layout ? float(0) : attribute('facadeShed', 'float');
+  // The packed instance attribute carries the shed flag and residential pattern ID.
+  const treatment = layout ? null : attribute('facadeShed', 'vec2');
+  const shed = treatment?.x ?? float(0);
   const kind = mix(faces.z, faces.w, step(0, normalGeometry.z));
   const visible = step(0.5, normalGeometry.z.abs()).mul(step(kind, WALL_KINDS.rear));
   const pier = box.x.mul(0.2).min(0.38);
@@ -161,8 +261,9 @@ export function createEdeFacadeBoxMaterial({ layout, motorway, cladding }) {
   const entrance = step(kind.sub(WALL_KINDS.entry).abs(), 0.1).mul(step(u, 1)).mul(step(v, 1));
   const grain = mx_noise_float(positionWorld.mul(0.7)).mul(0.1).add(0.95);
   const hasEntrance = shed.max(wallLayout.z.greaterThan(0).select(1, 0));
+  const plannedDoor = layout ? null : houseDoorRole(attribute('houseDoors', 'vec4'), u, v);
   const windows = neighbourhoodWindows(appearance.xyz.mul(grain), wallLayout, u, v,
-    visible.mul(step(0, along)).mul(step(along, width)), entrance.mul(hasEntrance), float(1e6), motorway);
+    visible.mul(step(0, along)).mul(step(along, width)), entrance.mul(hasEntrance), float(1e6), motorway, treatment?.y, plannedDoor);
   material.colorNode = windows.finish;
   if (!layout || layout[2] > 0) {
     material.emissiveNode = windowEmission(windows.glass, floor(v), floor(u.div(2)), attribute('windowKey', 'float'));
@@ -182,6 +283,7 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
   const masonry = vertexColor().mul(grain);
   let procedural = masonry;
   let proceduralGlow, measuredGlow;
+  const atlasUv = atlas ? attribute('facadeUv', 'vec3') : null;
   if (useBuildingProfiles) {
     const wall = step(normalWorld.y.abs(), 0.35);
     const along = positionWorld.x.mul(normalWorld.z.abs()).add(positionWorld.z.mul(normalWorld.x.abs()));
@@ -192,11 +294,14 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
       .mul(smoothstep(0.34, 0.38, fract(v))).mul(smoothstep(0.82, 0.78, fract(v))).mul(wall).mul(above);
     const generic = masonry.mul(float(1).sub(win.mul(0.55)));
     const layout = attribute('edeFacadeLayout', 'vec4');
-    const bay = attribute('edeFacadeBay', 'vec3');
+    const bay = attribute('edeFacadeBay', 'vec4');
     const hasLayout = step(0.1, layout.x);
     const storey = height.div(mix(3.2, layout.y, hasLayout));
+    const entrance = step(bay.w, -0.5).mul(step(0, storey)).mul(step(storey, 1)).mul(step(bay.x, 1));
+    const pattern = atlasUv ? bay.w.abs().mul(atlasUv.z.lessThan(0.5).select(1, 0)) : bay.w.abs();
+    const plannedDoor = houseDoorRole(attribute('houseDoors', 'vec4'), bay.x, storey);
     const local = neighbourhoodWindows(masonry, layout, bay.x,
-      storey, wall.mul(step(0.15, height)), float(0), bay.y);
+      storey, wall.mul(step(0.15, height)), entrance, bay.y, false, pattern, plannedDoor);
     procedural = mix(generic, local.finish, hasLayout);
     proceduralGlow = windowEmission(mix(win, local.glass, hasLayout), floor(storey),
       floor(mix(u, bay.x, hasLayout).div(2)), bay.z);
@@ -206,7 +311,6 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
   material.emissiveNode = proceduralGlow ?? null;
   if (!atlas) return applySnowMaterial(material);
 
-  const atlasUv = attribute('facadeUv', 'vec3');
   const style = attribute('facadeStyle', 'vec3');
   const relief = attribute('facadeRelief', 'vec2');
   const distance = length(positionGeometry.sub(cameraPosition));

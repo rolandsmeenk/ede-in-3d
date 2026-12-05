@@ -56,12 +56,13 @@ import { sampleRoofColor } from './aerial-colors.js';
 import { LANDMARK_EXCLUSIONS, LANDMARK_SOURCE_EXCLUSIONS } from './landmarks.js';
 import { EDE_BUILDING_BASES } from './ede-building-bases.js';
 import { edeFacadeAt, EDE_FACADE_STYLES, isEdeShed, EDE_SHED_HEIGHT } from './ede-neighbourhood-facades.js';
+import { fallbackHouseUnits, planHouseDoors } from './ede-house-doors.js';
 import { createEdeFacadeBoxMaterial } from './ede-facade-material.js';
 import { applySnowMaterial } from './ede-snow.js';
 import { windowLightKey } from './ede-window-lights.js';
 import { roofSurfaceColor, roofSurfaceStyle } from './ede-roof-surface.js';
-import { edeRoofProfileAt } from './ede-roof-profiles.js';
-import { createSurveyedSolarGeometry } from './ede-roof-survey-renderer.js';
+import { edeGableLayoutAt, edeRoofProfileAt } from './ede-roof-profiles.js';
+import { createSurveyedSolarGeometry, fitSurveyedRoofFeatures, industrialRoofFeatures } from './ede-roof-survey-renderer.js';
 
 // Match the exposed end walls while their streamed BAG tile is unavailable.
 const muralWallSeats = new Map([
@@ -274,10 +275,23 @@ function carve(r, holes, axis = 'x') {
   return out.map(([u0, u1, v0, v1]) => (flip ? rect(v0, v1, u0, u1) : rect(u0, u1, v0, v1)));
 }
 
-function colorEdeRoof(roof, id, fallback, aerial, tiles) {
+// Assign by the same bounding-box centre used by the renderer, even across a cell boundary.
+function compactBuildingCells(buildings) {
+  return edeSpatialGroups(buildings, ({ ring }) => {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i < (ring?.length ?? 0); i += 2) {
+      minX = Math.min(minX, ring[i]); maxX = Math.max(maxX, ring[i]);
+      minZ = Math.min(minZ, ring[i + 1]); maxZ = Math.max(maxZ, ring[i + 1]);
+    }
+    return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
+  });
+}
+
+function colorEdeRoof(roof, id, fallback, aerial, tiles, profileTint) {
   const normal = roof.attributes.normal;
   const colors = new Float32Array(normal.count * 3);
-  const tint = tiles ?? (sampleRoofColor(id, aerial) ? aerial : fallback);
+  const tint = profileTint ? (sampleRoofColor(id, aerial) ? aerial : profileTint)
+    : tiles ?? (sampleRoofColor(id, aerial) ? aerial : fallback);
   for (let i = 0; i < normal.count; i++) {
     // Pitched roof geometry also includes the vertical gable ends.
     colors.set(normal.getY(i) > 0.1 ? tint : fallback, i * 3);
@@ -512,6 +526,7 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
   const storeys = facades.map(([, opts]) => opts.floorHeight);
 
   const buckets = materials.map(() => []);
+  const firstFacadeMeshes = [];
   const edeBuildingTiles = new Map();
   const broadwayBillboards = [];
 
@@ -2113,18 +2128,19 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
     const surveyedRoofsByOsmId = new Map(Object.values(roofSurveyData?.records ?? {})
       .filter(record => record.osm_id).map(record => [record.osm_id, record]));
     let built = 0;
-    for (const source of EDE_DATA.buildings || []) {
+    function buildSource(source) {
       if (LANDMARK_SOURCE_EXCLUSIONS.has(source.id) || LANDMARK_SOURCE_EXCLUSIONS.has(source.osmId) ||
-          replacementOsmIds?.has(source.id) || replacementOsmIds?.has(source.osmId)) continue;
-      if (!source.ring || source.ring.length < 6) continue;
-      const poly = edePoints(source.ring), holes = (source.holes || []).map(edePoints);
+          replacementOsmIds?.has(source.id) || replacementOsmIds?.has(source.osmId)) return;
+      if (!source.ring || source.ring.length < 6) return;
+      const poly = edePoints(source.ring), holes = source.holes?.length ? source.holes.map(edePoints) : EMPTY;
       const bounds = edeBounds(poly);
       const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
-      if (cx < ISLAND_BOUNDS.minX - 100 || cx > ISLAND_BOUNDS.maxX + 100 || cz < ISLAND_BOUNDS.minZ - 100 || cz > ISLAND_BOUNDS.maxZ + 100) continue;
-      if (LANDMARK_EXCLUSIONS.some(r => cx > r.minX && cx < r.maxX && cz > r.minZ && cz < r.maxZ)) continue;
+      if (cx < ISLAND_BOUNDS.minX - 100 || cx > ISLAND_BOUNDS.maxX + 100 || cz < ISLAND_BOUNDS.minZ - 100 || cz > ISLAND_BOUNDS.maxZ + 100) return;
+      if (LANDMARK_EXCLUSIONS.some(r => cx > r.minX && cx < r.maxX && cz > r.minZ && cz < r.maxZ)) return;
       const area = signedArea(poly);
-      const shed = isEdeShed(source, Math.abs(area));
-      if (!shed && Math.abs(area) < 7) continue;
+      const registeredHouse = source.houseUnits?.some(unit => !unit.shared);
+      const shed = !registeredHouse && isEdeShed(source, Math.abs(area));
+      if (!shed && Math.abs(area) < 7) return;
       const roofSurvey = surveyedRoofsByOsmId.get(source.osmId ?? source.id);
       const surveyedSimpleFallback = roofSurvey?.geometry?.lod?.startsWith('BAG footprint');
       const renderExterior = !bag || shed || surveyedSimpleFallback;
@@ -2160,18 +2176,34 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
       const useShedHeight = shed && (source.heightSource === 'default'
         || (source.heightSource === 'building:levels' && source.levels === 1));
       const defaultHeight = useShedHeight ? EDE_SHED_HEIGHT : source.h || (source.levels || 6) * 3.4;
-      const height = Math.max(base + 0.15, seat?.[1] || defaultHeight);
-      const roofHeight = Math.max(0, Math.min(source.roofHeight || 0, height * 0.4));
-      const pitched = roofHeight > 0.6 && poly.length === 4 && !holes.length && ['gabled', 'hipped', 'half-hipped', 'pyramidal'].includes(source.roofShape);
+      const roofTarget = { x: cx, z: cz, height: defaultHeight, kind: source.kind, osmId: source.osmId ?? source.id };
+      const simpleOutline = poly.length === 4 && !holes.length;
+      const ordered = simpleOutline && area < 0 ? [...poly].reverse() : poly;
+      const layout = roofProfileData && renderExterior && simpleOutline && !source.roofHeight
+        && (source.roofShape === 'flat' || source.roofShape === 'gabled')
+        ? edeGableLayoutAt(roofProfileData, roofTarget, ordered) : null;
+      const observedRoof = roofSurvey?.roof_render;
+      const measuredHeight = source.heightSource === 'default'
+        ? layout?.height_m ?? observedRoof?.fallback_height_m ?? defaultHeight : defaultHeight;
+      const height = Math.max(base + 0.15, seat?.[1] || measuredHeight);
+      roofTarget.height = height;
+      const roofShape = layout?.shape ?? source.roofShape;
+      const roofHeight = Math.max(0, Math.min(source.roofHeight || layout?.rise || 0, layout ? height - base - 2.3 : height * 0.4));
+      const pitched = roofHeight > 0.6 && simpleOutline && ['gabled', 'hipped', 'half-hipped', 'pyramidal'].includes(roofShape);
       const eave = pitched ? Math.max(base + 0.5, height - roofHeight) : height;
       const seed = (source.styleSeed || source.id).split('').reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 701);
       rand = mulberry32(seed);
       const tone = rand();
 
-      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, source.kind);
+      const kind = registeredHouse && (!source.kind || source.kind === 'yes') ? 'house' : source.kind;
+      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, kind, registeredHouse ? 'home' : source.bagUse);
       const windowKey = shed ? 0 : windowLightKey(source, cx, cz);
       const facadeColour = new THREE.Color(neighbourhood.color);
       const facadeLayout = shed ? EDE_FACADE_STYLES.shed.layout : neighbourhood.layout;
+      const units = renderExterior && !shed && !source.part && base < 0.5 && facadeLayout[2] > 0
+        ? source.houseUnits ?? fallbackHouseUnits(source, cx, cz) : null;
+      const doorWalls = units?.length ? [] : null;
+      const retail = source.kind === 'retail' || source.kind === 'supermarket';
       const corridorWalls = corridorFacades?.[source.id];
       const detail = { id: source.id, name: source.name, cx, cz, ...bounds, district: districtAt(cx, cz), maxH: height,
         cornices: EMPTY, waterTowers: EMPTY, hvacUnits: EMPTY, fireEscapes: EMPTY, awnings: EMPTY, scaffoldSheds: EMPTY, yards: EMPTY,
@@ -2211,10 +2243,10 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           const nx = dz / length * normalSign, nz = -dx / length * normalSign;
           // Tuin van veren is painted on the windowless south elevation.
           const muralRear = source.id === 'w1361985664' && !ringIndex && nz > 0.9;
-          const road = !shed && !muralRear && ringIndex === 0 && length > 3 && base < 0.5
+          const road = !shed && (!doorWalls || retail) && !muralRear && ringIndex === 0 && length > 3 && base < 0.5
             ? nearestEdeRoad(x + nx * 3, z + nz * 3, 35) : null;
           const streetFront = road && road.distance < road.width / 2 + 13;
-          const shop = streetFront && ['retail', 'supermarket'].includes(source.kind);
+          const shop = streetFront && retail;
           const face = shed ? (ringIndex === 0 && i === doorSide ? WALL_KINDS.entry : WALL_KINDS.rear)
             : muralRear ? WALL_KINDS.blankStone : ringIndex || !streetFront
               ? WALL_KINDS.rear : shop ? WALL_KINDS.shop : WALL_KINDS.entry;
@@ -2238,8 +2270,14 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           if (wallBottom < minWallBottom) minWallBottom = wallBottom;
           const openings = buildingPassageOpenings(a, b);
           if (openings.length) hasPassageCut = true;
-          const splits = [...new Set([0, 1, ...openings.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b);
-          const solid = base < 1 ? solidWallSpans(a.x, a.z, b.x, b.z, 1.4 / length) : [];
+          const boundaries = openings.flatMap(({ from, to }) => [from, to]);
+          // Keep long terraces in the exact 24-bit bay-mask range of one wall instance.
+          if (doorWalls && units.length > 2) {
+            const sections = Math.ceil(length / (23 * facadeLayout[0]));
+            for (let k = 1; k < sections; k++) boundaries.push(k / sections);
+          }
+          const splits = [...new Set([0, 1, ...boundaries])].sort((a, b) => a - b);
+          const solid = !compact && base < 1 ? solidWallSpans(a.x, a.z, b.x, b.z, 1.4 / length) : EMPTY;
           const cs = Math.cos(ry), sn = Math.sin(ry), hz = thickness / 2;
           for (let j = 1; j < splits.length; j++) {
             const from = splits[j - 1], to = splits[j], mid = (from + to) / 2;
@@ -2261,10 +2299,19 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
               if (bottom >= top) continue;
               const renderTop = Math.min(top, wallTop);
               if (renderExterior && bottom < renderTop) {
-                buckets[wallMat].push({ x: sx, y: (bottom + renderTop) / 2 + 0.02, z: sz, fallbackId: source.id, tile,
+                const box = { x: sx, y: (bottom + renderTop) / 2 + 0.02, z: sz, fallbackId: source.id, tile,
                   w: (to - from) * length + 0.06, h: renderTop - bottom, d: thickness,
-                  ry, tone, facadeColour: wallColour, facadeLevels: source.facadeLevels, windowKey, facadeLayout, shed,
-                  faces: [WALL_KINDS.blankStone, WALL_KINDS.blankStone, renderFace, renderFace] });
+                  ry, tone, facadeColour: wallColour, facadeLevels: source.facadeLevels, windowKey, facadeLayout, shed, facadePattern: shed ? 0 : neighbourhood.pattern,
+                  faces: [WALL_KINDS.blankStone, WALL_KINDS.blankStone, renderFace, renderFace] };
+                buckets[wallMat].push(box);
+                if (doorWalls && !ringIndex && wallMat === neighbourhoodMaterial && !muralRear
+                  && renderFace !== WALL_KINDS.shop && bottom === wallBottom && renderTop - bottom >= 2.2) {
+                  const width = box.w - 2 * Math.min(box.w * 0.2, 0.38);
+                  const half = width / (2 * length);
+                  doorWalls.push({ box, ax: sx - dx * half, az: sz - dz * half,
+                    bx: sx + dx * half, bz: sz + dz * half, nx, nz,
+                    bays: Math.max(1, Math.round(width / facadeLayout[0])) });
+                }
                 if (aerialBuilding) {
                   // One outer face replaces each detailed facade box at aerial distance.
                   const { positions, colors, indices } = aerialBuilding;
@@ -2292,19 +2339,30 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           }
         }
       }
+      if (doorWalls) {
+        const plans = planHouseDoors(doorWalls, units, {
+          roadAt: (x, z) => nearestEdeRoad(x, z, 45, undefined, 0) ?? nearestEdeRoad(x, z, 100, undefined, 0),
+          blockedAt: (x, z) => {
+            const block = blockAt(x, z, false);
+            return block?.osmId && !block.park && !block.sidewalk;
+          }
+        });
+        for (const [wall, plan] of plans) wall.box.houseDoors = plan;
+      }
       if (compact && !hasPassageCut && base < 1) {
         const flatRoof = Boolean(renderExterior && !pitched && !shed);
         colliders.push({ ...bounds, minY: minWallBottom, maxY: ground + (flatRoof ? eave + 0.035 : height),
           polygon: { outer: poly, holes }, flatRoof, compactBuilding: true });
       }
-      let roof = renderExterior ? edePolygonGeometry(poly, holes, ground + eave + 0.035) : null;
+      let roof = renderExterior && !pitched ? edePolygonGeometry(poly, holes, ground + eave + 0.035) : null;
+      let roofFittings;
       if (pitched && renderExterior) {
         // Hipped/gabled roof on a mapped quadrilateral, preserving every eave
         // corner; no guessed Manhattan towers or rooftop water tanks.
-        const ordered = signedArea(poly) < 0 ? [...poly].reverse() : poly;
         const edges = ordered.map((a, i) => Math.hypot(ordered[(i + 1) % 4].x - a.x, ordered[(i + 1) % 4].z - a.z));
-        const start = edges.indexOf(Math.max(...edges)), p = Array.from({ length: 4 }, (_, i) => ordered[(start + i) % 4]);
-        const inset = source.roofShape === 'gabled' ? 0 : 0.18;
+        const start = layout?.edge ?? edges.indexOf(Math.max(...edges));
+        const p = Array.from({ length: 4 }, (_, i) => ordered[(start + i) % 4]);
+        const inset = roofShape === 'gabled' ? 0 : 0.18;
         const left = { x: (p[0].x + p[3].x) / 2, z: (p[0].z + p[3].z) / 2 };
         const right = { x: (p[1].x + p[2].x) / 2, z: (p[1].z + p[2].z) / 2 };
         const v = p.map(q => [q.x, ground + eave + 0.03, q.z]);
@@ -2313,7 +2371,7 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
         const indices = [0, 4, 5, 0, 5, 1, 3, 2, 5, 3, 5, 4, 0, 3, 4, 1, 5, 2];
         const positions = [], uvs = [];
         for (const index of indices) { positions.push(...v[index]); uvs.push(v[index][0], v[index][2]); }
-        roof.dispose(); roof = new THREE.BufferGeometry();
+        roof = new THREE.BufferGeometry();
         roof.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
         roof.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); roof.computeVertexNormals();
       }
@@ -2323,36 +2381,46 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           colliders.push({ ...bounds, minY: top - 0.04, maxY: top, polygon: { outer: poly, holes }, flatRoof: true,
             isRoofVisible: replacements ? () => !replacements.get(source.id)?.tiles : undefined });
         }
-        const tiles = !shed && pitched && neighbourhood.roofColor ? new THREE.Color(neighbourhood.roofColor).toArray() : null;
-        colorEdeRoof(roof, source.id, roofPalette[Math.floor(tone * 3)], aerial, tiles);
-        const profile = pitched && roofProfileData ? edeRoofProfileAt(roofProfileData, {
-            x: cx, z: cz, height, kind: source.kind, roofShape: source.roofShape,
-            osmId: source.osmId ?? source.id,
-          }) : null;
+        const tint = !pitched && observedRoof ? observedRoof.fallback_colour_hex ?? observedRoof.colour_hex
+          : pitched && !shed ? neighbourhood.roofColor : null;
+        const tiles = tint != null ? new THREE.Color(tint).toArray() : null;
+        const profile = !observedRoof && roofProfileData && (pitched || source.roofShape === 'flat')
+          ? edeRoofProfileAt(roofProfileData, { ...roofTarget, roofShape: pitched ? roofShape : 'flat' }) : null;
+        const profileTint = profile?.fallback_colour_hex
+          ? new THREE.Color(profile.fallback_colour_hex).toArray() : null;
+        colorEdeRoof(roof, source.id, roofPalette[Math.floor(tone * 3)], aerial, tiles, profileTint);
         applyRoofProfileStyle(roof, profile);
         roof.userData.buildingTile = tile;
         if (replacements) roof.userData.fallbackId = source.id;
         roofs.push(roof);
-      }
-        if (roof && renderExterior && roofSurvey) {
-          const arrays = roofSurvey.planes?.flatMap(plane => plane.solar_panels ?? []) ?? [];
-          const panels = createSurveyedSolarGeometry(arrays, ground + eave + 0.085);
-          if (panels) {
-            panels.userData.buildingTile = tile;
-            panels.userData.fallbackId = source.id;
-            roofs.push(panels);
+        if (!pitched && observedRoof?.fit_flat_fallback) {
+          const index = roof.index;
+          const triangles = [];
+          for (let i = 0; i + 2 < index.count; i += 3) {
+            triangles.push({ a: index.getX(i) * 3, b: index.getX(i + 1) * 3, c: index.getX(i + 2) * 3 });
           }
+          const fitted = fitSurveyedRoofFeatures(industrialRoofFeatures(roofSurvey), triangles, roof.attributes.position.array);
+          roofFittings = createSurveyedSolarGeometry(fitted);
+        } else if (roofSurvey && !observedRoof) {
+          const arrays = roofSurvey.planes?.flatMap(plane => plane.solar_panels ?? []) ?? [];
+          roofFittings = createSurveyedSolarGeometry(arrays, ground + eave + 0.085);
         }
-      if (roof && aerialBuilding) {
+        if (roofFittings) {
+          roofFittings.userData.buildingTile = tile;
+          roofFittings.userData.fallbackId = source.id;
+          roofs.push(roofFittings);
+        }
+      }
+      if (roof && aerialBuilding) for (const piece of roofFittings ? [roof, roofFittings] : [roof]) {
         const { positions, colors, indices } = aerialBuilding;
-        const { position, color } = roof.attributes;
+        const { position, color } = piece.attributes;
         const start = positions.length / 3;
         for (let i = 0; i < position.count; i++) {
           positions.push(position.getX(i), position.getY(i), position.getZ(i));
           colors.push(Math.round(color.getX(i) * 255), Math.round(color.getY(i) * 255), Math.round(color.getZ(i) * 255), 255);
         }
-        if (roof.index) {
-          for (let i = 0; i < roof.index.count; i++) indices.push(start + roof.index.getX(i));
+        if (piece.index) {
+          for (let i = 0; i < piece.index.count; i++) indices.push(start + piece.index.getX(i));
         } else {
           for (let i = 0; i < position.count; i++) indices.push(start + i);
         }
@@ -2365,14 +2433,15 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
       }
       quadtree.insert(detail); allBlocks.push(detail); built++;
     }
-    if (aerialBuildings) {
-      addAerialBuildingTiles(group, aerialBuildings, linkFallback);
-      aerialBuildings.clear();
-    }
-    let firstMesh;
-    for (const cell of edeSpatialGroups(roofs, roof => roof.userData.buildingTile)) for (let i = 0; i < cell.length; i += 250) {
-      const sources = cell.slice(i, i + 250);
+    let firstRoofMesh;
+    function addRoofBatch(sources) {
       const pieces = sources.map(g => {
+        if (compact && !replacements) {
+          // Flat roofs share vertices. The roof shader samples style and colour in world space.
+          g.deleteAttribute('uv');
+          if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+          return g;
+        }
         if (!g.index) return g;
         const expanded = g.toNonIndexed(); g.dispose(); return expanded;
       });
@@ -2400,9 +2469,28 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           });
         });
       }
-      if (firstMesh) mesh.userData.sharesPipelineWith = firstMesh;
-      else firstMesh = mesh;
+      if (firstRoofMesh) mesh.userData.sharesPipelineWith = firstRoofMesh;
+      else firstRoofMesh = mesh;
       pieces.forEach(g => g.dispose());
+    }
+    const buildings = EDE_DATA.buildings ?? [];
+    const cells = compact ? compactBuildingCells(buildings) : [buildings];
+    for (const cell of cells) {
+      for (const source of cell) {
+        buildSource(source);
+        if (compact && roofs.length >= 250) addRoofBatch(roofs.splice(0));
+      }
+      if (compact) {
+        if (roofs.length) addRoofBatch(roofs.splice(0));
+        buckets.forEach(addFacadeBucket);
+      }
+    }
+    if (aerialBuildings) {
+      addAerialBuildingTiles(group, aerialBuildings, linkFallback);
+      aerialBuildings.clear();
+    }
+    for (const cell of edeSpatialGroups(roofs, roof => roof.userData.buildingTile)) {
+      for (let i = 0; i < cell.length; i += 250) addRoofBatch(cell.slice(i, i + 250));
     }
     roofs.length = 0;
     edeBuildingTiles.clear();
@@ -2524,21 +2612,23 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
 
-  buckets.forEach((items, matIdx) => {
+  function addFacadeBucket(items, matIdx) {
     if (items.length === 0) return;
-    let firstMesh;
     for (const cell of EDE_DATA ? edeSpatialGroups(items, item => item.tile ?? item) : [items]) {
       const inst = createFacadeBoxes(materials[matIdx], cell);
       if (matIdx === neighbourhoodMaterial) {
         // A cell shares the shader while each wall keeps its neighbourhood layout.
-        const layouts = new Float32Array(cell.length * 4);
-        const sheds = new Float32Array(cell.length);
-        cell.forEach(({ facadeLayout, shed }, i) => {
-          layouts.set(facadeLayout, i * 4);
-          sheds[i] = Number(shed);
+        const packed = new THREE.InstancedInterleavedBuffer(new Float32Array(cell.length * 10), 10);
+        cell.forEach(({ facadeLayout, shed, facadePattern, houseDoors }, i) => {
+          const offset = i * 10;
+          packed.array.set(facadeLayout, offset);
+          packed.array[offset + 4] = Number(shed);
+          packed.array[offset + 5] = facadePattern ?? 0;
+          if (houseDoors) packed.array.set(houseDoors, offset + 6);
         });
-        inst.geometry.setAttribute('facadeLayout', new THREE.InstancedBufferAttribute(layouts, 4));
-        inst.geometry.setAttribute('facadeShed', new THREE.InstancedBufferAttribute(sheds, 1));
+        inst.geometry.setAttribute('facadeLayout', new THREE.InterleavedBufferAttribute(packed, 4, 0));
+        inst.geometry.setAttribute('houseDoors', new THREE.InterleavedBufferAttribute(packed, 4, 6));
+        inst.geometry.setAttribute('facadeShed', new THREE.InterleavedBufferAttribute(packed, 2, 4));
       }
       if (cell[0].tile) inst.userData.buildingTile = cell[0].tile;
       inst.castShadow = true;
@@ -2566,12 +2656,13 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
           });
         });
       }
-      if (firstMesh) inst.userData.sharesPipelineWith = firstMesh;
-      else firstMesh = inst;
+      if (firstFacadeMeshes[matIdx]) inst.userData.sharesPipelineWith = firstFacadeMeshes[matIdx];
+      else firstFacadeMeshes[matIdx] = inst;
       group.add(inst);
     }
     items.length = 0;
-  });
+  }
+  buckets.forEach(addFacadeBucket);
 
   // Billboards: one merged mesh per poster theme
   {

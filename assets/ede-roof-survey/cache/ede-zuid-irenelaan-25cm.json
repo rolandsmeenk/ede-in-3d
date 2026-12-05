@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.66297923468629,
+    52.030686624406684,
+    5.66465893317194,
+    52.03171968698336
+  ],
+  "scene_bounds_m": [
+    -587.0,
+    1590.0,
+    -472.0,
+    1705.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24954144478360518,
+    0.24945884172530097
+  ],
+  "width": 461,
+  "height": 461,
+  "image": "ede-zuid-irenelaan-25cm.jpg"
+}

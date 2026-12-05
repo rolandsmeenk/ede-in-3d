@@ -108,7 +108,7 @@ test('the A12 embankment retains smooth slope normals through grade cuts', async
   for (const geometry of edeTerrainGeometries(-0.025)) {
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox;
-    if (!geometry.index && min.x === embankment.minX && min.z === embankment.minZ
+    if (geometry.index && geometry.attributes.position.count > 65 * 65 && min.x === embankment.minX && min.z === embankment.minZ
         && max.x <= min.x + 64 * embankment.step) {
       clippedChunk = geometry;
       break;

@@ -25,7 +25,7 @@ import { EDE_BIKE_STYLES } from './ede-bikes.js';
 import { TouchControls } from './touch-controls.js';
 import { GamepadControls } from './gamepad-controls.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
-import { LightingSystem } from './lighting.js?v=20261127-weather-surfaces';
+import { LightingSystem } from './lighting.js?v=20261130-iphone-startup';
 import { createLiveWeather, formatWeatherTime, PHOTO_WEATHER_PRESETS, weatherCondition } from './ede-weather.js?v=20261127-weather-surfaces';
 import { loadEdePondLevels, resolveFrankenengLevels, watchFrankenengLevels } from './ede-water-levels.js';
 import { loadEdeWaterWorks, buildEdeWaterWorks } from './ede-water-works-world.js';
@@ -35,7 +35,7 @@ import { applySnowToModel, setSnowShelters } from './ede-snow.js';
 import { createKiteFlyers } from './ede-kites.js';
 import { formatEdeTime } from './live-sky.js';
 import { NYCMapSystem } from './nyc-map.js?v=20261122-municipal-coverage';
-import { createExpansionCulling, setupSceneCulling, updateSceneCulling, updateViewRange } from './scene-culling.js?v=20261126-iphone-range';
+import { createExpansionCulling, renderCompactFirstView, setupSceneCulling, updateSceneCulling, updateViewRange } from './scene-culling.js?v=20261130-iphone-startup';
 import { CityAudioSystem } from './audio-system.js?v=20261127-travel-modes';
 import { getExpansionTerrain, loadTerrain, renderedTerrainHeightAt, terrainHeightAt } from './terrain.js';
 import { createTerrainTiles } from './ede-terrain-tiles.js';
@@ -158,7 +158,7 @@ export async function initApp() {
   renderer.shadowMap.enabled = graphics.shadows;
   // Include the full aerial streetlight pool alongside the other clustered lights.
   renderer.lighting = compactGraphics
-    ? new ClusteredLighting(80 + STREETLIGHT_SPOT_CAPACITY, 64, 16, 32)
+    ? new ClusteredLighting(80 + STREETLIGHT_SPOT_CAPACITY, 64, 8, 8)
     : new ClusteredLighting(208 + STREETLIGHT_SPOT_CAPACITY, 32, 28, 48);
   container.appendChild(renderer.domElement);
 
@@ -184,14 +184,15 @@ export async function initApp() {
   // 2. Scene, atmosphere and lighting
   await showLoadingStage('Setting the sky and lighting…');
   const scene = new THREE.Scene();
-  const lightingSystem = new LightingSystem(scene, renderer, compactGraphics ? 6 : standard ? 12 : 8);
+  const lightingSystem = new LightingSystem(scene, renderer, compactGraphics ? 0 : standard ? 12 : 8);
   lightingSystem.sunLight.castShadow = graphics.shadows;
   const precipitation = createWeatherPrecipitation(scene);
   const kiteFlyers = createKiteFlyers(scene, terrainHeightAt);
   markInit('lighting');
 
   await showLoadingStage('Reading the map and timetables…');
-  const useUtilityDetails = enabled('detail') && enabled('utilityDetail');
+  const useDetail = enabled('detail', !compactGraphics);
+  const useUtilityDetails = useDetail && enabled('utilityDetail');
   const loadAssets = async () => {
     const first = () => Promise.allSettled([
       loadTerrain({ expanded: !compactGraphics && query.get('terrainTiles') !== 'off', compact: compactGraphics }),
@@ -205,17 +206,17 @@ export async function initApp() {
         north: !compactGraphics && EDE_DATA.meta.north, fringe: !compactGraphics && Boolean(EDE_DATA.meta.travelBounds),
       }),
       loadEdeParking(),
-      enabled('detail') ? loadEdeDetail({ bgt: enabled('bgtDetail', !compactGraphics), bgtStage, municipal: enabled('municipalDetail'),
+      useDetail ? loadEdeDetail({ bgt: enabled('bgtDetail', !compactGraphics), bgtStage, municipal: enabled('municipalDetail'),
         motorway: enabled('motorwayDetail'), parcels: enabled('parcelDetail'), utilities: useUtilityDetails,
         directional: enabled('motorwayDetail') && enabled('nbdSigns'), fringe: Boolean(EDE_DATA.meta.travelBounds) }) : null,
       enabled('laneFits') ? loadEdeFittedLanes() : null,
-      enabled('sports') ? loadEdeSports() : null,
+      enabled('sports', !compactGraphics) ? loadEdeSports() : null,
       loadEdeCorridorFallbacks(),
       enabled('forestCanopy', !compactGraphics) ? loadForestCanopy() : null,
       useUtilityDetails ? import('./ede-utility-landmarks.js') : null,
       loadEdeSignalHardware(),
       loadEdeLiveSignals(),
-      enabled('detail') && enabled('waterWorks') ? loadEdeWaterWorks() : null,
+      useDetail && enabled('waterWorks') ? loadEdeWaterWorks() : null,
       compactGraphics ? null : loadExteriorBagFootprints(),
       enabled('roadFurniture', !compactGraphics) ? loadEdeRoadFurniture() : null,
       loadEdePondLevels(),
@@ -360,7 +361,12 @@ export async function initApp() {
   }
   await showLoadingStage('Building landmarks…');
   if (historicUtilitiesResult.status === 'rejected') console.warn('[electricity landmarks] using existing buildings:', historicUtilitiesResult.reason);
+  const roofSurveyData = await loadEdeRoofSurvey().catch(error => {
+    console.warn('[roof survey] keeping existing roof details:', error.message);
+    return null;
+  });
   const landmarks = await buildLandmarks(scene, {
+    roofSurveyData,
     historicUtilities: historicUtilitiesResult.value, stationPlatforms: bgtWorld?.platforms,
   });
   const lunterenPlatforms = buildEdeLunterenPlatforms(scene);
@@ -404,6 +410,7 @@ export async function initApp() {
     await showLoadingStage('Loading detailed buildings…');
     try {
       bagBuildings = await loadBagBuildings(scene, {
+        roofSurveyData,
         replacementBagIds: replacements?.bag,
         onProgress: (done, total) => { if (loadingStatus) loadingStatus.textContent = `Loading detailed buildings… ${done}/${total}`; }
       });
@@ -418,16 +425,13 @@ export async function initApp() {
     console.warn('[roof profiles] keeping existing fallback roof treatment:', error.message);
     return null;
   }) : null;
-  const roofSurveyData = await loadEdeRoofSurvey().catch(error => {
-    console.warn('[roof survey] keeping existing roof details:', error.message);
-    return null;
-  });
   const cityBlocks = buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, roofProfileData: fallbackRoofProfiles,
     roofSurveyData,
     aerialLod: !compactGraphics && Boolean(terrainTiles),
     compact: compactGraphics, corridorFacades: corridorFacadesResult.value, replacementOsmIds: replacements?.osm });
   const murals = createEdeMurals(scene, { enabled: enabled('murals'), isFallbackVisible: cityBlocks.isFallbackVisible });
-  if (streamBag) bagBuildings = createBagBuildingStream(scene, { fallback: cityBlocks, replacementBagIds: replacements?.bag });
+  if (streamBag) bagBuildings = createBagBuildingStream(scene,
+    { fallback: cityBlocks, replacementBagIds: replacements?.bag, roofSurveyData });
   markInit('blocks');
   if (exteriorFootprintsResult.status === 'rejected') console.warn('[exterior BAG collisions]', exteriorFootprintsResult.reason);
   const exteriorColliders = buildExteriorBagColliders(exteriorFootprintsResult.value ?? []);
@@ -535,7 +539,10 @@ export async function initApp() {
   if (streetFeatures) {
     try {
       const replacedMsiSigns = new Set(liveSignalsResult.value?.replacedSignIds ?? []);
-      const signs = streetFeatures.signs.filter(sign => !furnitureReplacements.ndw.has(sign.id) && !replacedMsiSigns.has(sign.id));
+      const allSigns = enabled('signs', !compactGraphics);
+      const signs = streetFeatures.signs.filter(sign =>
+        (allSigns || ['A1', 'A2', 'B6', 'B7'].includes(sign.rvvCode))
+        && !furnitureReplacements.ndw.has(sign.id) && !replacedMsiSigns.has(sign.id));
       await buildEdeStreetFeaturesWorld(scene, { ...streetFeatures, signs }, roadSurfaceResult.value?.surfaces, importedDetail?.gantries,
         [...streetDetails.signSupports, ...(importedDetail?.signSupports ?? [])]);
     } catch (error) {
@@ -674,12 +681,13 @@ export async function initApp() {
   // 5. TSL RenderPipeline with reduced-resolution screen-space reflections, bloom and filmic toning.
   //    Fade out distant and matte surfaces so SSR spends its rays on visible glossy reflections.
   await showLoadingStage('Setting up the map and menus…');
-  const scenePass = pass(scene, cameraSystem.camera);
+  const directRender = compactGraphics && !graphics.ssr && !graphics.bloom && !graphics.msaa;
+  const scenePass = directRender ? null : pass(scene, cameraSystem.camera);
   // The multisampled colour attachments (output, normal, metalRough) only need resolving, never storing: discarding
   // them spares the GPU writing 3 x 4 samples per pixel to memory every frame (transient, memoryless attachments where
   // the browser supports them). The multisampled depth stays stored: SSR reads it.
-  scenePass.renderTarget.storeMultisampledColorBuffer = false;
-  const scenePassColor = scenePass.getTextureNode('output');
+  if (scenePass) scenePass.renderTarget.storeMultisampledColorBuffer = false;
+  const scenePassColor = scenePass?.getTextureNode('output');
   let sceneMRT = null;
   let reflections = vec3(0);
   if (graphics.ssr) {
@@ -713,8 +721,10 @@ export async function initApp() {
     const mask = surface.r.greaterThan(0).select(smoothstep(0.55, maxSSRRoughness, surface.g).oneMinus(), 0);
     reflections = ssrPass.mul(mask);
   }
-  const colorGrade = createPostProcessing(renderer, scenePassColor, reflections, { bloomEnabled: graphics.bloom });
-  const renderPipeline = new THREE.RenderPipeline(renderer, colorGrade.outputNode);
+  const colorGrade = scenePass && createPostProcessing(renderer, scenePassColor, reflections, { bloomEnabled: graphics.bloom });
+  const renderPipeline = directRender ? new THREE.DirectRenderPipeline(renderer) : new THREE.RenderPipeline(renderer, colorGrade.outputNode);
+  if (directRender) renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const renderScene = () => renderPipeline.render(scene, cameraSystem.camera);
 
   // 6. Wire UI Controls (Strictly using safe DOM APIs: textContent, classList, addEventListener)
   const modeButtons = document.querySelectorAll('[data-mode]');
@@ -929,7 +939,7 @@ export async function initApp() {
 
   function applyDatedEnvironment(date) {
     const { from, to, weight } = lightingSystem.applyLive(date);
-    colorGrade.applyBlend(from, to, weight);
+    colorGrade?.applyBlend(from, to, weight);
     if (treeSeasonsEnabled) setTreeSeason('today', date);
     activityClock = localClock(date.getTime() / 1000);
     activitySeason = seasonPresetFor(date);
@@ -963,7 +973,7 @@ export async function initApp() {
 
   function applyEnvironmentTime(time, sunElevation) {
     lightingSystem.applyPreset(time, false, sunElevation);
-    colorGrade.applyPreset(lightingSystem.activePresetId);
+    colorGrade?.applyPreset(lightingSystem.activePresetId);
     landmarks.setClockMinutes(presetClockMinutes[lightingSystem.activePresetId]);
   }
 
@@ -1491,7 +1501,7 @@ export async function initApp() {
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
     // (MSAA samples, depth format), so the pipelines compiled below are the very ones the scene pass asks for
     scene.visible = false;
-    renderPipeline.render();
+    renderScene();
     scene.visible = true;
     markInit('postFX');
 
@@ -1622,7 +1632,7 @@ export async function initApp() {
 
   if (elFps) elFps.textContent = '60';
 
-  function drawFrame(now) {
+  function updateFrame(now) {
     const rawDt = (now - lastTime) * 0.001;
     lastTime = now;
     profiler?.beginFrame(now);
@@ -1769,7 +1779,7 @@ export async function initApp() {
         }
       });
       try {
-        renderPipeline.render();
+        renderScene();
       } finally {
         restoreTreeShadows();
         for (const o of culled) o.frustumCulled = true;
@@ -1781,7 +1791,10 @@ export async function initApp() {
       landmarks.update(cameraSystem.camera.position);
       landmarks.updateMastLod(cameraSystem.camera, renderer.domElement.height, lightingSystem.uNightFactor.value);
     }
-    renderPipeline.render();
+    return rawDt;
+  }
+
+  function finishFrame(rawDt) {
     profiler?.stage('Render submission');
     profiler?.endFrame();
     if (!warmedUp) {
@@ -1820,6 +1833,12 @@ export async function initApp() {
     }
   }
 
+  function drawFrame(now) {
+    const rawDt = updateFrame(now);
+    renderScene();
+    finishFrame(rawDt);
+  }
+
   // Route first-frame failures through the startup retry UI and stop drawing on a failed device.
   let startFirstFrame;
   const firstFrame = new Promise(resolve => { startFirstFrame = resolve; });
@@ -1828,7 +1847,12 @@ export async function initApp() {
     else drawFrame(now);
   });
   try {
-    drawFrame(await firstFrame);
+    const rawDt = updateFrame(await firstFrame);
+    if (directRender) {
+      setLoadingProgress(0);
+      await renderCompactFirstView(scene, camera, renderer.backend.gl, renderScene, setLoadingProgress);
+    } else renderScene();
+    finishFrame(rawDt);
     if (renderer.backend.gl?.isContextLost()) throw new Error('WebGL context lost during startup');
     const device = renderer.backend.device;
     if (device) {
@@ -1843,7 +1867,7 @@ export async function initApp() {
             camera.quaternion.copy(rotation).premultiply(yaw.setFromAxisAngle(up, i * Math.PI / 3));
             camera.updateMatrixWorld();
             terrainTiles.update(camera, initialView);
-            renderPipeline.render();
+            renderScene();
             await nextTask();
           }
         } finally {
@@ -1851,7 +1875,7 @@ export async function initApp() {
           camera.updateMatrixWorld();
         }
         terrainTiles.update(camera, initialView);
-        renderPipeline.render();
+        renderScene();
         markInit('aerial warmup');
       }
       await Promise.race([

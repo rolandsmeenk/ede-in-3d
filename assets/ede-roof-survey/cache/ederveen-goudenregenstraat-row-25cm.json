@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.581024554660343,
+    52.06335835128814,
+    5.5814043125788375,
+    52.06395123937562
+  ],
+  "scene_bounds_m": [
+    -6198.0,
+    -1998.0,
+    -6172.0,
+    -1932.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2499023857033274,
+    0.24905774301316153
+  ],
+  "width": 104,
+  "height": 265,
+  "image": "ederveen-goudenregenstraat-row-25cm.jpg"
+}

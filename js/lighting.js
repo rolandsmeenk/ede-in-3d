@@ -178,15 +178,17 @@ class LightingSystem {
     this.uMoonRadius = uniform(0.0045);
     this.uMoonVisibility = uniform(1.0);
     this.uCloudMoonlight = uniform(0);
-    this.clouds = createVolumetricClouds(cloudSteps, this.uMoonDirection, this.uCloudMoonlight);
+    // Zero steps uses SkyMesh’s planar clouds and the scene’s ordinary fog on mobile.
+    this.clouds = cloudSteps > 0 ? createVolumetricClouds(cloudSteps, this.uMoonDirection, this.uCloudMoonlight) : null;
     this.photoSky = createPhotoSky();
     this.uPhotoSkyEnabled = uniform(1);
     this.sky = new SkyMesh((raw, ray, cloudTransmission, extinction, sampleCloudTransmission, cloudShade) => {
+      const shade = cloudShade ?? float(0);
       const alignment = dot(ray, this.uMoonDirection);
-      const nightCloud = this.uNightSkyColor.mul(0.58).add(vec3(0.004, 0.008, 0.015).mul(cloudShade.add(0.36)));
+      const nightCloud = this.uNightSkyColor.mul(0.58).add(vec3(0.004, 0.008, 0.015).mul(shade.add(0.36)));
       const moonHalo = smoothstep(0.65, 1, alignment);
       const moonScatter = vec3(0.07, 0.095, 0.14).mul(this.uCloudMoonlight)
-        .mul(moonHalo.mul(0.82).add(0.18)).mul(cloudShade.mul(0.70).add(0.30));
+        .mul(moonHalo.mul(0.82).add(0.18)).mul(shade.mul(0.70).add(0.30));
       const night = mix(nightCloud.add(moonScatter), this.uNightSkyColor, cloudTransmission);
       const sky = mix(raw.mul(this.uSkyExposure), night, this.uNightFactor).toVar();
       If(this.uShowMoon.greaterThan(0).and(ray.y.greaterThan(0)).and(alignment.greaterThan(0.99995)), () => {
@@ -227,7 +229,7 @@ class LightingSystem {
     this.scene.add(this.sky);
 
     // Reuse the environment scene and PMREM generator when the lighting preset changes.
-    this.pmremGenerator = renderer ? new THREE.PMREMGenerator(renderer) : null;
+    this.pmremGenerator = renderer && this.clouds ? new THREE.PMREMGenerator(renderer) : null;
     this.envScene = new THREE.Scene();
     this.envRenderTarget = null;
 
@@ -433,7 +435,7 @@ class LightingSystem {
   }
 
   update(focusPos, weather, timeSeconds) {
-    this.clouds.update(weather?.windX ?? 0, weather?.windZ ?? 0, timeSeconds);
+    this.clouds?.update(weather?.windX ?? 0, weather?.windZ ?? 0, timeSeconds);
     this.photoSky.update(weather, timeSeconds);
     setPhotoFrost(weather?.frost ?? 0);
     snowCover.value = weather?.snowCover ?? 0;

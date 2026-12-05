@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.680784038634183,
+    52.02217059551375,
+    5.68148513017602,
+    52.02249398901601
+  ],
+  "scene_bounds_m": [
+    632.0,
+    2617.0,
+    680.0,
+    2653.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24883750878656752,
+    0.2482769977377541
+  ],
+  "width": 193,
+  "height": 145,
+  "image": "enka-oversteek-25cm.jpg"
+}

@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.712610673418809,
+    52.111948225003225,
+    5.71285897667321,
+    52.112065005990154
+  ],
+  "scene_bounds_m": [
+    2811.0,
+    -7354.0,
+    2828.0,
+    -7341.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07969464254605874,
+    0.07975496604234109
+  ],
+  "width": 213,
+  "height": 163,
+  "image": "wekerom-de-riemt-detail-8cm.jpg"
+}

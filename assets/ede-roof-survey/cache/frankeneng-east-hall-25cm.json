@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.642253215980744,
+    52.032483254974814,
+    5.643450914031381,
+    52.03286953054696
+  ],
+  "scene_bounds_m": [
+    -2006.0,
+    1462.0,
+    -1924.0,
+    1505.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2493155778930332,
+    0.2485560502393934
+  ],
+  "width": 329,
+  "height": 173,
+  "image": "frankeneng-east-hall-25cm.jpg"
+}

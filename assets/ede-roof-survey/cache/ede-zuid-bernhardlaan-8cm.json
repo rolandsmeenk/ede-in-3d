@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.663402810826149,
+    52.03114476520156,
+    5.66365111408055,
+    52.03126154618849
+  ],
+  "scene_bounds_m": [
+    -558.0,
+    1641.0,
+    -541.0,
+    1654.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07983899990916324,
+    0.07975496604234109
+  ],
+  "width": 213,
+  "height": 163,
+  "image": "ede-zuid-bernhardlaan-8cm.jpg"
+}

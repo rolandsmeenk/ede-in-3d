@@ -1,4 +1,6 @@
-import { pointInPoly, toPts } from './city-config.js';
+import { pointInPoly } from './city-config.js';
+import { EDE_RESIDENTIAL_REGIONS } from './ede-residential-regions.js';
+import { EDE_RESIDENTIAL_STYLES } from './ede-residential-styles.js';
 import { nearestEdeRoad } from './ede-geometry.js';
 
 // CBS Wijken en buurten 2025 via PDOK, simplified to 3 m in the Ede scene frame.
@@ -18,7 +20,8 @@ const regions = [
   ['rietkampen', 1, [-2545.5, 2445.3, -1573.3, 3028.1], [-1573.3, 2652.8, -1705.2, 3028.1, -1745.2, 3014.7, -2221.5, 2837.4, -2545.5, 2691.2, -2469.2, 2531.6, -1627.7, 2445.3, -1612.7, 2550.4]], // BU02281202 De Dreven
   ['rietkampen', 2, [-2401.7, 2652.8, -1404.4, 3486.5], [-2401.7, 3225.6, -2221.5, 2837.4, -1745.2, 3014.7, -1705.2, 3028.1, -1573.3, 2652.8, -1539.6, 2740.4, -1485.6, 2972.0, -1453.1, 3150.4, -1404.4, 3486.5, -1443.0, 3480.6, -1624.0, 3449.3, -1791.4, 3414.9, -2015.5, 3355.0, -2206.9, 3294.0]], // BU02281203 De Singels
   ['rietkampen', 3, [-2987.3, 2301.7, -2221.5, 3225.6], [-2469.2, 2531.6, -2545.5, 2691.2, -2221.5, 2837.4, -2401.7, 3225.6, -2542.2, 3175.4, -2746.5, 3067.3, -2702.4, 2987.9, -2685.5, 2938.6, -2683.3, 2888.4, -2674.3, 2842.5, -2642.5, 2806.7, -2862.8, 2682.9, -2949.5, 2630.4, -2982.0, 2588.2, -2987.3, 2325.3, -2877.8, 2313.0, -2784.1, 2307.7, -2727.3, 2301.7, -2711.4, 2302.9, -2709.1, 2514.0, -2498.6, 2491.1]], // BU02281204 De States
-].map(([district, alternate, bounds, ring]) => ({ district, alternate, bounds, polygon: toPts(ring) }));
+  ...EDE_RESIDENTIAL_REGIONS,
+].map(([district, alternate, bounds, polygon]) => ({ district, alternate, bounds, polygon }));
 
 export const EDE_SHED_HEIGHT = 2.65;
 
@@ -70,17 +73,31 @@ function streetPaletteIndex(x, z) {
   return hash >>> 0;
 }
 
-export function edeFacadeAt(x, z, height, year, kind) {
+const HOME_KINDS = new Set(['house', 'apartments', 'detached', 'semidetached_house', 'terrace',
+  'residential', 'bungalow', 'dormitory', 'farm']);
+const FLAT_STYLES = { veldhuizen: 'veldhuizenFlats', edeZuid: 'edeZuidFlats', rietkampen: 'rietkampenFlats' };
+
+export function edeFacadeAt(x, z, height, year, kind, bagUse) {
   const region = regions.find(({ bounds: [minX, minZ, maxX, maxZ], polygon }) =>
     x >= minX && z >= minZ && x <= maxX && z <= maxZ && pointInPoly(polygon, x, z));
   const district = region?.district;
   const alternate = region?.alternate ?? streetPaletteIndex(x, z);
-  const family = district === 'veldhuizen' && height >= 14 ? 'veldhuizenFlats' : district || buildingPeriod(year, height);
-  const { palette } = EDE_FACADE_STYLES[family];
+  const knownUse = bagUse && bagUse !== 'unknown';
+  const housing = knownUse ? bagUse === 'home' || bagUse === 'mixed' : !kind || kind === 'yes' || HOME_KINDS.has(kind);
   const plain = PLAIN_WALL_KINDS.has(kind) || height < 4 && (!kind || kind === 'yes');
-  const style = plain ? 'outbuilding' : family;
+  const apartments = height >= 14 && (!kind || ['yes', 'apartments', 'residential'].includes(kind));
+  const family = apartments && FLAT_STYLES[district] || district;
+  // The Stationsweg prototype represents older villas. Later apartments in the same wijk use period materials.
+  const villa = district !== 'edeOost' || kind !== 'apartments' && (!year || year < 1945 || kind === 'detached');
+  const residential = district && housing && !plain && villa ? EDE_RESIDENTIAL_STYLES[family] : null;
+  const previousFamily = district === 'veldhuizen' && height >= 14 ? 'veldhuizenFlats' : district;
+  const period = EDE_FACADE_STYLES[previousFamily] ? previousFamily : buildingPeriod(year, height);
+  const finish = residential || EDE_FACADE_STYLES[period];
+  const style = plain ? 'outbuilding' : residential ? family : period;
+  const layout = plain ? EDE_FACADE_STYLES.outbuilding.layout : finish.layout;
   // The roof samples put the shift to dark tiles near x = -3100 in Kernhem B-West.
   const roofColor = district === 'kernhem' && height >= 4
     ? (x < -3100 ? 0x4a4849 : KERNHEM_TERRACOTTA[alternate]) : null;
-  return { district, style, color: palette[alternate % palette.length], layout: EDE_FACADE_STYLES[style].layout, roofColor };
+  return { district, style, color: finish.palette[alternate % finish.palette.length], layout,
+    pattern: residential?.pattern ?? 0, roofColor };
 }

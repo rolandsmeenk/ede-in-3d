@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.5701430296880865,
+    52.044215252584706,
+    5.5705081815327935,
+    52.044403898794364
+  ],
+  "scene_bounds_m": [
+    -6943.0,
+    178.0,
+    -6918.0,
+    199.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24753526346460142,
+    0.24705995363662475
+  ],
+  "width": 101,
+  "height": 85,
+  "image": "de-klomp-jufferswijk-25cm.jpg"
+}

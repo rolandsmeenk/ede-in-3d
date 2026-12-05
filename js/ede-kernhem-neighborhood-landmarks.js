@@ -13,6 +13,20 @@ const paleConcrete = 0xb3ae9f;
 const rail = 0x737b7b;
 const balconyGlass = 0x96acac;
 
+// The lift tower is absent from both shop surveys. Its dimensions and placement are fitted from street views.
+const towerGround = -8.24;
+const towerTop = 7.25;
+const towerFootprint = [[-1885.10, -503.57], [-1886.31, -500.68], [-1883.42, -499.47], [-1882.21, -502.36]];
+const parkweideTower = {
+  ground: towerGround, wallColor: 0x67463d, roofColor: 0x323331, outline: [towerFootprint],
+  points: [towerGround, towerTop].flatMap(y => towerFootprint.map(([x, z]) => [x, y, z])),
+  faces: [[0,[0,1,5,4]], [0,[1,2,6,5]], [0,[2,3,7,6]], [0,[3,0,4,7]], [1,[4,5,6,7]]],
+  addRoofDetails(batch) {
+    batch.solid(new THREE.BoxGeometry(3.92, 0.19, 3.92).rotateY(-0.396)
+      .translate(-1884.26, towerTop + 0.075, -501.52), 0x353330);
+  },
+};
+
 const PARKWEIDE_STOREFRONTS = [
   {
     7: { bays: 4, signs: [[3, 'Albert Heijn', '#704039', '#28a9e3', 4.4]] },
@@ -57,8 +71,35 @@ function wallBox(wall, u, v, low, high, depth, color, offset = 0, batch = wall.t
   batch.solid(new THREE.BoxGeometry(v - u, high - low, depth).rotateY(yaw).translate(x, y, z), color);
 }
 
+function parkweideTowerFacade(wall) {
+  const { width, faceIndex, low, high, trim, point } = wall;
+  const mid = width / 2;
+  for (const y of [2.47, 3.67, 4.87]) wallBox(wall, 0, width, y, y + 0.065, 0.13, 0x8e8073);
+  surveyPanel(wall, 0.10, width - 0.10, 4.95, high - 0.15, 0xc3bcb0);
+  const mark = [[-0.64, 0], [-0.64, 0.92], [-0.40, 1.17], [0.30, 1.17], [0.60, 0.89],
+    [0.60, 0.55], [0.32, 0.31], [-0.31, 0.31], [-0.31, 0]];
+  const opening = [[-0.31, 0.90], [0.22, 0.90], [0.32, 0.78], [0.32, 0.65], [-0.31, 0.65]];
+  trim.polygon([mark.toReversed(), opening].map(ring => ring.map(([u, y]) => point(mid + u, 5.57 + y, 0.059))), 0xc8282d);
+  surveyLabel(wall, mid - 1.06, mid + 1.06, 5.10, 5.43, 'PARKWEIDE', '#c3bcb0', '#b82127');
+  for (const [tier, y] of [2.61, 3.81].entries()) {
+    const ah = (faceIndex + tier) % 2 === 0;
+    surveyPanel(wall, mid - 0.46, mid + 0.46, y, y + 0.92, ah ? 0x2184bc : 0x344c70);
+    surveyLabel(wall, mid - 0.44, mid + 0.44, y + 0.12, y + 0.78,
+      ah ? 'ah' : 'ALDI', ah ? '#2184bc' : '#344c70', '#f4f3e8');
+  }
+  if (faceIndex < 2) {
+    wallBox(wall, 0.09, width - 0.09, low, low + 3.36, 0.20, charcoal);
+    surveyPanel(wall, mid - 0.87, mid + 0.87, low + 0.08, low + 3.02, glass, 0.225, 0.7);
+    for (const u of [mid - 0.60, mid, mid + 0.60]) {
+      wallBox(wall, u - 0.025, u + 0.025, low + 0.03, low + 3.09, 0.045, charcoal, 0.229);
+    }
+    wallBox(wall, mid - 0.88, mid + 0.88, low + 2.45, low + 2.50, 0.04, charcoal, 0.229);
+  }
+}
+
 function parkweideFacade(wall) {
-  const { buildingIndex, faceIndex, width, low, high, point } = wall;
+  const { building, buildingIndex, faceIndex, width, low, high, point } = wall;
+  if (building === parkweideTower) return parkweideTowerFacade(wall);
   if (high - low < 4.5 || width < 2.0) return;
   const [x, , z] = point(width / 2, 0);
   const ground = getTerrain() ? terrainHeightAt(x, z) : -8.2;
@@ -202,14 +243,19 @@ function finishMasonry(group) {
   group.children[0].material.colorNode = vertexColor().mul(mix(1, mix(0.81, 1.08, mortar), side));
 }
 
-export function buildEdeKernhemNeighborhoodLandmark(site) {
+export function buildEdeKernhemNeighborhoodLandmark(site, roofSurvey) {
   const water = site.id === 'waterzoom-kernhem';
   const ids = [site.osmId, ...site.annexOsmIds];
   const buildings = KERNHEM_NEIGHBORHOOD_SURVEYS[site.id].map((building, index) => {
     const sample = [0, 0, 0];
     const roofColor = sampleRoofColor(ids[index], sample) ? new THREE.Color(...sample) : building.roofColor;
-    return { ...building, roofColor, roofColors: water ? { 21: 0x686d59 } : undefined };
+    const roofColors = water ? { 21: 0x686d59 } : {};
+    for (const plane of roofSurvey?.planes ?? []) {
+      if (Number.isInteger(plane.material?.colour_hex)) roofColors[plane.face_index] = plane.material.colour_hex;
+    }
+    return { ...building, roofColor, roofColors };
   });
+  if (!water) buildings.push(parkweideTower);
   return createSurveyLandmark(site, buildings, water ? waterzoomFacade : parkweideFacade,
     ({ group }) => finishMasonry(group));
 }

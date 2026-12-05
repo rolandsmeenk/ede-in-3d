@@ -2,7 +2,7 @@
 // Ede scene metres, Y relative to 22.54 m NAP. Faces are 0 walls and 1 roofs.
 
 export const EDE_AMSTERDAMSEWEG_LANDMARKS = [
-  { id: 'het-winkeltje', name: '’t Winkeltje', district: 'Centrum', road: 'Amsterdamseweg',
+  { id: 'het-winkeltje', name: '’t Winkeltje · Lammert van de Bospoort', district: 'Centrum', road: 'Amsterdamseweg',
     osmId: 'w271605333', bagIds: ['0228100000042461'], x: -165.10, z: -338.23, height: 9.40,
     worldSpace: true, approach: { x: -166.21, z: -324.41 } },
   { id: 'villa-de-oldenhoeck', name: 'Villa De Oldenhoeck', district: 'Zeeheldenbuurt', road: 'Amsterdamseweg',

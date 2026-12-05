@@ -1,4 +1,5 @@
 // Ede map in local metres around Oude Kerk. © OpenStreetMap contributors (ODbL).
+import { applyHouseUnits } from './ede-house-doors.js';
 import { edeCoverage } from './ede-coverage.js';
 import { EDE_ROAD_TAGS } from './ede-road-tags.js';
 import { EDE_FUEL_FALLBACK_FOOTPRINTS } from './ede-fuel-sites.js';
@@ -9,6 +10,7 @@ const shorelineUrl = new URL('../assets/ede-shorelines.json.gz', import.meta.url
 const yearsUrl = new URL('../assets/ede-building-years.json.gz', import.meta.url);
 const northUrl = new URL('../assets/ede-north-v1.json.gz?v=20261122-municipal', import.meta.url);
 const corridorsUrl = new URL('../assets/ede-corridors-v1.json.gz', import.meta.url);
+const houseUnitsUrl = new URL('../assets/ede-residential-units.json.gz', import.meta.url);
 const windowUsesUrl = new URL('../assets/ede-window-uses.json.gz', import.meta.url);
 const municipalityUrl = new URL('../assets/ede-municipality-v1.json.gz?v=20261122-municipal', import.meta.url);
 const completionUrl = new URL('../assets/ede-complete-v1.json.gz', import.meta.url);
@@ -284,6 +286,11 @@ async function loadMap() {
       if (use) building.bagUse = use;
     }
   }
+  const houseUnits = await readMapAsset(houseUnitsUrl, true).catch(error => {
+    console.warn('[Ede residential units] using OSM house types:', error);
+    return null;
+  });
+  applyHouseUnits(data, houseUnits);
   return data;
 }
 

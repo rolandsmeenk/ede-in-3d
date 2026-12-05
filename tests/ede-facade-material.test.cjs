@@ -14,9 +14,9 @@ const facade = loadModule(facadeSource.replace(/let facadeIndex;[\s\S]*?\nconst 
 const atlasBake = loadModule(readFileSync(join(__dirname, '../js/ede-facade-atlas.js'), 'utf8'),
   { imports: { './ede-facades.js': facade } });
 const { buildFacadeMaskAtlas, buildFacadeMaskAtlasIncrementally, projectFacadeUv } = loadModule(
-  readFileSync(join(__dirname, '../js/ede-facade-material.js'), 'utf8'),
+  readFileSync(join(__dirname, '../js/ede-facade-material.js'), 'utf8').replaceAll('import.meta.url', 'moduleUrl'),
   { imports: { 'three/webgpu': { DataTexture }, 'three/tsl': { Fn: body => body }, './tsl-materials.js': {}, './ede-facades.js': facade,
-    './ede-facade-atlas.js': atlasBake, './ede-snow.js': {} },
+    './ede-facade-atlas.js': atlasBake, './ede-snow.js': {}, './ede-roof-surface.js': {} },
     globals: { performance: { now: () => ++turns * 6 }, setTimeout } }
 );
 
@@ -105,4 +105,50 @@ test('the motorway showrooms keep glazing in a densely packed tile', () => {
   assert.ok(width * height <= 512 * 512);
   assert.ok(atlas.rects.get(wall)[2] > 0);
   assert.ok(data[(Math.floor(u * width) + Math.floor(v * height) * width) * 4] > 230);
+});
+
+test('residential materials share both textures and enable them only when both images load', async () => {
+  const three = await import('../vendor/three/build/three.webgpu.js');
+  const tsl = await import('../vendor/three/build/three.tsl.js');
+  const source = readFileSync(join(__dirname, '../js/ede-facade-material.js'), 'utf8')
+    .replaceAll('import.meta.url', 'moduleUrl');
+  function renderer() {
+    const requests = [], uniforms = [];
+    class TextureLoader {
+      load(url, accept, progress, reject) {
+        const image = new three.Texture();
+        requests.push({ url, image, accept, reject });
+        return image;
+      }
+    }
+    const api = loadModule(source, { globals: { URL, moduleUrl: 'https://example.test/ede/js/ede-facade-material.js',
+      console: { warn() {} } }, imports: {
+      'three/webgpu': { ...three, TextureLoader },
+      'three/tsl': { ...tsl, uniform: value => { const node = tsl.uniform(value); uniforms.push(node); return node; } },
+      './tsl-materials.js': { filteredPulse: () => tsl.float(1), WALL_KINDS: { rear: 2, entry: 1 } },
+      './ede-facades.js': facade, './ede-facade-atlas.js': atlasBake,
+      './ede-roof-surface.js': { roofSurfaceColor: node => node }, './ede-snow.js': { applySnowMaterial: mat => mat },
+    } });
+    return { api, requests, uniforms };
+  }
+  const { api, requests, uniforms } = renderer();
+  api.createBagFacadeMaterial(null, null, false);
+  api.createEdeFacadeBoxMaterial({ layout: [3, 3, 0, 0], motorway: true });
+  assert.equal(requests.length, 0);
+  api.createBagFacadeMaterial();
+  api.createEdeFacadeBoxMaterial({});
+  api.createBagFacadeMaterial();
+  assert.deepEqual(requests.map(r => new URL(r.url).pathname), [
+    '/ede/assets/ede-residential-facades/color.webp', '/ede/assets/ede-residential-facades/glass.png']);
+  assert.deepEqual(requests.map(r => r.image.colorSpace), [three.SRGBColorSpace, three.NoColorSpace]);
+  assert.equal(uniforms[0].value, 0);
+  requests[1].accept();
+  assert.equal(uniforms[0].value, 0);
+  requests[0].accept();
+  assert.equal(uniforms[0].value, 1);
+  const failed = renderer();
+  failed.api.createBagFacadeMaterial();
+  failed.requests[0].reject();
+  failed.requests[1].accept();
+  assert.equal(failed.uniforms[0].value, 0);
 });

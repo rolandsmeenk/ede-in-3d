@@ -25,7 +25,7 @@ MINIMUM_CONFIDENCE = 0.62
 def profile_from(records, excluded):
     samples = []
     for bag_id, record in records.items():
-        if bag_id == excluded:
+        if bag_id == excluded or bag_id not in ("0228100000047411", "0228100000022501"):
             continue
         for plane in record.get("planes", []):
             material = plane.get("material", {})
@@ -104,15 +104,18 @@ def main():
         return
 
     profile, samples = profile_from(records, args.holdout)
-    profiles = [profile] if profile else []
+    profiles = ([profile] if profile else []) + survey.get("shared_profile_reviews", [])
+    individually_rendered = {bag_id: record["osm_id"] for bag_id, record in records.items()
+                             if record["role"] == "individual roof layout" or record.get("roof_render")}
     data = {
         "version": 1,
         "source_survey": "assets/ede-roof-survey/roof-survey-v1.json",
-        "excludedOsmIds": sorted({osm for ids in SOURCE_OSM_IDS.values() for osm in ids}),
-        "excludedBagIds": sorted(SOURCE_OSM_IDS),
+        "excludedOsmIds": sorted({osm for ids in SOURCE_OSM_IDS.values() for osm in ids} | set(individually_rendered.values())),
+        "excludedBagIds": sorted(set(SOURCE_OSM_IDS) | set(individually_rendered)),
         "profiles": profiles,
-        "profile_sources": samples,
-        "unlearned_materials": ["smooth_metal", "corrugated_sheet", "membrane", "gravel", "vegetation"],
+        "profile_sources": [source for profile in profiles for source in profile["source_samples"]],
+        "unlearned_materials": sorted({"smooth_metal", "corrugated_sheet", "membrane", "gravel", "vegetation"}
+                                      - {entry["material_family"] for entry in profiles}),
         "coverage": {
             "compatible_row_candidates": ROW_CANDIDATES,
             "candidate_count": len(ROW_CANDIDATES),
@@ -123,7 +126,7 @@ def main():
         print(json.dumps(data, indent=2))
     else:
         OUTPUT.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {OUTPUT.relative_to(ROOT)} with {len(profiles)} profile(s) from {len(samples)} source sample(s).")
+        print(f"Wrote {OUTPUT.relative_to(ROOT)} with {len(profiles)} profile(s) from {len(data['profile_sources'])} source sample(s).")
 
 
 if __name__ == "__main__":

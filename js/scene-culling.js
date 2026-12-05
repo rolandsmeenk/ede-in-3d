@@ -367,14 +367,61 @@ function updateSceneCulling(cameraPosition, nightFactor = 0) {
   }
 }
 
-export { setupSceneCulling, updateSceneCulling, SHADOW_PROXY_LAYER };
+export { setupSceneCulling, updateSceneCulling, SHADOW_PROXY_LAYER, renderCompactFirstView };
+
+async function waitForWebGL(gl) {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!sync) throw new Error('Unable to queue the first view on WebGL');
+  try {
+    gl.flush();
+    for (;;) {
+      const status = gl.clientWaitSync(sync, 0, 0);
+      if (gl.isContextLost() || status === gl.WAIT_FAILED) throw new Error('WebGL context lost during startup');
+      if (status !== gl.TIMEOUT_EXPIRED) return;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  } finally {
+    gl.deleteSync(sync);
+  }
+}
+
+// Let WebKit finish small uploads and shader batches before submitting the complete starting view.
+async function renderCompactFirstView(scene, camera, gl, render, progress) {
+  camera.updateMatrixWorld();
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    camera.coordinateSystem, camera.reversedDepth);
+  const draws = [];
+  scene.traverseVisible(object => {
+    if (!(object.isMesh || object.isLine || object.isPoints || object.isSprite) || !object.layers.test(camera.layers)) return;
+    if (object.frustumCulled && !(object.isSprite ? frustum.intersectsSprite(object) : frustum.intersectsObject(object))) return;
+    draws.push({ object, mask: object.layers.mask });
+  });
+  const batchSize = 8;
+  try {
+    for (const { object } of draws) object.layers.disableAll();
+    for (let i = 0; i < draws.length; i += batchSize) {
+      const batch = draws.slice(i, i + batchSize);
+      for (const { object, mask } of batch) object.layers.mask = mask;
+      render();
+      await waitForWebGL(gl);
+      for (const { object } of batch) object.layers.disableAll();
+      progress((i + batch.length) / (draws.length + 1));
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  } finally {
+    for (const { object, mask } of draws) object.layers.mask = mask;
+  }
+  render();
+  await waitForWebGL(gl);
+}
 
 export function updateViewRange(camera, viewportHeight, groundHeight, compact = false) {
   const altitude = Math.max(0, camera.position.y - groundHeight);
   const { lerp, smoothstep } = THREE.MathUtils;
   const aerialDetail = smoothstep(altitude, 15, 180);
   const focal = viewportHeight * 0.5 * camera.projectionMatrix.elements[5];
-  const far = lerp(compact ? 1500 : 2600, compact ? 5000 : 13000, smoothstep(altitude, 12, 320));
+  const far = lerp(compact ? 650 : 2600, compact ? 2500 : 13000, smoothstep(altitude, 12, 320));
   if (camera.far !== far) {
     camera.far = far;
     camera.updateProjectionMatrix();

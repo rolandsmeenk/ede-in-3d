@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.683208646883035,
+    52.1185059265769,
+    5.684888345368685,
+    52.11959288807062
+  ],
+  "scene_bounds_m": [
+    798.0,
+    -8192.0,
+    913.0,
+    -8071.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2495923127976866,
+    0.2494856772800508
+  ],
+  "width": 460,
+  "height": 485,
+  "image": "de-valk-village-25cm.jpg"
+}

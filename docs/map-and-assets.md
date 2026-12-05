@@ -590,7 +590,19 @@ The motorway façade bake covers both carriageways and junction links on the A12
 
 The railway façade bake covers visible walls within 100 m of the east–west main line through Ede-Wageningen. It uses the fitted rail elevations and preserves the existing tiles for the rest of Ede. [Rail survey, custom exteriors and refresh](../tools/data/ede-rail-facades.md)
 
-Procedural façades use the original BAG construction year. The four local neighbourhood palettes take precedence, and measured Mapillary façades keep their recorded finishes. Streamed buildings use the year in the 3D BAG tile. For fallback buildings, the baked year table matches PDOK BAG footprints to the local map by overlap.
+Twenty reusable residential façade designs cover eight Ede districts and seven village cores. Centrum and ENKA have their own designs. Taller apartment buildings in Veldhuizen, Ede-Zuid and Rietkampen can use dedicated balcony fronts. The material uses the mapped building centre, CBS 2025 neighbourhood polygons, available BAG/OSM use and building height. The Stationsweg villa design also uses the building type and year. Outside the profiled areas the procedural walls use construction-period materials. The streamed BAG and fallback OSM renderers share the same textures. Recorded wall details and fitted corridor frontages keep their own finishes. [Facade gallery](../assets/ede-residential-facades/preview.webp) · [Photographs and source notes](../assets/ede-facades.SOURCES.md#residential-façade-catalogue) · [CBS boundaries](https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart-2025)
+
+The residential entrance layout uses the BAG dwelling (*verblijfsobject*) and its parent building (*pand*). Both renderers give identifiable ground-level houses their own street entrance and a glazed door on an exposed rear wall or toward the back of a free side wall. Where an OSM outline covers several pands, each dwelling keeps its own stretch of frontage. For pairs registered in a single pand, separate cadastral ground parcels can identify the part of the building occupied by each home. Apartments use shared access. Door positions are estimates from the dwelling points, wall geometry and nearby streets. [Dwelling data and reproduction instructions](../assets/ede-residential-units.SOURCES.md) · [Kadaster definition](https://catalogus.kadaster.nl/bag/nl/page/Verblijfsobject)
+
+For reuse outside the game, load the [colour atlas](../assets/ede-residential-facades/color.webp) as sRGB and the [glazing mask](../assets/ede-residential-facades/glass.png) as linear data. White mask pixels are glass. Both images are 2048 × 640 pixels with four designs per row. Each design occupies four adjacent 128 × 128 cells in ground window, upper window, front door and glazed garden door order. Crop the central 120 × 120 pixels of a cell to remove its four-pixel sampling gutter. The one-based pattern IDs in the [style catalogue](../js/ede-residential-styles.js) identify the designs in reading order. Its first two layout values give the nominal bay width and floor height in metres.
+
+Rebuild the atlases, gallery and style catalogue from the original masonry and glazing swatches with Pillow.
+
+```sh
+uv run --with pillow==13.0.0 python tools/build-ede-residential-facades.py
+```
+
+Streamed buildings use the year in the 3DBAG tile. For fallback buildings, the baked year table matches PDOK BAG footprints to the local map by overlap.
 
 ```bash
 python3 tools/build-ede-building-years.py /tmp/ede-bag-footprints.json --fetch

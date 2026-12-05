@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.716028494685263,
+    52.111382286374266,
+    5.716349828308604,
+    52.111570932583916
+  ],
+  "scene_bounds_m": [
+    3045.0,
+    -7299.0,
+    3067.0,
+    -7278.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07988310896653711,
+    0.0798482739860157
+  ],
+  "width": 275,
+  "height": 263,
+  "image": "wekerom-kulturhus-detail-8cm.jpg"
+}

@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.6319997521813825,
+    52.034423615988395,
+    5.632510964763972,
+    52.03476497579634
+  ],
+  "scene_bounds_m": [
+    -2708.0,
+    1251.0,
+    -2673.0,
+    1289.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24829144892233304,
+    0.24836714915506514
+  ],
+  "width": 141,
+  "height": 153,
+  "image": "frankeneng-100-25cm.jpg"
+}

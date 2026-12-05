@@ -76,6 +76,7 @@ function addFlagpoles({ group }) {
   group.add(poles, ...flags);
 }
 
-export function createKulturhus(_footprints, site) {
-  return createSurveyLandmark(site, [{ ...KULTURHUS_SHELL, roofColors: { 47: 0x828078 } }], decorate, addFlagpoles);
+export function createKulturhus(_footprints, site, reviewRoof) {
+  const shell = { ...KULTURHUS_SHELL, roofColors: { 47: 0x828078 } };
+  return createSurveyLandmark(site, [reviewRoof?.(shell) ?? shell], decorate, addFlagpoles);
 }

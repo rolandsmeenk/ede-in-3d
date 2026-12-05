@@ -71,7 +71,8 @@ test('two openings share a wall batch and each exposes its own modeled depth, ja
   geometry.setAttribute('normal', new T.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1, 0,0,1], 3));
   geometry.setAttribute('buildingHeight', new T.Float32BufferAttribute([0, 0, 6, 6], 1));
   geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(0.4), 3));
-  geometry.setAttribute('edeFacadeBay', new T.Float32BufferAttribute([0,6,2.25, 3,6,2.25, 3,6,2.25, 0,6,2.25], 3));
+  geometry.setAttribute('edeFacadeBay', new T.Float32BufferAttribute([0,6,2.25,7, 3,6,2.25,7, 3,6,2.25,7, 0,6,2.25,7], 4));
+  geometry.setAttribute('houseDoors', new T.Float32BufferAttribute([0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,0,1], 4));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   const features = new T.Float32BufferAttribute([0, 0, 0, 0], 1);
   const atlas = {
@@ -85,6 +86,10 @@ test('two openings share a wall batch and each exposes its own modeled depth, ja
   assert.equal(facadeStyle.count, position.count);
   assert.equal(edeFacadeBay.count, position.count);
   assert.ok(Array.from({ length: position.count }, (_, i) => edeFacadeBay.getZ(i)).every(key => key === 2.25));
+  assert.equal(geometry.attributes.houseDoors.count, position.count);
+  assert.equal(geometry.attributes.houseDoors.getW(position.count - 1), 0);
+  assert.equal(edeFacadeBay.getW(0), 7);
+  assert.equal(edeFacadeBay.getW(position.count - 1), 0); // Measured trim bypasses the residential atlas.
   const depths = Array.from(facadeRelief.array);
   assert.ok(depths.some(depth => Math.abs(depth + 0.28) < 0.0001));
   assert.ok(depths.some(depth => Math.abs(depth + 0.12) < 0.0001));

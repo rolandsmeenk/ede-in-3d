@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.6391713344114205,
+    52.03249223812766,
+    5.641245396889354,
+    52.03342648602308
+  ],
+  "scene_bounds_m": [
+    -2217.0,
+    1400.0,
+    -2075.0,
+    1504.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2496346061484015,
+    0.24940162042787
+  ],
+  "width": 569,
+  "height": 417,
+  "image": "frankeneng-east-shops-25cm.jpg"
+}

@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.668821664201595,
+    52.00122188308934,
+    5.669478937522067,
+    52.00185070378819
+  ],
+  "scene_bounds_m": [
+    -187.0,
+    4915.0,
+    -142.0,
+    4985.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24886722223467495,
+    0.249111459772203
+  ],
+  "width": 181,
+  "height": 281,
+  "image": "bennekom-spinakker-25cm.jpg"
+}

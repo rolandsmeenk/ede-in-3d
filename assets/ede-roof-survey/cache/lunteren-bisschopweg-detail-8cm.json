@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.611171490959319,
+    52.08801710583573,
+    5.611346763844778,
+    52.08810693736414
+  ],
+  "scene_bounds_m": [
+    -4134.0,
+    -4687.0,
+    -4122.0,
+    -4677.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07992505418692378,
+    0.07936544239818376
+  ],
+  "width": 150,
+  "height": 126,
+  "image": "lunteren-bisschopweg-detail-8cm.jpg"
+}

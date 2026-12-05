@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.676416822571492,
+    52.024919440282986,
+    5.676957247301658,
+    52.025179951715366
+  ],
+  "scene_bounds_m": [
+    333.0,
+    2318.0,
+    370.0,
+    2347.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07995143505032755,
+    0.07989017259651139
+  ],
+  "width": 463,
+  "height": 363,
+  "image": "enka-westhal-sawtooth-8cm.jpg"
+}

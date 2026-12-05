@@ -1065,7 +1065,11 @@ export function createNoorderkerk() {
       circle(batch, front, u, nap, radius + 0.075, 0x92927d, 0.085);
       circle(batch, front, u, nap, radius, hue, 0.098);
     }
-    for (const u of [-4.7, 5.27]) arch(batch, front, u, 0.61, 21.75, 23.38, 0x53625d, 0.052);
+    for (const u of [-1.76, -0.88, 0, 0.88, 1.76]) {
+      arch(batch, front, u, 0.62, 21.86, 23.35, 0xab8964, 0.046);
+      arch(batch, front, u, 0.46, 21.94, 23.26, 0x48585a, 0.058);
+      rect(batch, front, u, 0.42, 22.56, 22.61, 0x837a6c, 0.069);
+    }
     const entry = frontage([-214.53, -311.58], [-212.18, -311.45]);
     const threshold = 20.52;
     door(batch, entry, 0, 1.96, threshold, 23.30, { wood: 0x34433e, stone: 0xc4b080 });
@@ -1086,6 +1090,22 @@ export function createNoorderkerk() {
     for (let i = firstBrick; i < batch.vertices.length / 3; i++) masonry[i] = 1;
     for (const nap of [23.63, 25.56]) {
       spindle(batch, x, z, 8, [[2.415, nap - 0.04], [2.415, nap + 0.04]], 0xb59663);
+    }
+    for (let i = 0; i < towerFootprint.length; i++) {
+      const a = towerFootprint[i], b = towerFootprint[(i + 1) % towerFootprint.length];
+      const faceAt = radius => frontage(...[a, b].map(p => [
+        x + (p.x - x) * radius / towerRadius, z + (p.z - z) * radius / towerRadius,
+      ]));
+      const belfry = faceAt(1.64);
+      arch(batch, belfry, 0, 0.74, 30.13, 32.63, 0x987351, 0.024);
+      arch(batch, belfry, 0, 0.55, 30.23, 32.49, LOUVER, 0.038);
+      for (let y = 30.46; y < 32.10; y += 0.30) rect(batch, belfry, 0, 0.52, y, y + 0.052, 0x514138, 0.048);
+      if (i === 5 || i === 6) {
+        const lower = faceAt(2.40);
+        arch(batch, lower, 0, 0.97, 24.03, 27.01, 0xa5815d, 0.037);
+        arch(batch, lower, 0, 0.73, 24.14, 26.85, GLASS[1], 0.052);
+        rect(batch, lower, 0, 0.052, 24.16, 26.64, 0x70695e, 0.062);
+      }
     }
     spindle(batch, x, z, 8, [[1.78, 33.50], [1.75, 33.71], [1.43, 34.12], [1.34, 34.29], [1.36, 34.77]], 0x525155);
     spindle(batch, x, z, 8, [[1.52, 34.79], [1.29, 35.54], [.74, 38.54], [.073, 44.96]], 0x49494d);

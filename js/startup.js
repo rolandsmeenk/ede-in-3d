@@ -56,7 +56,7 @@ function startPostcards(gallery) {
 const gallery = document.getElementById('loading-postcards');
 const stopPostcards = gallery ? startPostcards(gallery) : undefined;
 
-import('./main.js?v=20261127-loading-postcard')
+import('./main.js')
   .then(({ initApp }) => initApp())
   .catch((error) => {
     console.error('[startup]', error);

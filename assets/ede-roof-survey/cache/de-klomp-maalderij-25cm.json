@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.5715013945503955,
+    52.046344259807945,
+    5.572757516896186,
+    52.04682935006134
+  ],
+  "scene_bounds_m": [
+    -6850.0,
+    -92.0,
+    -6764.0,
+    -38.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2499978772000781,
+    0.24884906455099554
+  ],
+  "width": 344,
+  "height": 217,
+  "image": "de-klomp-maalderij-25cm.jpg"
+}

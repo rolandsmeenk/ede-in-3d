@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.645846310132656,
+    52.04510458471593,
+    5.647306917511483,
+    52.04607476522272
+  ],
+  "scene_bounds_m": [
+    -1760.0,
+    -8.0,
+    -1660.0,
+    100.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2493800052152241,
+    0.24942377370882918
+  ],
+  "width": 401,
+  "height": 433,
+  "image": "veldhuizen-vanenburg-25cm.jpg"
+}

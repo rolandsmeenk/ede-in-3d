@@ -19,6 +19,7 @@ class BufferAttribute {
 
 class BufferGeometry {
   attributes = {};
+  userData = {};
   setAttribute(name, value) { this.attributes[name] = value; }
   setIndex(value) { this.index = value; }
   computeBoundingBox() {
@@ -31,6 +32,7 @@ class BufferGeometry {
     }
   }
   computeBoundingSphere() {}
+  dispose() {}
 }
 
 class Vector3 {
@@ -43,7 +45,7 @@ class Vector3 {
   normalize() { return this; }
 }
 
-function loadBag({ blocks = [], aerial = {}, grade = {}, three, facadeStubs = {},
+function loadBag({ blocks = [], aerial = {}, grade = {}, three, facadeStubs = {}, road = null, planHouseDoors = () => new Map(),
   facadeStyle = () => null, isEdeShed = () => false, globals = {}, meta = {}, landmarks = {}, boundary = {} } = {}) {
   const threeStub = three ?? {
     BufferGeometry, BufferAttribute, Vector3,
@@ -74,6 +76,10 @@ function loadBag({ blocks = [], aerial = {}, grade = {}, three, facadeStubs = {}
       './building-collision.js': collision,
       './terrain.js': { terrainHeightAt: (x) => 10 + x / 2 },
       './ede-grade.js': { buildingPassageCuts: () => [], ...grade },
+      './ede-geometry.js': { nearestEdeRoad: (x, z) => typeof road === 'function' ? road(x, z) : road },
+      './ede-house-doors.js': { ...loadModule(read('ede-house-doors.js')), planHouseDoors },
+      './ede-roof-profiles.js': { edeRoofProfileAt: () => null, edeRoofProfileCandidatesAt: () => null, loadEdeRoofProfiles: async () => null },
+      './ede-roof-survey-renderer.js': {},
       './ede-building-bases.js': { EDE_BUILDING_BASES: [] },
       './ede-neighbourhood-facades.js': { edeFacadeAt: facadeStyle, isEdeShed },
       './ede-window-lights.js': { windowLightKey: () => 1.25 },
@@ -108,7 +114,7 @@ test('one surveyed building base shifts every BAG primitive and leaves neighbour
 
 test('BAG gables use their eaves as the top of the window area', async () => {
   const T = await import('../vendor/three/build/three.webgpu.js');
-  const { bakeTile } = loadBag({ three: T, facadeStyle: () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56] }) });
+  const { bakeTile } = loadBag({ three: T, facadeStyle: () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56], pattern: 19 }) });
   const wall = new T.BufferGeometry();
   wall.setAttribute('position', new T.Float32BufferAttribute([
     0,0,0, 6,0,0, 6,5.6,0, 3,8.8,0, 0,5.6,0
@@ -125,13 +131,132 @@ test('BAG gables use their eaves as the top of the window area', async () => {
   for (let i = 0; i < bay.count; i++) {
     assert.ok(Math.abs(bay.getY(i) - 5.6) < 1e-5);
     assert.equal(bay.getZ(i), 1.25);
+    assert.equal(bay.getW(i), 19);
   }
+});
+
+test('a patterned BAG house assigns its entrance to the exposed ground wall facing the road', async () => {
+  const T = await import('../vendor/three/build/three.webgpu.js');
+  const roof = { osmId: 'w1', minX: 0, minZ: -6, maxX: 6, maxZ: 0, area: 36, holes: [],
+    poly: [{ x: 0, z: -6 }, { x: 6, z: -6 }, { x: 6, z: 0 }, { x: 0, z: 0 }] };
+  const road = { x: 3, z: 5, ux: 1, uz: 0, width: 5, road: {} };
+  const facadeStyle = () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56], pattern: 13 });
+  const scene = new T.Group();
+  scene.add(new T.Mesh(new T.BoxGeometry(6, 6, 6).translate(3, 3, -3)));
+  const wall = scene.children[0].geometry;
+  const count = wall.attributes.position.count;
+  wall.setAttribute('_feature_id_0', new T.Float32BufferAttribute(new Float32Array(count), 1));
+  function patterns(blocks) {
+    const { bakeTile } = loadBag({ three: T, facadeStyle, blocks, road });
+    const [geometry] = bakeTile({ scene }, new T.Matrix4());
+    const { position, edeFacadeBay } = geometry.attributes;
+    return Array.from({ length: count }, (_, i) => [position.getZ(i), edeFacadeBay.getW(i)]);
+  }
+  const eligible = patterns([roof]);
+  const entrances = eligible.filter(([, pattern]) => pattern < 0);
+  assert.equal(entrances.length, 4);
+  assert.ok(entrances.every(([z, pattern]) => z === 0 && pattern === -13));
+  const neighbour = { ...roof, osmId: 'w2', minZ: 0, maxZ: 6, poly: roof.poly.map(p => ({ x: p.x, z: p.z + 6 })) };
+  assert.ok(patterns([roof, neighbour]).every(([, pattern]) => pattern >= 0));
+});
+
+test('BAG unit IDs drive front and garden bays on a period-style shell, even without an OSM polygon', async () => {
+  const T = await import('../vendor/three/build/three.webgpu.js');
+  const { planHouseDoors } = await import('../js/ede-house-doors.js');
+  const scene = new T.Group();
+  const geometry = new T.BoxGeometry(18, 6, 8).translate(9, 3, 0);
+  geometry.setAttribute('_feature_id_0', new T.Float32BufferAttribute(new Float32Array(24).fill(7), 1));
+  scene.add(new T.Mesh(geometry));
+  const { bakeTile } = loadBag({ three: T, planHouseDoors,
+    road: x => ({ x, z: 12, ux: 1, uz: 0, width: 5, road: {} }),
+    facadeStyle: () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56], pattern: 0 }),
+    facadeStubs: { meshBagFacadeFeatures: (gltf, mesh, tables) => tables[0] },
+  });
+  const units = [{ x: 2, z: 0 }, { x: 8, z: 0 }, { x: 14, z: 0 }];
+  function bake(anchors) {
+    return bakeTile({ scene }, new T.Matrix4(), null, null, null, null, null, null,
+      null, false, null, null, null, [new Map([[7, anchors]])])[0].attributes;
+  }
+  const { normal, edeFacadeBay, houseDoors } = bake(units);
+  for (let i = 0; i < houseDoors.count; i++) {
+    assert.equal(edeFacadeBay.getW(i), 0);
+    const nz = normal.getZ(i);
+    assert.equal(houseDoors.getW(i), nz === 1 ? 1 : nz === -1 ? 2 : 0);
+    if (nz) assert.equal(houseDoors.getY(i).toString(2).replaceAll('0', '').length, 3);
+  }
+  function checkShared(anchors) {
+    const { houseDoors: shared } = bake(anchors);
+    assert.ok(Array.from({ length: shared.count }, (_, i) => shared.getW(i)).some(role => role === 1));
+    assert.ok(Array.from({ length: shared.count }, (_, i) => shared.getW(i)).every(role => role !== 2));
+  }
+  checkShared([]);
+  geometry.scale(1, 3, 1);
+  checkShared(units); // The actual BAG-only shell exceeds the private ground-access height limit.
+});
+
+test('BAG doors avoid the shared wall between two pands under one OSM terrace and retain a surveyed front', async () => {
+  const T = await import('../vendor/three/build/three.webgpu.js');
+  const { planHouseDoors } = await import('../js/ede-house-doors.js');
+  const counts = [], positions = [], normals = [], ids = [];
+  for (const [seed, x] of [[7, 3], [8, 9]]) {
+    const box = new T.BoxGeometry(6, 6, 8).translate(x, 3, 0).toNonIndexed();
+    const length = box.attributes.position.count;
+    counts.push(length);
+    positions.push(...box.attributes.position.array); normals.push(...box.attributes.normal.array);
+    ids.push(...new Array(length).fill(seed));
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('_feature_id_0', new T.Float32BufferAttribute(ids, 1));
+  const scene = new T.Group(); scene.add(new T.Mesh(geo));
+  const shell = { osmId: 'w1', minX: 0, minZ: -4, maxX: 12, maxZ: 4, area: 96, holes: [],
+    poly: [{ x: 0, z: -4 }, { x: 12, z: -4 }, { x: 12, z: 4 }, { x: 0, z: 4 }], source: { kind: 'terrace' } };
+  const reviewed = { a: [0,4], b: [6,4], height: 6, baseOffset: 0, wallType: 'street', status: 'observed',
+    openings: [{ kind: 'door', x: 1, y: 0, width: 1, height: 2 }] };
+  const { bakeTile } = loadBag({ three: T, blocks: [shell], planHouseDoors: (walls, units, options) => {
+    assert.equal(options.blockedAt(units[0].x < 6 ? 6.65 : 5.35, 0), true);
+    assert.equal(options.blockedAt(units[0].x, 4.65), false);
+    return planHouseDoors(walls, units, options);
+  }, road: x => ({ x, z: 12, ux: 1, uz: 0, width: 5, road: {} }),
+  facadeStyle: () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56], pattern: 13 }),
+  facadeStubs: { meshBagFacadeFeatures: (gltf, mesh, tables) => tables[0], *applyBagFacadeChunks() {} } });
+  const units = new Map([[7, [{ x: 3, z: 0 }]], [8, [{ x: 9, z: 0 }]]]);
+  const surveys = new Map([[7, [reviewed]], [8, [{ ...reviewed, a: [6,4], b: [12,4], layoutMeasured: false, openings: [] }]]]);
+  const [baked] = bakeTile({ scene }, new T.Matrix4(), [surveys], null, null, null, null, null,
+    null, false, null, null, null, [units]);
+  const { houseDoors, normal, edeFacadeBay } = baked.attributes;
+  for (let i = 0; i < houseDoors.count; i++) {
+    const side = normal.getZ(i);
+    const expected = side === -1 ? 2 : side === 1 && i >= counts[0] ? 1 : 0;
+    assert.equal(houseDoors.getW(i), expected);
+    assert.ok(edeFacadeBay.getW(i) >= 0, 'old single street entry is suppressed throughout each planned house');
+  }
+});
+
+test('a quantized stepped BAG house keeps its upper street windows beneath the upper eave', async () => {
+  const T = await import('../vendor/three/build/three.webgpu.js');
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute([
+    0,0,0.5, 6,0,0.5, 6,3,0.5, 0,3,0.5,
+    0,3,0,   6,3,0,   6,6,0,   0.22,6,0,
+  ], 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(Array.from({ length: 8 }, () => [0,0,1]).flat(), 3));
+  geo.setAttribute('_feature_id_0', new T.Float32BufferAttribute(new Float32Array(8), 1));
+  geo.setIndex([0,1,2, 0,2,3, 4,5,6, 4,6,7]);
+  const scene = new T.Group(); scene.add(new T.Mesh(geo));
+  const { bakeTile } = loadBag({ three: T, facadeStyle: () => ({ color: 0x995a45, layout: [3,2.85,0.6,0.56] }),
+    facadeStubs: { meshBagFacadeFeatures: (gltf, mesh, tables) => tables[0] } });
+  const [baked] = bakeTile({ scene }, new T.Matrix4(), null, null, null, null, null, null,
+    null, false, null, null, null, [new Map([[0, [{ x: 3, z: 0 }]]])]);
+  assert.deepEqual(Array.from({ length: 8 }, (_, i) => baked.attributes.edeFacadeBay.getY(i)), [3,3,3,3,6,6,6,6]);
 });
 
 test('sheds outside neighbourhood styles replace matching BAG meshes and keep adjacent houses', async () => {
   const T = await import('../vendor/three/build/three.webgpu.js');
   const { isEdeShed } = loadModule(read('ede-neighbourhood-facades.js'), {
-    imports: { './city-config.js': { toPts: () => [] }, './ede-geometry.js': {} }
+    imports: { './city-config.js': {}, './ede-geometry.js': {},
+      './ede-residential-regions.js': { EDE_RESIDENTIAL_REGIONS: [] }, './ede-residential-styles.js': {} }
   });
   assert.equal(isEdeShed({ kind: 'shed' }, 4), true);
   assert.equal(isEdeShed({ kind: 'yes', heightSource: 'default' }, 18), true);
@@ -221,7 +346,7 @@ test('BAG follows parent, external tileset, and glTF node matrices before projec
   root.add(node.add(mesh));
   const convert = p => projectEcefToScene(frame, p);
   const content = gltfToEcefMatrix(tile.transform);
-  const [result] = bakeTile({ scene: root }, content, null, null, null, null, null, convert);
+  const [result] = bakeTile({ scene: root }, content, null, null, null, null, null, null, convert);
   const sourcePosition = new T.Vector3().fromBufferAttribute(geometry.attributes.position, 0);
   const expectedPosition = convert(sourcePosition.applyMatrix4(mesh.matrixWorld).applyMatrix4(content));
   const position = result.attributes.position;
@@ -349,7 +474,7 @@ test('a municipal edge tile retains only complete in-bounds BAG features', () =>
     _feature_id_0: new BufferAttribute([6,6,6, 7,7,7], 1),
   } } };
   const gltf = { scene: { updateMatrixWorld() {}, traverse(fn) { fn(mesh); } } };
-  const [kept] = bakeTile(gltf, {}, null, null, null, null, null, null, true);
+  const [kept] = bakeTile(gltf, {}, null, null, null, null, null, null, null, true);
   assert.deepEqual(Array.from(kept.index.array), [0, 1, 2]);
 });
 
@@ -358,7 +483,7 @@ test('a landmark switches visible models without hiding its static sun-shadow si
   const { CivicBatch, addLandmarkLod } = loadModule(read('ede-civic-landmarks.js'), {
     imports: {
       'three/webgpu': three, 'three/tsl': await import('../vendor/three/build/three.tsl.js'),
-      './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': {},
+      './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': {}, './ede-roof-surface.js': {},
       './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
     },
   });
@@ -454,12 +579,12 @@ test('aerial town tiles keep their shells across the map boundary and restore st
   assert.equal(camera.far, 13000);
   assert.ok(rendered(shell) && !rendered(walls) && !rendered(paving));
   updateViewRange(camera, 900, 40, true);
-  assert.equal(camera.far, 5000);
+  assert.equal(camera.far, 2500);
   at(1370, 2);
   assert.ok(!rendered(shell) && rendered(walls) && rendered(paving));
   assert.ok(roofs.layers.isEnabled(0) && !roofs.visible);
   updateViewRange(camera, 900, 40, true);
-  assert.equal(camera.far, 1500);
+  assert.equal(camera.far, 650);
 
   at(1650, 2);
   assert.ok(rendered(shell) && !rendered(walls));
@@ -785,7 +910,7 @@ test('authoritative BAG ownership keeps whole Ede-majority geometry and removes 
     _feature_id_0: new BufferAttribute([6,6,6, 7,7,7], 1),
   } } };
   const gltf = { scene: { updateMatrixWorld() {}, traverse(fn) { fn(mesh); } } };
-  const [kept] = bakeTile(gltf, {}, null, null, null, null, null, null, true, [new Map([[6, -1], [7, 1]])]);
+  const [kept] = bakeTile(gltf, {}, null, null, null, null, null, null, null, true, [new Map([[6, -1], [7, 1]])]);
   assert.deepEqual(Array.from(kept.index.array), [3, 4, 5]);
 });
 
@@ -856,4 +981,44 @@ test('gray BAG colliders exist independently of meshes and preserve courtyard ho
   assert.equal(collider.maxY, 11);
   assert.ok(polygonContains(collider.polygon, 105, 205));
   assert.ok(!polygonContains(collider.polygon, 103, 203));
+});
+
+test('compact first view fences small visible batches and restores layers after a lost context', async () => {
+  const THREE = await import('../vendor/three/build/three.webgpu.js');
+  const { renderCompactFirstView } = loadModule(read('scene-culling.js'), {
+    imports: { 'three/webgpu': THREE }, globals: { requestAnimationFrame: callback => queueMicrotask(callback) },
+  });
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const geometry = new THREE.BoxGeometry(), material = new THREE.MeshBasicMaterial();
+  const meshes = Array.from({ length: 19 }, () => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.z = -5;
+    mesh.layers.enable(2);
+    scene.add(mesh);
+    return mesh;
+  });
+  const hidden = new THREE.Mesh(geometry, material);
+  hidden.visible = false;
+  scene.add(hidden);
+  scene.updateMatrixWorld(true);
+  let outstanding = false, fences = 0, polls = 0;
+  const gl = {
+    WAIT_FAILED: -1, TIMEOUT_EXPIRED: 1,
+    fenceSync() { assert.equal(outstanding, false); outstanding = true; polls = 0; fences++; return {}; },
+    deleteSync() { outstanding = false; }, flush() {}, isContextLost: () => false,
+    clientWaitSync() { return polls++ ? 2 : gl.TIMEOUT_EXPIRED; },
+  };
+  const draws = [];
+  const render = () => {
+    assert.equal(outstanding, false);
+    assert.equal(hidden.layers.mask, 1);
+    draws.push(meshes.filter(mesh => camera.layers.test(mesh.layers)).length);
+  };
+  await renderCompactFirstView(scene, camera, gl, render, () => {});
+  assert.deepEqual(draws, [8, 8, 3, 19]);
+  assert.equal(fences, draws.length);
+  gl.clientWaitSync = () => gl.WAIT_FAILED;
+  await assert.rejects(renderCompactFirstView(scene, camera, gl, render, () => {}), /context lost/);
+  assert.equal(outstanding, false);
+  assert.ok(meshes.every(mesh => mesh.layers.mask === 5));
 });

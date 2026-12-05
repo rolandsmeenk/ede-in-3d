@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.634307511839928,
+    52.05139279170439,
+    5.635841149587696,
+    52.05201262925039
+  ],
+  "scene_bounds_m": [
+    -2550.0,
+    -669.0,
+    -2445.0,
+    -600.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.2499692572083511,
+    0.24909861235096842
+  ],
+  "width": 420,
+  "height": 277,
+  "image": "kernhem-houtrakbos-25cm.jpg"
+}

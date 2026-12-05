@@ -17,8 +17,11 @@ import { applyBagFacadeChunks, loadEdeFacades, meshBagFacadeFeatures, readBagFac
 import { buildFacadeMaskAtlasIncrementally, createFacadeMaskTextures, createBagFacadeMaterial, createFacadeSurfaceTexture, projectFacadeUv } from './ede-facade-material.js';
 import { EDE_BUILDING_BASES } from './ede-building-bases.js';
 import { edeFacadeAt, isEdeShed } from './ede-neighbourhood-facades.js';
+import { fallbackHouseUnits, planHouseDoors } from './ede-house-doors.js';
+import { nearestEdeRoad } from './ede-geometry.js';
 import { windowLightKey } from './ede-window-lights.js';
 import { edeRoofProfileAt, edeRoofProfileCandidatesAt, loadEdeRoofProfiles } from './ede-roof-profiles.js';
+import { createSurveyedSolarGeometry, fitSurveyedRoofFeatures, industrialRoofFeatures } from './ede-roof-survey-renderer.js';
 
 export { projectEcefToScene };
 
@@ -235,6 +238,106 @@ function mappedRoofAt(x, z) {
   return match;
 }
 
+// Index the lower outlines of the actual BAG features, including adjoining pands
+// carried by the same OSM terrace outline. A ray crossing uses closed ground walls
+// without assuming a rectangular footprint or a single convex ring.
+function* groundWallIndex(facades, positions, heights) {
+  const cells = new Map();
+  if (![...facades.values()].some(facade => facade.units?.length)) return;
+  let built = 0;
+  for (const facade of facades.values()) {
+    if ((built++ & 63) === 0) yield;
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    facade.groundWalls = [];
+    for (const wall of facade.planes.values()) {
+      if (wall.max - wall.min < 0.1) continue;
+      const { nx, nz, offset, min, max } = wall;
+      const x = facade.x + nx * offset, z = facade.z + nz * offset;
+      wall.ax = x + nz * min; wall.az = z - nx * min;
+      wall.bx = x + nz * max; wall.bz = z - nx * max;
+      // Quantized BAG triangles can put the upper copy of a corner on the
+      // adjacent plane. At a stepped façade this can be the bottom of an upper
+      // storey. Recover those eaves from the same pand at the same physical corner.
+      const recoverLeft = wall.leftTop <= wall.bottom + 0.15, recoverRight = wall.rightTop <= wall.bottom + 0.15;
+      if (facade.upperVertices?.length && (recoverLeft || recoverRight)) {
+        for (const i of facade.upperVertices) {
+          const px = positions[i * 3], pz = positions[i * 3 + 2];
+          if (recoverLeft && (px - wall.ax) ** 2 + (pz - wall.az) ** 2 <= 0.3 ** 2)
+            wall.leftTop = Math.max(wall.leftTop, heights[i]);
+          if (recoverRight && (px - wall.bx) ** 2 + (pz - wall.bz) ** 2 <= 0.3 ** 2)
+            wall.rightTop = Math.max(wall.rightTop, heights[i]);
+        }
+      }
+      if (wall.bottom > 0.3) continue;
+      if (max - min >= 1.7) wall.bays = Math.max(1, Math.round((max - min) / wall.spacing));
+      minX = Math.min(minX, wall.ax, wall.bx); maxX = Math.max(maxX, wall.ax, wall.bx);
+      minZ = Math.min(minZ, wall.az, wall.bz); maxZ = Math.max(maxZ, wall.az, wall.bz);
+      facade.groundWalls.push(wall);
+    }
+    facade.groundBounds = { minX, minZ, maxX, maxZ };
+    for (let x = Math.floor(minX / 16); x <= Math.floor(maxX / 16); x++) {
+      for (let z = Math.floor(minZ / 16); z <= Math.floor(maxZ / 16); z++) {
+        const key = x + '/' + z;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(facade);
+      }
+    }
+  }
+  return { blocked(owner, x, z) {
+    for (const facade of cells.get(Math.floor(x / 16) + '/' + Math.floor(z / 16)) ?? []) {
+      const { minX, minZ, maxX, maxZ } = facade.groundBounds;
+      if (facade === owner || x < minX || x > maxX || z < minZ || z > maxZ) continue;
+      let inside = false;
+      for (const { ax, az, bx, bz } of facade.groundWalls) {
+        if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  } };
+}
+
+function protectedDoorWall(plane, surveys) {
+  if (!surveys?.length) return false;
+  return surveys.some(wall => {
+    if (wall.baseOffset > 0.45 || !(wall.wallType === 'shared' || wall.motorway || wall.a12 || wall.rail ||
+        wall.status === 'observed' && wall.layoutMeasured !== false)) return false;
+    const dx = wall.b[0] - wall.a[0], dz = wall.b[1] - wall.a[1], width = Math.hypot(dx, dz);
+    if (!width || (-dz * plane.nx + dx * plane.nz) / width < 0.9) return false;
+    const x = wall.a[0] - plane.ax, z = wall.a[1] - plane.az;
+    if (Math.abs(x * plane.nx + z * plane.nz) > 0.5) return false;
+    const start = x * plane.nz - z * plane.nx;
+    const end = start + dx * plane.nz - dz * plane.nx;
+    return Math.min(end, plane.max - plane.min) - Math.max(start, 0) > 0.65;
+  });
+}
+
+function unitsWithSurveyedDoors(units, surveys) {
+  if (!surveys?.length) return units;
+  const result = units.map(unit => ({ ...unit }));
+  for (const wall of surveys) {
+    if (wall.status !== 'observed' || wall.wallType === 'shared' || wall.baseOffset > 0.45) continue;
+    const dx = wall.b[0] - wall.a[0], dz = wall.b[1] - wall.a[1], width = Math.hypot(dx, dz);
+    if (!width) continue;
+    const garden = wall.wallType === 'rear';
+    const flag = garden ? 'hasGardenDoor' : 'hasFrontDoor';
+    for (const opening of wall.openings) {
+      if (opening.kind !== 'door' || opening.y > 0.45) continue;
+      const along = (opening.x + opening.width / 2) / width;
+      const x = wall.a[0] + dx * along, z = wall.a[1] + dz * along;
+      let owner, distance = Infinity;
+      for (const unit of result) {
+        const d = (unit.x - x) ** 2 + (unit.z - z) ** 2;
+        if (!unit[flag] && d < distance) { owner = unit; distance = d; }
+      }
+      if (!owner) continue;
+      owner[flag] = true;
+      if (!garden) owner.frontDirection = { x: -dz / width, z: dx / width };
+    }
+  }
+  return result;
+}
+
 const ROOF_WEIGHTS = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.25, 0.25], [0.25, 0.5, 0.25], [0.25, 0.25, 0.5]];
 const roofLuminance = ([r, g, b]) => r * 0.2126 + g * 0.7152 + b * 0.0722;
 
@@ -273,7 +376,7 @@ function linearColor(hex) {
   return new THREE.Color(hex).toArray();
 }
 
-function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAerial) {
+function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAerial, roofSurveys) {
   const { position, buildingHeight } = geometry.attributes;
   const positions = position.array, heights = buildingHeight.array;
   const index = geometry.index;
@@ -293,37 +396,43 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
     const roof = area > 0.35 * Math.hypot(horizontalNormal, area)
       && Math.max(heights[ia], heights[ib], heights[ic]) > 0.25
       && id === Math.round(featureIds.getX(ib)) && id === Math.round(featureIds.getX(ic));
-    const tile = roof && roofColors.has(id) && horizontalNormal > area * 0.25;
-    const kind = tile ? 4 : roof ? 1 : 2;
+    const profile = roofProfiles.get(id);
+    const review = roofSurveys?.get(id)?.roof_render;
+    const pitch = roof && (profile || review) ? Math.atan2(horizontalNormal, area) * 180 / Math.PI : 0;
+    const surveyed = roof && review && pitch >= review.minimum_pitch_degrees && pitch <= review.maximum_pitch_degrees
+      && Math.max(heights[ia], heights[ib], heights[ic]) <= (review.maximum_height_m ?? Infinity);
+    const compatible = profile && pitch >= profile.scope.minimum_pitch_degrees && pitch <= profile.scope.maximum_pitch_degrees;
+    const tile = roof && !compatible && roofColors.has(id) && horizontalNormal > area * 0.25;
+    const kind = surveyed ? 8 : tile ? 4 : roof ? 1 : 2;
     if (uses) {
       uses[ia] |= kind; uses[ib] |= kind; uses[ic] |= kind;
     }
     if (!roof) continue;
     if (!roofs.has(id)) roofs.set(id, []);
-    const profile = roofProfiles.get(id);
     let profileStyle;
-    const pitch = Math.atan2(horizontalNormal, Math.abs(area)) * 180 / Math.PI;
-    if (profile && pitch >= profile.scope.minimum_pitch_degrees && pitch <= profile.scope.maximum_pitch_degrees) {
+    const style = surveyed ? review : compatible ? profile : null;
+    if (style) {
       const normalLength = Math.hypot(horizontalNormal, area);
       const directionX = crossX * Math.sign(area) / normalLength;
       const directionZ = crossZ * Math.sign(area) / normalLength;
       const normalY = Math.abs(area) / normalLength;
-      if (profile.pattern === 'tile_courses') {
+      if (style.pattern === 'tile_courses' && horizontalNormal > 0) {
         const axisLength = Math.hypot(directionX, directionZ);
         const axisX = directionX / axisLength, axisZ = directionZ / axisLength;
         const slope = (directionX * axisX + directionZ * axisZ) / Math.max(normalY, 1e-4);
-        const spacing = profile.course_spacing_m / Math.sqrt(1 + slope * slope);
-        profileStyle = [1, axisX / spacing, axisZ / spacing, profile.strength];
-      } else if (profile.pattern === 'corrugated_sheet' && profile.rib_direction_xz) {
-        const [ribX, ribZ] = profile.rib_direction_xz;
+        const spacing = style.course_spacing_m / Math.sqrt(1 + slope * slope);
+        profileStyle = [1, axisX / spacing, axisZ / spacing, style.strength];
+      } else if (style.pattern === 'corrugated_sheet' && style.rib_direction_xz) {
+        const [ribX, ribZ] = style.rib_direction_xz;
         const axisLength = Math.hypot(ribX, ribZ);
         const axisX = -ribZ / axisLength, axisZ = ribX / axisLength;
         const slope = (directionX * axisX + directionZ * axisZ) / Math.max(normalY, 1e-4);
-        const spacing = profile.rib_spacing_m / Math.sqrt(1 + slope * slope);
-        profileStyle = [2, axisX / spacing, axisZ / spacing, profile.strength];
+        const spacing = style.rib_spacing_m / Math.sqrt(1 + slope * slope);
+        profileStyle = [2, axisX / spacing, axisZ / spacing, style.strength];
       }
     }
-    roofs.get(id).push({ i, a, b, c, area, kind, profileStyle });
+    const profileTint = compatible ? profile.fallback_colour_hex : null;
+    roofs.get(id).push({ i, a, b, c, area, kind, profileStyle, profileTint });
   }
   const colors = geometry.attributes.color.array;
   const profileStyles = new Float32Array(position.count * 4);
@@ -331,14 +440,21 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
   const splits = new Map();
   let roofIndices;
   const appliedProfiles = new Map();
+  const decorations = [];
+  const fallbackColor = new THREE.Color();
   for (const [id, triangles] of roofs) {
     yield;
+    const survey = roofSurveys?.get(id);
+    const surveyTint = survey && fallbackColor.setHex(survey.roof_render.colour_hex).toArray();
+    if (survey) decorations.push(...fitSurveyedRoofFeatures(industrialRoofFeatures(survey),
+      triangles.filter(triangle => triangle.kind === 8), positions));
     const aerialTint = useAerial && triangles.some(triangle => triangle.kind === 1)
       ? estimateRoofColor(triangles, positions) : null;
-    for (const { i, a, b, c, kind, profileStyle } of triangles) {
-      const tint = kind === 4 ? roofColors.get(id) : aerialTint;
+    for (const { i, a, b, c, kind, profileStyle, profileTint } of triangles) {
+      const tint = kind === 8 ? surveyTint : kind === 4 ? roofColors.get(id)
+        : aerialTint ?? (profileTint ? fallbackColor.setHex(profileTint).toArray() : null);
       if (!tint && !profileStyle) continue;
-      if (profileStyle) appliedProfiles.set(id, (appliedProfiles.get(id) ?? 0) + 1);
+      if (kind !== 8 && (profileStyle || profileTint)) appliedProfiles.set(id, (appliedProfiles.get(id) ?? 0) + 1);
       const vertices = [a / 3, b / 3, c / 3];
       for (let corner = 0; corner < 3; corner++) {
         const vertex = vertices[corner];
@@ -358,6 +474,7 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
     }
   }
   geometry.userData.roofProfileApplications = [...appliedProfiles].map(([id, triangleCount]) => ({ id, triangleCount }));
+  if (decorations.length) geometry.userData.surveyedRoofDecorations = decorations;
   if (roofIndices) {
     const vertexCount = position.count + splits.size;
     for (const [name, { array, itemSize, normalized }] of Object.entries(geometry.attributes)) {
@@ -386,8 +503,7 @@ function* inferBagRoofShapes(position, featureIds, index, positions, baseByBuild
     const ib = index ? index.getX(i + 1) : i + 1;
     const ic = index ? index.getX(i + 2) : i + 2;
     const seed = Math.round(featureIds.getX(ia));
-    const profiles = candidates.get(seed);
-    if (!profiles || Math.round(featureIds.getX(ib)) !== seed || Math.round(featureIds.getX(ic)) !== seed) continue;
+    if (!candidates.has(seed) || Math.round(featureIds.getX(ib)) !== seed || Math.round(featureIds.getX(ic)) !== seed) continue;
     const a = ia * 3, b = ib * 3, c = ic * 3;
     const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
     const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
@@ -397,17 +513,21 @@ function* inferBagRoofShapes(position, featureIds, index, positions, baseByBuild
     const pitch = Math.atan2(horizontal, Math.abs(area)) * 180 / Math.PI;
     const ground = baseByBuilding.get(seed);
     const high = Math.max(positions[a + 1] - ground, positions[b + 1] - ground, positions[c + 1] - ground);
-    if (!(area > 0.35 * normalLength && high > 0.25) || pitch < 18 || pitch > 80) continue;
-    const angle = Math.atan2(crossZ * Math.sign(area), crossX * Math.sign(area));
-    if (!directions.has(seed)) directions.set(seed, []);
-    const known = directions.get(seed);
+    if (!(area > 0.35 * normalLength && high > 0.25)) continue;
+    if (!directions.has(seed)) directions.set(seed, { angles: [], steep: false });
+    const shape = directions.get(seed);
+    shape.steep ||= pitch > 12;
+    if (pitch < 18 || pitch > 80) continue;
+    const angle = Math.atan2(crossZ, crossX);
+    const known = shape.angles;
     if (!known.some(existing => Math.abs(Math.atan2(Math.sin(existing - angle), Math.cos(existing - angle))) < 0.25)) {
       known.push(angle);
     }
   }
-  return new Map([...directions].flatMap(([seed, angles]) => {
-    const shape = angles.length === 2 ? 'gabled' : angles.length >= 3 && angles.length <= 5 ? 'hipped' : null;
-    return shape ? [[seed, shape]] : [];
+  return new Map([...directions].map(([seed, { angles, steep }]) => {
+    const opposing = angles.length === 2 && Math.cos(angles[0] - angles[1]) < -0.94;
+    const shape = !steep ? 'flat' : opposing ? 'gabled' : angles.length >= 3 && angles.length <= 5 ? 'hipped' : null;
+    return [seed, shape];
   }));
 }
 
@@ -450,7 +570,7 @@ export function bakeTile(...args) {
 }
 
 function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, yearTables, roofProfileData,
-  project, limitToMunicipality, ownershipTables, prepared) {
+  project, limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables) {
   const geometries = [];
   const useAerial = getAerialColors();
   mappedRoofs ??= mappedRoofIndex();
@@ -463,6 +583,8 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
   try {
     for (const o of meshes) {
       const facadeFeatures = tables && meshBagFacadeFeatures(gltf, o, tables);
+      const houseUnits = houseUnitTables && meshBagFacadeFeatures(gltf, o, houseUnitTables);
+      const roofSurveys = roofSurveyTables && meshBagFacadeFeatures(gltf, o, roofSurveyTables);
       const years = yearTables?.length ? meshBagFacadeFeatures(gltf, o, yearTables) : null;
       const meshBases = bases?.byMesh.get(o);
       const src = o.geometry;
@@ -498,21 +620,32 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
         // Require the whole BAG footprint to fit so an adjoining house keeps its own mesh.
         const footprint = mappedRoofAt(x, z);
-        if (isEdeShed(footprint?.source, footprint?.area)
+        const registered = houseUnits?.get(seed);
+        if (!registered && isEdeShed(footprint?.source, footprint?.area)
           && minX >= footprint.minX - 0.8 && maxX <= footprint.maxX + 0.8
           && minZ >= footprint.minZ - 0.8 && maxZ <= footprint.maxZ + 0.8) {
           omitted.add(seed);
           continue;
         }
         const year = years?.[seed] || footprint?.source?.buildYear;
-        const style = edeFacadeAt(x, z, top - baseByBuilding.get(seed), year, footprint?.source?.kind);
-        if (style) facades.set(seed, { x, z, layout: style.layout, windowKey: windowLightKey(footprint?.source, x, z),
+        // A merged OSM terrace can span multiple BAG features. Identify the pand
+        // first, then use at most one mapped house anchor if its BAG record is missing.
+        const source = footprint?.source, height = top - baseByBuilding.get(seed);
+        const privateUnits = registered ?? fallbackHouseUnits(source, x, z);
+        const sharedAccess = registered && (!registered.length || !source && height > 12);
+        const units = sharedAccess ? [{ x, z, shared: true }] : privateUnits;
+        const kind = registered && (!source?.kind || source.kind === 'yes') ? 'residential' : source?.kind;
+        const style = edeFacadeAt(x, z, height, year, kind, source?.bagUse ?? (registered ? 'home' : undefined));
+        if (style?.layout) facades.set(seed, { x, z, layout: style.layout, pattern: style.pattern ?? 0,
+          units, upperVertices: units?.length ? [] : null, surveys: facadeFeatures?.get(seed), footprint,
+          road: !units?.length && style.pattern && footprint ? nearestEdeRoad(x, z, 35, undefined, 0) : null,
+          windowKey: windowLightKey(footprint?.source, x, z),
           rgb: c.setHex(style.color).toArray(), planes: new Map() });
         if (style?.roofColor) roofColors.set(seed, c.setHex(style.roofColor).toArray());
         const roofProfile = edeRoofProfileAt(roofProfileData, {
           x, z, height: top - baseByBuilding.get(seed),
           kind: footprint?.source?.kind,
-          roofShape: profileRoofShapes.get(seed) ?? footprint?.source?.roofShape,
+          roofShape: profileRoofShapes.has(seed) ? profileRoofShapes.get(seed) : footprint?.source?.roofShape,
           osmId: footprint?.osmId ?? footprint?.source?.id,
         });
         if (roofProfile) roofSurfaceProfiles.set(seed, roofProfile);
@@ -549,7 +682,8 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         }
       }
       if (meshBases) for (const [seed, { y }] of meshBases) groundByBuilding.set(seed, y);
-      const facadeLayouts = new Float32Array(count * 4), facadeBays = new Float32Array(count * 3);
+      const facadeLayouts = new Float32Array(count * 4), facadeBays = new Float32Array(count * 4);
+      const doorBays = new Float32Array(count * 4);
       const planeByVertex = facades.size ? new Array(count) : [];
       const indices = kept ?? src.index?.array;
       const wallDirections = new Float32Array(planeByVertex.length * 2);
@@ -575,6 +709,7 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         const seed = fid ? Math.round(fid.getX(i)) : 0, j = i * 3;
         positions[j + 1] = relativeHeights[i] + groundByBuilding.get(seed);
         const facade = facades.get(seed);
+        if (relativeHeights[i] >= 2) facade?.upperVertices?.push(i);
         const nx = wallDirections[i * 2], nz = wallDirections[i * 2 + 1];
         if (facade && (nx || nz)) {
           colors.set(facade.rgb, j);
@@ -585,10 +720,12 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
           const key = [Math.round(nx * 32), Math.round(nz * 32), Math.round((x * nx + z * nz) * 5)].join('/');
           let plane = facade.planes.get(key);
           if (!plane) {
-            plane = { min: Infinity, max: -Infinity, leftTop: 0, rightTop: 0, spacing: facade.layout[0] };
+            plane = { min: Infinity, max: -Infinity, leftTop: 0, rightTop: 0, spacing: facade.layout[0],
+              nx, nz, offset: x * nx + z * nz, bottom: Infinity };
             facade.planes.set(key, plane);
           }
           const height = relativeHeights[i];
+          plane.bottom = Math.min(plane.bottom, height);
           // Take the roofline at the wall's ends. The gable peak is not another storey.
           const tolerance = 0.05;
           if (along <= plane.min + tolerance) {
@@ -600,17 +737,61 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
             plane.max = Math.max(plane.max, along);
           }
           planeByVertex[i] = plane;
-          facadeBays[i * 3] = along;
-          facadeBays[i * 3 + 2] = facade.windowKey;
+          facadeBays[i * 4] = along;
+          facadeBays[i * 4 + 2] = facade.windowKey;
+          facadeBays[i * 4 + 3] = facade.pattern;
         }
+      }
+      const groundWalls = yield* groundWallIndex(facades, positions, relativeHeights);
+      let planned = 0;
+      for (const facade of facades.values()) {
+        if ((planned++ & 31) === 0) yield;
+        if (!facade.units?.length || facade.layout[2] <= 0) continue;
+        const walls = [...facade.planes.values()].filter(plane =>
+          plane.bays && Math.min(plane.leftTop, plane.rightTop) >= 2.0 && !protectedDoorWall(plane, facade.surveys));
+        const units = unitsWithSurveyedDoors(facade.units, facade.surveys);
+        const plan = planHouseDoors(walls, units, {
+          roadAt: (x, z) => nearestEdeRoad(x, z, 70, undefined, 0),
+          blockedAt: (x, z) => {
+            const mapped = mappedRoofAt(x, z);
+            return Boolean(mapped && mapped !== facade.footprint) || groundWalls.blocked(facade, x, z);
+          },
+        });
+        for (const [plane, doors] of plan) plane.doors = doors;
+      }
+      // Choose one ground-level wall facing a nearby mapped street. The projected
+      // street point must be in front of this wall and within its span.
+      for (const facade of facades.values()) {
+        if (!facade.road || facade.road.bridge || facade.road.road.tunnel) continue;
+        const dx = facade.road.x - facade.x, dz = facade.road.z - facade.z;
+        let front, closest = facade.road.width / 2 + 13;
+        for (const plane of facade.planes.values()) {
+          if (plane.bottom > 0.3 || plane.max - plane.min < 3 || Math.min(plane.leftTop, plane.rightTop) < 2.5) continue;
+          const across = dx * plane.nx + dz * plane.nz - plane.offset;
+          const along = dx * plane.nz - dz * plane.nx;
+          // Requiring a street nearly parallel to the façade avoids end walls at corners.
+          if (across <= 0 || across >= closest || along < plane.min || along > plane.max ||
+              Math.abs(plane.nx * facade.road.ux + plane.nz * facade.road.uz) > 0.45) continue;
+          // Sample beyond the actual wall so an adjoining mapped building keeps its party wall.
+          const middle = (plane.min + plane.max) / 2;
+          const outsideX = facade.x + plane.nx * (plane.offset + 1) + plane.nz * middle;
+          const outsideZ = facade.z + plane.nz * (plane.offset + 1) - plane.nx * middle;
+          if (mappedRoofAt(outsideX, outsideZ)) continue;
+          front = plane;
+          closest = across;
+        }
+        if (front) front.entrance = true;
       }
       for (let i = 0; i < planeByVertex.length; i++) {
         if ((i & 1023) === 0) yield;
         const plane = planeByVertex[i];
         if (!plane) continue;
         const width = plane.max - plane.min;
-        const bays = Math.max(1, Math.round(width / plane.spacing));
-        const index = i * 3;
+        const bays = plane.bays ?? Math.max(1, Math.round(width / plane.spacing));
+        const index = i * 4;
+        if (plane.doors) doorBays.set(plane.doors, index);
+        if (width < 1.7) facadeBays[index + 3] = 0;
+        else if (plane.entrance) facadeBays[index + 3] *= -1;
         facadeBays[index] = width >= 1.7 ? (facadeBays[index] - plane.min) * bays / width : 0;
         facadeBays[index + 1] = Math.min(plane.leftTop, plane.rightTop);
       }
@@ -622,13 +803,14 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
       g.setAttribute('buildingHeight', new THREE.BufferAttribute(relativeHeights, 1));
       g.setAttribute('roofSurfaceStyle', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
       g.setAttribute('edeFacadeLayout', new THREE.BufferAttribute(facadeLayouts, 4));
-      g.setAttribute('edeFacadeBay', new THREE.BufferAttribute(facadeBays, 3));
+      g.setAttribute('edeFacadeBay', new THREE.BufferAttribute(facadeBays, 4));
+      g.setAttribute('houseDoors', new THREE.BufferAttribute(doorBays, 4));
       if (indices) {
         const IndexArray = count > 65535 ? Uint32Array : Uint16Array;
         g.setIndex(new THREE.BufferAttribute(IndexArray.from(indices), 1));
       }
-      if (fid && (useAerial || roofColors.size || roofSurfaceProfiles.size))
-        yield* colorBagRoofs(g, fid, roofColors, roofSurfaceProfiles, useAerial);
+      if (fid && (useAerial || roofColors.size || roofSurfaceProfiles.size || roofSurveys?.size))
+        yield* colorBagRoofs(g, fid, roofColors, roofSurfaceProfiles, useAerial, roofSurveys);
       if (fid && facadeFeatures?.size) {
         const applied = yield* applyBagFacadeChunks(g, fid, facadeFeatures, groundByBuilding, atlas, projectFacadeUv, linearColor);
         if (applied) g.userData.facades = applied;
@@ -701,7 +883,7 @@ function disposeFacadeAtlas(atlas) {
   atlas?.palette.dispose();
 }
 
-async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = () => true, pacing, replacementBagIds, worker) {
+async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = () => true, pacing, replacementBagIds, worker, roofSurveyData) {
   let features, atlas;
   const excluded = landmarkBagExclusions(tile.bounds);
   for (const id of replacementBagIds ?? []) excluded.set(id, true);
@@ -737,9 +919,23 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
       throw new Error('Surveyed BAG building identifiers are missing. Keep the corrected OSM fallback.');
     }
     const exclusions = excluded.size ? await readBagFacadeFeatures(gltf, excluded) : null;
-    const years = await readBagBuildYears(gltf).catch(() => []);
+    const [years, houseUnitTables] = await Promise.all([
+      readBagBuildYears(gltf).catch(() => []),
+      GEO.ede.houseUnitsByPand?.size ? readBagFacadeFeatures(gltf, GEO.ede.houseUnitsByPand).catch(error => {
+        console.warn('[house doors] BAG residential identifiers unavailable:', error.message);
+        return null;
+      }) : null,
+    ]);
     const matrix = gltfToEcefMatrix(tile.transform);
     const { min, max } = tile.bounds;
+    const roofRecords = new Map();
+    for (const [id, record] of Object.entries(roofSurveyData?.records ?? {})) {
+      if (!record.roof_render || excluded.has(id)) continue;
+      const bounds = record.imagery?.first_pass?.scene_bounds_m;
+      if (!bounds || bounds[0] > max.x || bounds[2] < min.x || bounds[1] > max.z || bounds[3] < min.z) continue;
+      roofRecords.set(id, record);
+    }
+    const roofSurveyTables = roofRecords.size ? await readBagFacadeFeatures(gltf, roofRecords).catch(() => null) : null;
     const limitToMunicipality = !playableBoundsCovered(min.x, min.z, max.x, max.z);
     const ownership = limitToMunicipality ? await loadBagBoundaryOwnership().catch(error => {
       console.warn('[bag3d] using boundary bounds for building ownership:', error.message);
@@ -757,7 +953,7 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
     }
     const work = bakeTileChunks(gltf, matrix, atlas ? features : null, atlas, bases, exclusions, years, roofProfileData,
       projectBagVertex,
-      limitToMunicipality, ownershipTables, prepared);
+      limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables);
     const geometries = pacing ? await finishBagWorkIncrementally(work, stillWanted, pacing) : finishBagWork(work);
     if (!geometries) {
       disposeFacadeAtlas(atlas);
@@ -773,6 +969,8 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
     throw error;
   }
 }
+
+let roofFittingMaterial;
 
 function addBagGeometry(group, geometries, material, detailedMaterial) {
   const matched = new Set();
@@ -799,11 +997,11 @@ function addBagGeometry(group, geometries, material, detailedMaterial) {
       const surfaceBuffer = new THREE.InterleavedBuffer(surfaceData, 5);
       geometry.setAttribute('buildingHeight', new THREE.InterleavedBufferAttribute(surfaceBuffer, 1, 0));
       geometry.setAttribute('roofSurfaceStyle', new THREE.InterleavedBufferAttribute(surfaceBuffer, 4, 1));
-      const { edeFacadeLayout: layout, edeFacadeBay: bay } = geometry.attributes;
-      const interleaved = new THREE.InterleavedBuffer(new Float32Array(layout.count * 7), 7);
+      const { edeFacadeLayout: layout, edeFacadeBay: bay, houseDoors } = geometry.attributes;
+      const interleaved = new THREE.InterleavedBuffer(new Float32Array(layout.count * 12), 12);
       const data = interleaved.array;
       for (let i = 0; i < layout.count; i++) {
-        const offset = i * 7;
+        const offset = i * 12;
         data[offset] = layout.getX(i);
         data[offset + 1] = layout.getY(i);
         data[offset + 2] = layout.getZ(i);
@@ -811,13 +1009,32 @@ function addBagGeometry(group, geometries, material, detailedMaterial) {
         data[offset + 4] = bay.getX(i);
         data[offset + 5] = bay.getY(i);
         data[offset + 6] = bay.getZ(i);
+        data[offset + 7] = bay.getW(i);
+        if (houseDoors) {
+          data[offset + 8] = houseDoors.getX(i);
+          data[offset + 9] = houseDoors.getY(i);
+          data[offset + 10] = houseDoors.getZ(i);
+          data[offset + 11] = houseDoors.getW(i);
+        }
       }
       geometry.setAttribute('edeFacadeLayout', new THREE.InterleavedBufferAttribute(interleaved, 4, 0));
-      geometry.setAttribute('edeFacadeBay', new THREE.InterleavedBufferAttribute(interleaved, 3, 4));
+      geometry.setAttribute('edeFacadeBay', new THREE.InterleavedBufferAttribute(interleaved, 4, 4));
+      geometry.setAttribute('houseDoors', new THREE.InterleavedBufferAttribute(interleaved, 4, 8));
     }
     const mesh = new THREE.Mesh(geometry, detail ? detailedMaterial : material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
+    if (geometry.userData.surveyedRoofDecorations) {
+      const fittings = createSurveyedSolarGeometry(geometry.userData.surveyedRoofDecorations);
+      delete geometry.userData.surveyedRoofDecorations;
+      if (fittings) {
+        roofFittingMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+        const roofDetails = new THREE.Mesh(fittings, roofFittingMaterial);
+        roofDetails.name = 'Surveyed roof fittings';
+        roofDetails.receiveShadow = true;
+        group.add(roofDetails);
+      }
+    }
   }
   return {
     walls: matched.size,
@@ -828,7 +1045,7 @@ function addBagGeometry(group, geometries, material, detailedMaterial) {
   };
 }
 
-export async function loadBagBuildings(scene, { onProgress, concurrency = 4, fetchJson, loader, replacementBagIds } = {}) {
+export async function loadBagBuildings(scene, { onProgress, concurrency = 4, fetchJson, loader, replacementBagIds, roofSurveyData } = {}) {
   const [tiles, facades, roofProfileData] = await Promise.all([
     selectTileRecords({ fetchJson, boundary: true }),
     loadEdeFacades().catch(error => {
@@ -855,7 +1072,7 @@ export async function loadBagBuildings(scene, { onProgress, concurrency = 4, fet
       const tile = tiles[next++];
       const gltf = await gltfLoader.loadAsync(tile.url);
       const { geometries, atlas } = await bagGeometry(gltf, facades, roofProfileData, tile,
-        undefined, undefined, replacementBagIds);
+        undefined, undefined, replacementBagIds, undefined, roofSurveyData);
       let detailedMaterial;
       if (atlas) {
         surface ??= createFacadeSurfaceTexture();
@@ -898,7 +1115,7 @@ async function fetchTile(url, signal) {
   return response.arrayBuffer();
 }
 
-export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer = fetchTile, loader, replacementBagIds } = {}) {
+export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer = fetchTile, loader, replacementBagIds, roofSurveyData } = {}) {
   const group = new THREE.Group();
   group.name = 'bag3d-buildings';
   scene.add(group);
@@ -1034,7 +1251,7 @@ export function createBagBuildingStream(scene, { fallback, fetchJson, loadBuffer
       const gltf = await gltfLoader.parseAsync(buffer, new URL('.', tile.url).href);
       if (!stillWanted()) return;
       const appearance = await bagGeometry(gltf, await facades, await roofProfileData,
-        tile, stillWanted, pacing, replacementBagIds, worker);
+        tile, stillWanted, pacing, replacementBagIds, worker, roofSurveyData);
       if (!appearance) return;
       ({ geometries, atlas } = appearance);
       const candidates = fallbackCandidates(geometries, fallback);

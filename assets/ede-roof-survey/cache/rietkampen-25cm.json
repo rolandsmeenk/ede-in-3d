@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_ortho25",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.638981455452173,
+    52.02049074593255,
+    5.641026305782529,
+    52.02165855580183
+  ],
+  "scene_bounds_m": [
+    -2230.0,
+    2710.0,
+    -2090.0,
+    2840.0
+  ],
+  "requested_resolution_m": 0.25,
+  "output_resolution_m": [
+    0.24969468712269308,
+    0.2495212949102207
+  ],
+  "width": 561,
+  "height": 521,
+  "image": "rietkampen-25cm.jpg"
+}

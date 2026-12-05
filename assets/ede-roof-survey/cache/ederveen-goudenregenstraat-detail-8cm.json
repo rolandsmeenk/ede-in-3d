@@ -1,0 +1,29 @@
+{
+  "source": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
+  "attribution": "Beeldmateriaal Nederland",
+  "licence": "CC BY 4.0",
+  "year": 2025,
+  "layer": "2025_orthoHR",
+  "crs": "EPSG:4326",
+  "wms_bbox_axis_order": "south,west,north,east",
+  "wgs84_bounds": [
+    5.581112191103073,
+    52.06372666055461,
+    5.581287463988532,
+    52.06383445838869
+  ],
+  "scene_bounds_m": [
+    -6192.0,
+    -1985.0,
+    -6180.0,
+    -1973.0
+  ],
+  "requested_resolution_m": 0.08,
+  "output_resolution_m": [
+    0.07996853823963929,
+    0.07947056218629668
+  ],
+  "width": 150,
+  "height": 151,
+  "image": "ederveen-goudenregenstraat-detail-8cm.jpg"
+}

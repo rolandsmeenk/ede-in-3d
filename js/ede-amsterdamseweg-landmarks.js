@@ -130,7 +130,7 @@ function shopFacade(wall) {
     surveyPanel(front, door - 0.44, door + 0.44, wall.base + 0.09, -0.33, black, 0.056);
     surveyPanel(front, door - 0.38, door + 0.38, -1.94, -0.41, 0x222a29, 0.062, 0.65);
     surveyPanel(front, door - 0.027, door + 0.027, -1.94, -0.41, black, 0.066);
-    surveyLabel(front, door - 0.42, door + 0.42, -0.28, 0.35, 'LH. v.d. BOSPOORT', '#211f1b', '#eee0b1');
+    surveyLabel(front, door - 0.42, door + 0.42, -0.19, 0.13, 'LAMMERT', '#211f1b', '#eee0b1');
     lintel(front, door, 0.53, 0.50, 0.03, 0xa68372, 0.025);
     insetShape(front, 4.17, 2.30, [[-0.44, -0.60], [0.44, -0.60], [0.44, 0.40],
       [0, 0.65], [-0.44, 0.40]], cream, glass, 0.11);
@@ -140,11 +140,22 @@ function shopFacade(wall) {
     raised(front, 3.28, 3.38, -0.75, -0.62, 0.15, black);
     insetShape(front, 3.33, -0.40, [[-0.06, -0.22], [0.06, -0.22], [0.13, 0.08],
       [0, 0.18], [-0.13, 0.08]], black, 0x8b785f, 0.33);
+
+    const bench = offsetWall(front, 0.14);
+    const seat = wall.base + 0.45;
+    raised(bench, 5.42, 7.24, seat, seat + 0.075, 0.43, white);
+    for (const leg of [5.54, 7.03]) {
+      raised(bench, leg, leg + 0.08, wall.base, seat, 0.40, white);
+      raised(bench, leg, leg + 0.08, seat, seat + 0.37, 0.07, white);
+    }
+    for (const y of [seat + 0.13, seat + 0.27]) raised(bench, 5.42, 7.24, y, y + 0.08, 0.06, white);
   }
   if ([14, 17].includes(wall.faceIndex)) {
     raised(wall, 0, wall.width, wall.base - 0.10, wall.base + 0.34, 0.06, 0x373635);
+    raised(wall, 0, wall.width, 0.73, 0.87, 0.17, cream);
     for (const center of [3.6, 7.9, 11.5]) {
-      sash(wall, center, 0.95, -1.72, -0.21, { frame: cream });
+      const byStreet = center === (wall.faceIndex === 14 ? 3.6 : 11.5);
+      sash(wall, center, byStreet ? 1.11 : 0.69, -1.72, -0.21, { frame: cream, shutters: byStreet });
     }
   }
   if (wall.faceIndex === 8) return 0x684a41;

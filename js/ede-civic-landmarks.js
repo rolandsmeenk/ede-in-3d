@@ -524,10 +524,11 @@ function paneCoverage(position, border, repeat, gap) {
   return clamp(integral(end).sub(integral(start)).div(hi.sub(lo).max(0.00005).mul(count)), 0, 1);
 }
 
-function civicMaterial(windows) {
+function civicMaterial(windows, styledRoof) {
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: !windows });
   const sheen = attribute('civicGloss', 'float');
-  const color = roofSurfaceColor(attribute('color', 'vec3'));
+  const vertexColor = attribute('color', 'vec3');
+  const color = styledRoof ? roofSurfaceColor(vertexColor) : vertexColor;
   if (windows) {
     const opening = attribute('civicWindow', 'vec4');
     const grid = attribute('civicWindowGrid', 'vec4');
@@ -548,18 +549,18 @@ export class CivicBatch {
   vertices = [];
   colors = [];
   glossy = [];
-  roofSurface = [];
+  styledTriangles = [];
   normalOverrides = [];
   windows = [];
   tint = new THREE.Color();
 
-  triangle(a, b, c, color, sheen = 0, roofStyle = [0, 0, 0, 0]) {
+  triangle(a, b, c, color, sheen = 0, roofStyle) {
     this.vertices.push(...a, ...b, ...c);
     this.tint.set(color);
     const { r, g, b: blue } = this.tint;
     this.colors.push(r, g, blue, r, g, blue, r, g, blue);
     this.glossy.push(sheen, sheen, sheen);
-    for (let i = 0; i < 3; i++) this.roofSurface.push(...roofStyle);
+    if (roofStyle?.[0] && roofStyle[3]) this.styledTriangles.push({ start: this.vertices.length / 3 - 3, roofStyle });
   }
 
   quad(a, b, c, d, color, sheen = 0) {
@@ -586,7 +587,7 @@ export class CivicBatch {
   polygon(rings, color, options = {}) {
     const normal = polygonNormal(rings[0]);
     if (normal.lengthSq() === 0) return;
-    let roofStyle = [0, 0, 0, 0];
+    let roofStyle;
     if (options.corrugation) {
       const { directionXZ = [1, 0], spacing = 0.18, strength = 0.8 } = options.corrugation;
       const axisXZ = [-directionXZ[1], directionXZ[0]];
@@ -637,7 +638,13 @@ export class CivicBatch {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.vertices, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('civicGloss', new THREE.Float32BufferAttribute(this.glossy, 1));
-    geometry.setAttribute('roofSurfaceStyle', new THREE.Float32BufferAttribute(this.roofSurface, 4));
+    if (this.styledTriangles.length) {
+      const styles = new Float32Array(this.vertices.length / 3 * 4);
+      for (const { start, roofStyle } of this.styledTriangles) {
+        for (let i = start; i < start + 3; i++) styles.set(roofStyle, i * 4);
+      }
+      geometry.setAttribute('roofSurfaceStyle', new THREE.BufferAttribute(styles, 4));
+    }
     geometry.computeVertexNormals();
     for (const { start, normals } of this.normalOverrides) geometry.attributes.normal.array.set(normals, start);
     geometry.computeBoundingBox();
@@ -648,8 +655,11 @@ export class CivicBatch {
       const data = new Float32Array(this.vertices.length / 3 * stride);
       const corners = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
       for (const { start, border, grid, frame } of this.windows) {
+        const windowStyle = [...border, ...grid, ...frame];
         for (const [i, corner] of corners.entries()) {
-          data.set([...corner, ...border, ...grid, ...frame], (start + i) * stride);
+          const offset = (start + i) * stride;
+          data.set(corner, offset);
+          data.set(windowStyle, offset + 2);
         }
       }
       const attributes = new THREE.InterleavedBuffer(data, stride);
@@ -657,7 +667,7 @@ export class CivicBatch {
       geometry.setAttribute('civicWindowGrid', new THREE.InterleavedBufferAttribute(attributes, 4, 4));
       geometry.setAttribute('civicWindowFrame', new THREE.InterleavedBufferAttribute(attributes, 3, 8));
     }
-    const mesh = new THREE.Mesh(geometry, civicMaterial(this.windows.length > 0));
+    const mesh = new THREE.Mesh(geometry, civicMaterial(this.windows.length > 0, this.styledTriangles.length > 0));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
