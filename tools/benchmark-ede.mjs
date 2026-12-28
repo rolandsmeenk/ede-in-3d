@@ -206,6 +206,13 @@ const shots = newLandmarks ? newLandmarks.flatMap(site => {
   { name: 'camera jump', from: [85, 4, 2119], to: [-831, 3, 854], look: [-754, 2, 842], jump: true },
 ];
 
+// Keep the normal five-view sequence intact before testing close-up materials.
+if (suite === 'surfaces') shots.push(
+  { name: 'Oude Kerk shade', from: [-40, 1.8, 23], to: [-37, 1.8, 20], look: [-7, 4, 0] },
+  { name: 'Victoriavijver bank', from: [-1694, 5, 705], to: [-1697, 4.7, 702], look: [-1735, 0, 704] },
+  { name: 'N224 asphalt', from: [1982, 1.2, 609], to: [1990, 1.2, 610], look: [2020, 1, 615] },
+);
+
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
 const target = pages.find(page => page.type === 'page');
 if (!target) throw new Error('Open a tab in the isolated Chrome instance.');
@@ -488,7 +495,7 @@ async function run(search, cache, trial) {
     if (!startupOnly && (cache === 'warm' || expansionOnly || municipalCoverage)) {
       for (const shot of shots) {
         samples.push({ name: shot.name, ...await sampleShot(shot, frameCount) });
-        if (screenshots && ['facades', 'trees', 'municipal', 'municipality-coverage', 'expansion', 'parcels', 'parcel-map', 'expansion-landmarks', 'lunteren', 'lunteren-landmarks', 'curb-pilot'].includes(suite)) {
+        if (screenshots && ['surfaces', 'facades', 'trees', 'municipal', 'municipality-coverage', 'expansion', 'parcels', 'parcel-map', 'expansion-landmarks', 'lunteren', 'lunteren-landmarks', 'curb-pilot'].includes(suite)) {
           const label = shot.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
           const variant = suite === 'trees'

@@ -1,5 +1,107 @@
 # Ede roof survey pilot
 
+## Village solar arrays and roof windows
+
+Use the town fittings command below with `--villages` before `--screen`.
+The 2025 survey uses 216 first-pass images and 41 LoD 2.2 tiles. The
+detector screened 53,988 faces in the nine rectangular search areas listed
+in `assets/ede-village-fittings-v1.json`. These areas include nearby rural
+buildings. They are not administrative boundaries. The detail cache is
+`~/.cache/slop-ede/roofs/village-fittings`. The two numbered review sets
+contain 186 and 99 candidates respectively. Their checksums and exclusions
+are separate from the town review. The rerun reused 598 grouped 8 cm crops
+and one additional Brinkhorsterweg check. The latter shows flat sections
+on the pitched roof in Deelen. No reliable fittings were found there.
+
+| Search area | Buildings | Solar outlines | Roof windows | Nearest roads for examples |
+| --- | ---: | ---: | ---: | --- |
+| Bennekom | 54 | 41 | 25 | Dikkenbergweg, Commandeursweg |
+| Lunteren | 32 | 39 | 20 | Postweg, Klomperweg |
+| Ederveen | 20 | 13 | 11 | Schoolstraat, Bruinehorst |
+| Otterlo | 7 | 5 | 4 | Apeldoornseweg, Arnhemseweg |
+| Harskamp | 5 | 3 | 7 | Kraatsweg, Dorpsstraat |
+| Wekerom | 5 | 4 | 1 | Otterloseweg, De Ring |
+| De Klomp | 3 | 7 | 2 | Griftweg, Jufferswijk |
+| De Valk | 1 | 1 | 0 | Hoge Valkseweg |
+
+All 183 outlines passed the fitting check against triangulated 3DBAG faces.
+All 183 also fit the simple path. The building match requires a unique overlap
+covering more than half of each footprint. Each fitting must lie inside the
+mapped roof, excluding courtyards. Two Bennekom solar banks have partial
+fallback outlines clipped inside the eaves. The original arrays remain intact
+on LoD 2.2. Heights follow the actual fallback triangles, so a flattened
+building also has flat fittings. Transferring a gable still requires 90%
+overlap and compatible geometry. Counts precede runtime visibility and
+replacement model exclusions.
+
+## Town solar arrays and roof windows
+
+After the town pass, run the following with the same local imagery cache.
+
+```sh
+uv run --python 3.12 --no-project --with fiona --with mapbox-earcut --with pyproj==3.8.0 --with shapely --with pillow --with opencv-python==5.1.0.95 python -B tools/build-ede-roof-fittings.py --screen --fetch --inspect --extra --export
+node tools/validate-ede-roof-profiles.mjs
+```
+
+The 25 cm scan checks 78,088 LoD 2.2 roof surfaces of at least 9 square metres
+and under 65° in the town bounds, excluding individual survey records.
+Colour, rectangularity, orientation and overlap narrow the candidates.
+942 grouped 8 cm crops cover the suspected panels and windows. A second search
+examines smaller arrays on sloping planes in those same crops. The local
+`~/.cache/slop-ede/roofs/fittings` directory holds both numbered image reviews
+and their candidate records. Inspect yellow corner markers on the review and
+extra sheets before changing any decisions. The export checks both candidate
+digests to prevent silent reuse of review numbers after a data change.
+
+`assets/ede-roof-fittings-v1.json` stores BAG-specific outlines in scene metres.
+The detail crop index resolves to bounds and reason codes in the header.
+Confidence is a qualitative review score. Solar outlines represent visible
+banks or portions of banks. Small dark windows, flush panels, shadowed areas
+and features close to seams can be missed. Windows on flat roofs were excluded
+from the automatic search because of similar bright equipment. Ambiguous
+detections stay out of the game. No features transfer between buildings.
+
+The final fit check accepted 229 solar outlines and 104 roof windows on 225
+measured buildings. 331 outlines fit 223 compatible simple roofs. These counts
+precede custom exclusions and visibility checks. Both types occur near Van
+Hallhof, Verbindelaarsweg, Van den Boschlaan and Piet Romboutlaan. Van Hallhof
+also has a matching simple roof. Look near Wellensiekstraat for large arrays
+and Ansinghstraat for roof windows.
+
+## Ede town pass
+
+Run the following from the project root after generating the individual surveys
+and shared profiles.
+
+```sh
+uv run --no-project --python 3.12 --with fiona --with mapbox-earcut --with pyproj==3.8.0 --with shapely --with pillow python -B tools/build-ede-town-roofs.py
+node tools/validate-ede-roof-profiles.mjs
+```
+
+The town pass covers scene X −5200 to 2000 and Z −2000 to 3850. It uses the
+20250903 3DBAG tiles and PDOK 2025 RGB. Source files stay in
+`~/.cache/slop-ede/roofs`. The rerun reused 33 geometry tiles, 178 overlapping
+25 cm crops and eight 8 cm checks. The output is `assets/ede-town-roofs-v1.json`.
+Each BAG key maps to the ordered fields in the header. Crop indices point to
+scene bounds in metres. A null RGB keeps the previous colour. Optional ridge
+angles run from scene +X towards +Z. A tile source other than the record's own
+ID means an inferred finish. Missing material evidence means unknown.
+
+Of 26,084 measured candidates, 24,339 had a unique footprint covering at least
+90% of both outlines. Interior sampling accepted 15,654 tints after shadow,
+colour and variation checks. These are whole-roof estimates. Solar panels,
+residual shadows and trees can bias them. The 2,403 simple gables passing the
+layout selector include some roofs with no usable tint. The counts precede
+custom model exclusions and visibility checks. LoD 2.2 keeps its own geometry.
+
+Nearest mapped roads for the 8 cm checks are Ruijsstraat, Lomboklaan,
+Eikenhorst, Slotveen, Martin Luther Kingstate and Uiterwaalhof for six tile
+examples. Derk Wiggersstraat and Van Miereveltstraat remain uncertain in
+shadow. Each check records its reason and bounds. Another 130 nearby gables
+match the six examples within 120 m, 3° pitch, 6° ridge, 1 m height and 24
+levels per colour channel. No individual fittings transfer. This automated
+pass does not inventory individual windows or arrays across town.
+
 ## Frankeneng frontage
 
 The [Frankeneng review manifest](ede-roof-frankeneng.json) adds six surveyed

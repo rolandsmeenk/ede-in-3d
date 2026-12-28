@@ -63,7 +63,8 @@ function createStreetSignBladeTexture(label) {
   return tex;
 }
 
-// Use the same signal clock and phase boundaries as the traffic simulation.
+// Ede batches read the controller's per-instance red, amber and green intensities.
+// The grid scene still uses its two global phases.
 function createTrafficSignalLensMaterial(isAvenueHead, clock, stencilled = false, auxiliaryPhases) {
   const { cycle, avenueAmber, avenueRed, streetAmber } = SIGNAL_TIMING;
   const mat = new THREE.MeshBasicNodeMaterial();
@@ -77,13 +78,14 @@ function createTrafficSignalLensMaterial(isAvenueHead, clock, stencilled = false
 
     // Avenue phase: Green, then Amber from avenueAmber, Red from avenueRed
     // Street phase: Red until avenueRed, then Green, Amber from streetAmber
-    const greenActive = isAvenueHead
+    const light = EDE_DATA && attribute('signalLight', 'vec3');
+    const greenActive = light ? light.z : isAvenueHead
       ? float(1.0).sub(step(avenueAmber, t))
       : step(avenueRed, t).mul(float(1.0).sub(step(streetAmber, t)));
-    const amberActive = isAvenueHead
+    const amberActive = light ? light.y : isAvenueHead
       ? step(avenueAmber, t).mul(float(1.0).sub(step(avenueRed, t)))
       : step(streetAmber, t);
-    const redActive = isAvenueHead
+    const redActive = light ? light.x : isAvenueHead
       ? step(avenueRed, t)
       : float(1.0).sub(step(avenueRed, t));
 
@@ -116,8 +118,8 @@ function createWalkSignalMaterial(clock) {
     const isFlashing = step(walk, t).mul(float(1.0).sub(step(avenueAmber, t)));
     if (EDE_DATA) {
       const isRed = step(0, positionGeometry.y);
-      const greenLit = isWalk.add(isFlashing.mul(float(1).sub(step(0.5, fract(t)))));
-      const active = mix(greenLit, step(avenueAmber, t), isRed);
+      const light = attribute('signalLight', 'vec3');
+      const active = mix(light.z, light.x, isRed);
       return mix(color(0x1d2120), mix(color(0x29ff72), color(0xff3131), isRed).mul(1.35), active);
     }
     const handLit = float(1.0).sub(isFlashing.mul(step(0.5, fract(t))));
@@ -230,7 +232,12 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
   const streetBladeMatrices = [];
   const walkBoxMatrices = [];
   const audioSignals = [], signSupports = [];
-  const signalIntersections = [];
+  const signalIntersections = [], signalHeads = [];
+  const lensBatches = new Map();
+  function trackLens(matrices, head) {
+    if (!lensBatches.has(matrices)) lensBatches.set(matrices, []);
+    lensBatches.get(matrices).push(head);
+  }
   const lampHeadMatrices = [];
   const pedPostMatrices = [];
   const cobraLampSites = [...forecourtLights];
@@ -654,24 +661,31 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
       const roadY = fitGround(road, road.a.x + along * road.ux, road.a.z + along * road.uz) + pavementLift;
       return fitEdeRoadsideSignalY(roadY, backplate ? plateHalf : slimHalf, observedY);
     };
-    function stencilledLens(x, y, z, yaw, scale, isAvenue, direction, phases) {
+    function stencilledLens(head, x, y, z, yaw, scale, isAvenue, direction, phases) {
       const key = `${direction}/${isAvenue}/${phases?.join(',') ?? ''}`;
       if (!stencils.has(key)) stencils.set(key, { direction, isAvenue, phases, matrices: [] });
-      setMatrix(stencils.get(key).matrices, x, y, z, scale, scale, scale, yaw);
+      const matrices = stencils.get(key).matrices;
+      trackLens(matrices, head);
+      setMatrix(matrices, x, y, z, scale, scale, scale, yaw);
     }
-    const headMatrix = (x, y, z, yaw, scale, isAvenue, backplate = true, optics) => {
+    const headMatrix = (site, x, y, z, yaw, scale, isAvenue, backplate = true, optics) => {
+      const head = { ...site, x, y, z, heading: yaw, arrow: optics?.arrow, lenses: [] };
+      signalHeads.push(head);
       if (!backplate) hardwareStats.slim++;
       const housings = !backplate ? slimSignalMatrices : scale === 1.5 ? largeSignalMatrices : signalHousingMatrices;
       setMatrix(housings, x, y, z, scale, scale, scale, yaw);
-      if (optics?.arrow) stencilledLens(x, y, z, yaw, scale, isAvenue, optics.arrow);
-      else setMatrix(isAvenue ? aveLensMatrices : streetLensMatrices, x, y, z, scale, scale, scale, yaw);
+      if (optics?.arrow) stencilledLens(head, x, y, z, yaw, scale, isAvenue, optics.arrow);
+      else {
+        trackLens(aveLensMatrices, head);
+        setMatrix(aveLensMatrices, x, y, z, scale, scale, scale, yaw);
+      }
       const extra = optics?.greenArrow;
       if (extra) {
         const offset = (extra.side === 'right' ? 1 : -1) * 0.36 * scale;
         const ax = x + offset * Math.cos(yaw), az = z - offset * Math.sin(yaw), ay = y - 0.25 * scale;
         beam([x, z], [ax, az], ay, 0.05 * scale, 0.05 * scale);
         setMatrix(auxiliaryHousings, ax, ay, az, scale, scale, scale, yaw);
-        stencilledLens(ax, ay, az, yaw, scale, isAvenue, extra.direction, [...new Set(extra.phases)].sort());
+        stencilledLens(head, ax, ay, az, yaw, scale, isAvenue, extra.direction, [...new Set(extra.phases)].sort());
       }
     };
     const beam = (a, b, y, width, depth, matrices = signalSupportMatrices) => {
@@ -744,16 +758,16 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
         survey.push({ head, hy, support, points, existing, ...bracket, beamY, scale, headRoad, backplate });
       }
       if (survey.length) surveyedKeys.add(key);
-      sites.push({ road, nx, nz, side, x, z, key, survey });
+      sites.push({ road, nx, nz, side, x, z, key, survey, anchor: [signal.x, signal.z] });
     }
 
-    for (const { road, nx, nz, side, x, z, key, survey } of sites) {
+    for (const { road, nx, nz, side, x, z, key, survey, anchor } of sites) {
       const yaw = Math.atan2(road.ux, road.uz), isAvenue = Math.abs(road.uz) >= Math.abs(road.ux);
       for (const placement of survey) {
         const { head, hy, support, points, existing, mount, beamY, pole, base, scale = 1, headRoad,
           position = head.point, backplate } = placement;
         const [hx, hz] = position;
-        headMatrix(hx, hy, hz, head.heading, scale, isAvenue, backplate, head);
+        headMatrix({ anchor, wayId: head.wayId, layer: head.level ?? 0 }, hx, hy, hz, head.heading, scale, isAvenue, backplate, head);
         hardwareStats[head.mount]++;
         if (support) {
           if (!supports.has(support)) {
@@ -814,7 +828,7 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
           const backplate = clearPost(mx, mz, layer, 0.9);
           const y = roadsideHeight(road, mx, mz, backplate);
           const height = y - ground - 0.35;
-          headMatrix(mx, y, mz, yaw + (facesAgainstWay ? Math.PI : 0), 1, isAvenue, backplate);
+          headMatrix({ anchor, wayId: road.road.id, layer }, mx, y, mz, yaw + (facesAgainstWay ? Math.PI : 0), 1, isAvenue, backplate);
           setMatrix(dutchMastMatrices, mx, ground + height / 2, mz, 0.063, height, 0.063);
           hardwareStats.fallback++;
         }
@@ -830,7 +844,11 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
       setMatrix(walkBoxMatrices, px, pedestrianY, pz, 1, 1, 1, yaw + Math.PI / 2);
       setMatrix(callButtonMatrices, px + nx * side * 0.065, pedestrianGround + 1.08, pz + nz * side * 0.065,
         0.085, 0.15, 0.075, yaw + Math.PI / 2);
-      audioSignals.push({ x: px, y: pedestrianY, z: pz, isAvenue });
+      const panel = { x: px, y: pedestrianY, z: pz, isAvenue, layer, anchor, pedestrian: true,
+        wayIds: [road.road.id], axisIndex: isAvenue ? 0 : 1, lenses: [] };
+      signalHeads.push(panel);
+      audioSignals.push(panel);
+      trackLens(walkBoxMatrices, panel);
     }
     for (const { px, pz, base, top, layer } of signalPosts.values()) {
       setMatrix(dutchMastMatrices, px, (base + top) / 2, pz, 0.063, top - base, 0.063);
@@ -841,6 +859,14 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
   function addMatrixArrayInstanced(geo, mat, matrices, castShadow = true) {
     if (matrices.length === 0) return;
     const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+    const heads = lensBatches.get(matrices);
+    if (heads && mat.isMeshBasicNodeMaterial) {
+      // Static scene chunking would copy the initial colors and detach them from updates.
+      inst.frustumCulled = false;
+      const light = new THREE.InstancedBufferAttribute(new Float32Array(heads.length * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('signalLight', light);
+      heads.forEach((head, index) => head.lenses.push({ attribute: light, index }));
+    }
     if (castShadow && !mat.isMeshBasicNodeMaterial && mat.type !== 'MeshBasicNodeMaterial' && !mat.transparent) {
       inst.castShadow = true;
       inst.receiveShadow = true;
@@ -1509,7 +1535,7 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
   }
 
   scene.add(group);
-  return { group, footprints, signalClock, signalIntersections, audioSignals, treeField, signSupports, update };
+  return { group, footprints, signalClock, signalIntersections, signalHeads, audioSignals, treeField, signSupports, update };
 }
 
 export { buildStreetDetails, STREETLIGHT_SPOT_CAPACITY };

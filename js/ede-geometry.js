@@ -175,7 +175,7 @@ export function indexEdeSurfaceCuts(cuts) {
   };
 }
 
-export function edeWaterBanks(rings, bottomY) {
+export function edeWaterBanks(rings, bottomY, slope = false) {
   const positions = [], indices = [];
   for (const [index, points] of rings.entries()) {
     const area = points.reduce((sum, a, i) => {
@@ -183,6 +183,14 @@ export function edeWaterBanks(rings, bottomY) {
       return sum + a.x * b.z - b.x * a.z;
     }, 0);
     const ring = (area > 0) === (index === 0) ? points : [...points].reverse();
+    // Both windings put water on the left. Share the offset at corners
+    // so the submerged edge stays joined, including around islands.
+    const inward = slope && ring.map((point, i) => {
+      const prev = ring[(i + ring.length - 1) % ring.length], next = ring[(i + 1) % ring.length];
+      const dx = next.x - prev.x, dz = next.z - prev.z;
+      const length = Math.hypot(dx, dz) || 1;
+      return { x: -dz / length, z: dx / length };
+    });
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length];
       const dx = b.x - a.x, dz = b.z - a.z;
@@ -191,7 +199,15 @@ export function edeWaterBanks(rings, bottomY) {
       for (let j = 0; j <= steps; j++) {
         const x = a.x + dx * j / steps, z = a.z + dz * j / steps;
         const vertex = positions.length / 3;
-        positions.push(x, terrainHeightAt(x, z) - 0.015, z, x, bottomY, z);
+        const top = terrainHeightAt(x, z) - 0.015;
+        const run = slope ? Math.min(1.4, Math.max(0, top - bottomY) * 1.8) : 0;
+        let toeX = x, toeZ = z;
+        if (run) {
+          const u = inward[i], v = inward[(i + 1) % ring.length];
+          toeX += run * (u.x + (v.x - u.x) * j / steps);
+          toeZ += run * (u.z + (v.z - u.z) * j / steps);
+        }
+        positions.push(x, top, z, toeX, bottomY, toeZ);
         if (j < steps) indices.push(vertex, vertex + 1, vertex + 2, vertex + 2, vertex + 1, vertex + 3);
       }
     }

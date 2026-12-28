@@ -342,6 +342,7 @@ export function createLiveSignalController(asset = { msiGantries: [], vriInterse
         kind: sg.kind,
         movement: sg.movement ?? 'all',
         state: SPAT_STATES.STOP_AND_REMAIN,
+        phase: 'red',
         aspectCode: spatToVriAspectCode(SPAT_STATES.STOP_AND_REMAIN, sg.kind, sg.movement),
         uvRect: VRI_UV_RECTS.RED,
         likelyTime: null,
@@ -485,6 +486,7 @@ export function createLiveSignalController(asset = { msiGantries: [], vriInterse
         const state = scratchGroupStates.get(sg.signalGroupId);
         const aspectCode = spatToVriAspectCode(state, sg.kind, sg.movement);
         entry.state = state;
+        entry.phase = spatToTrafficPhase(state);
         entry.aspectCode = aspectCode;
         entry.uvRect = VRI_UV_RECTS[aspectCode] ?? VRI_UV_RECTS.DARK;
         entry.flashing = state === SPAT_STATES.FLASHING_AMBER ? 1 : 0;
@@ -518,7 +520,7 @@ export function createLiveSignalController(asset = { msiGantries: [], vriInterse
       const sg = best.signalGroups[g];
       if (sg.kind === 'motor' && sg.axis === axisIndex) {
         const entry = vriGroupStates.get(`${best.id}/${sg.signalGroupId}`);
-        return entry ? spatToTrafficPhase(entry.state) : null;
+        return entry?.phase ?? null;
       }
     }
     return null;

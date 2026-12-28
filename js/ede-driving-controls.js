@@ -225,5 +225,6 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
 
   return { approach, conflicts: (edge, mode = MOTOR) => edge.modes & mode ? priority.get(edge) ?? null : null,
     speedCap, crossings, pathCrossings, stopTarget,
+    unlinkedSigns: () => (features?.signs ?? EMPTY).filter(s => /^B0?[67]$/.test(s.rvvCode) && !handledSigns.has(s.id)),
     resetVehicle: vehicle => dwells.delete(vehicle), review };
 }

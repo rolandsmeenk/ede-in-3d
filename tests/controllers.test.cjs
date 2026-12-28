@@ -513,6 +513,16 @@ for (const mode of ['person', 'car', 'cyclist', 'cargobike']) {
   });
 }
 
+test('binocular sight lines respect hills, walls and roof clearance', () => {
+  const wall = { minX: 4.1, maxX: 4.15, minZ: -2, maxZ: 2, minY: 0, maxY: 3 };
+  const { controller } = teleportHarness('person', [wall], undefined, x => x > 12 && x < 15 ? 3 : 0);
+  const eye = { x: 0, z: 0, y: 1.7 };
+  assert.equal(controller.hasLineOfSight(eye, { x: 10, y: 1, z: 0 }), false);
+  assert.equal(controller.hasLineOfSight(eye, { x: 10, y: 9, z: 0 }), true);
+  assert.equal(controller.hasLineOfSight(eye, { x: 10, y: 1, z: 10 }), true);
+  assert.equal(controller.hasLineOfSight(eye, { x: 20, y: 1, z: 20 }), false);
+});
+
 test('binoculars limit pedestrian movement to walking pace until lowered', () => {
   const { controller, ent } = teleportHarness('person', [], undefined, () => 0);
   controller.teleportActiveTo(30, 20, 0);

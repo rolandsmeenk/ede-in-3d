@@ -1402,7 +1402,28 @@ class NYCMapSystem {
     this.miniScale += (target - this.miniScale) * 0.08;
     const scale = this.miniScale;
 
-    if (this.elMiniStreet) {
+    const { currentLookAt, currentPos } = this.cameraSystem;
+    const camAngle = Math.atan2(currentLookAt.x - currentPos.x, currentLookAt.z - currentPos.z);
+    const fp = footprintLayers(this.allBlocks);
+    const version = fp ? fp.version : 0;
+    let c = this.miniCache;
+    // Compare against the last *drawn* positions so slow motion accumulates.
+    // Traffic can move independently of the player, even while parked.
+    const last = c?.lastDraw;
+    const blips = this.miniBlips ??= [];
+    blips.length = 0;
+    const cars = this.trafficSystem?.cars;
+    for (let i = 0; i < (cars?.length ?? 0); i += 2) {
+      const x = (cars[i].x - px) * scale, y = (cars[i].z - pz) * scale;
+      if (Math.abs(x) < w * 0.5 && Math.abs(y) < h * 0.5) blips.push(x, y);
+    }
+    if (last && c.version === version && last.w === w && last.h === h && last.dpr === dpr &&
+        Math.abs(px - last.x) * scale < 0.05 && Math.abs(pz - last.z) * scale < 0.05 &&
+        Math.abs(scale / last.scale - 1) * Math.max(w, h) < 0.1 &&
+        Math.abs(camAngle - last.angle) * 58 < 0.05 && Math.abs(ent.heading - last.heading) * 9 < 0.05 &&
+        blips.length === last.blips.length && blips.every((p, i) => Math.abs(p - last.blips[i]) < 0.4 / dpr)) return;
+
+    if (this.elMiniStreet && (!last || px !== last.x || pz !== last.z)) {
       const label = getLocationLabel(px, pz, MAP_LANDMARKS);
       if (label !== this.miniStreetText) {
         this.miniStreetText = label;
@@ -1412,9 +1433,6 @@ class NYCMapSystem {
 
     // Ground layers & street names come from a cached render twice the radar's size, redrawn when the player nears its
     // edge or the zoom drifts (or the buildings arrive)
-    const fp = footprintLayers(this.allBlocks);
-    const version = fp ? fp.version : 0;
-    let c = this.miniCache;
     if (!c || c.version !== version || Math.abs(scale / c.s - 1) > 0.12 ||
       Math.abs(px - c.cx) > w / c.s - w / (2 * scale) - 8 / scale ||
       Math.abs(pz - c.cz) > h / c.s - h / (2 * scale) - 8 / scale) {
@@ -1440,6 +1458,9 @@ class NYCMapSystem {
       this.drawRoadLabels(c.ctx, cv, { fontPx: 9.5, maxLabels: 28, sameNameGap: 180 });
     }
 
+    const drawn = c.lastDraw ??= { blips: [] };
+    this.miniBlips = drawn.blips;
+    Object.assign(drawn, { x: px, z: pz, scale, angle: camAngle, heading: ent.heading, w, h, dpr, blips });
     const v = new MapView(px, pz, scale, w, h, dpr);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1454,16 +1475,9 @@ class NYCMapSystem {
     const toY = (wz) => v.toY(wz);
 
     // Live moving traffic blips on radar
-    if (this.trafficSystem && this.trafficSystem.cars) {
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
-      for (let i = 0; i < this.trafficSystem.cars.length; i += 2) {
-        const car = this.trafficSystem.cars[i];
-        const cx = toX(car.x);
-        const cy = toY(car.z);
-        if (Math.abs(cx) < w * 0.5 && Math.abs(cy) < h * 0.5) {
-          ctx.fillRect(cx - 1, cy - 1, 2, 2);
-        }
-      }
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
+    for (let i = 0; i < blips.length; i += 2) {
+      ctx.fillRect(blips[i] - 1, blips[i + 1] - 1, 2, 2);
     }
 
     // Landmark blips
@@ -1483,15 +1497,14 @@ class NYCMapSystem {
     }
 
     // Camera FOV Cone & Player Arrow at center (0, 0)
-    const camDir = this.cameraSystem.currentLookAt.clone().sub(this.cameraSystem.currentPos);
-    const camAngle = Math.atan2(camDir.x, camDir.z);
-
     ctx.save();
     ctx.rotate(-camAngle + Math.PI);
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 58);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = grad;
+    if (!c.gradient) {
+      c.gradient = ctx.createRadialGradient(0, 0, 2, 0, 0, 58);
+      c.gradient.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+      c.gradient.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+    }
+    ctx.fillStyle = c.gradient;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, 58, -Math.PI * 0.72, -Math.PI * 0.28);

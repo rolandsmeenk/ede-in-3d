@@ -117,10 +117,12 @@ function intersectionHarness() {
   const exit = { lanes: [0], outSide: 1 };
   const edge = { to: n, axisIndex: 0, occ: [[]], opposite: null, inSide: 0, len: 100 };
   const car = { edge, move: { to: exit, out: [0], turn: 'S' }, lane: 0, s: 80, speed: 4,
-    driver: { b: 3 }, half: 2.25, wait: 0, commit: null, isPolice: false };
+    driver: { b: 3 }, reaction: 0.8, half: 2.25, wait: 0, commit: null, isPolice: false };
   const state = { phase: 'red', occupied: false, pedestrians: false, space: true, conflict: false, closed: false };
   const context = {
     LOOKAHEAD: 70, controls: null, legalTurn: () => true,
+    trafficWeather: { cornering: 1, headway: 1 }, lineClearance: v => v.half,
+    claim: v => { v.claimed = true; },
     roadTraffic: { isClosed: edge => state.closed && edge === exit },
     phaseOf: () => state.phase,
     canStopBefore: () => true,
@@ -136,7 +138,10 @@ function intersectionHarness() {
     alongside: () => false,
     mergingAhead: () => null
   };
-  return { car, state, mayEnter: trafficFunction('mayEnter', context), signalAhead: trafficFunction('signalAhead', context) };
+  context.signalSpeed = trafficFunction('signalSpeed', context);
+  context.mayEnter = trafficFunction('mayEnter', context);
+  return { car, state, context, mayEnter: context.mayEnter, enter: trafficFunction('enter', context),
+    signalAhead: trafficFunction('signalAhead', context) };
 }
 
 test('a closure blocks entry even for a committed vehicle', () => {
@@ -150,14 +155,70 @@ test('a closure blocks entry even for a committed vehicle', () => {
   assert.equal(mayEnter(car, 0), true);
 });
 
-test('police pass red and amber signals while ordinary cars stop', () => {
+test('a denied signal cannot be overrun at speed, even with an earlier reservation', () => {
+  for (const speed of [0, 3.9, 4, 8, 24]) {
+    const { car, enter, state } = intersectionHarness();
+    car.s = car.edge.len - car.half + 0.2;
+    car.speed = speed;
+    car.commit = car.edge.to;
+    enter(car);
+    assert.ok(!car.conn && !car.claimed);
+    assert.equal(car.s + car.half, car.edge.len);
+    assert.equal(car.speed, 0);
+    assert.equal(car.commit, null);
+    state.phase = 'green';
+    enter(car);
+    assert.ok(car.conn && car.claimed);
+  }
+});
+
+test('even a reserved vehicle cannot enter when its exit fills up', () => {
+  const { car, state, context, enter } = intersectionHarness();
+  state.phase = 'green';
+  state.space = false;
+  car.commit = car.edge.to;
+  context.canStopBefore = () => false;
+  enter(car);
+  assert.equal(car.decision, 'Waiting for exit');
+  assert.equal(car.speed, 0);
+  assert.ok(!car.conn);
+});
+
+test('amber distinguishes a standing or stoppable vehicle from one too close to brake', () => {
+  const { car, mayEnter, state, context } = intersectionHarness();
+  state.phase = 'amber';
+  car.speed = 0;
+  assert.equal(mayEnter(car, 0), false);
+  car.speed = 10;
+  assert.equal(mayEnter(car, 30), false);
+  const dry = context.signalSpeed(car, 30);
+  Object.assign(context.trafficWeather, { headway: 1.8, cornering: 0.53 });
+  assert.ok(context.signalSpeed(car, 30) < dry);
+  assert.equal(mayEnter(car, 2), true);
+  assert.equal(car.commit, car.edge.to);
+});
+
+test('dark and flashing signals use the normal priority check', () => {
+  const { car, state, mayEnter } = intersectionHarness();
+  car.edge.axisIndex = 1;
+  for (const phase of ['dark', 'flashing-amber']) {
+    state.phase = phase;
+    state.conflict = true;
+    assert.equal(mayEnter(car, 15), false);
+    state.conflict = false;
+    assert.equal(mayEnter(car, 15), true);
+  }
+});
+
+test('only actively responding vehicles may pass a red or amber signal', () => {
   const { car, state, mayEnter, signalAhead } = intersectionHarness();
   for (const phase of ['red', 'amber']) {
     state.phase = phase;
-    car.isPolice = false;
+    car.isPolice = true;
+    car.liveResponse = null;
     assert.equal(mayEnter(car, 18), false);
     assert.equal(signalAhead(car, car.edge, 18), -3);
-    car.isPolice = true;
+    car.liveResponse = {};
     assert.equal(mayEnter(car, 18), true);
     assert.equal(signalAhead(car, car.edge, 18), 0);
   }
@@ -166,6 +227,7 @@ test('police pass red and amber signals while ordinary cars stop', () => {
 test('police still wait for crossing traffic, pedestrians and a blocked exit', () => {
   const { car, state, mayEnter } = intersectionHarness();
   car.isPolice = true;
+  car.liveResponse = {};
   for (const [key, blocked] of [['occupied', true], ['pedestrians', true], ['space', false], ['conflict', true]]) {
     const initial = state[key];
     state[key] = blocked;
@@ -204,6 +266,8 @@ test('left turns account for oncoming police even when their signal is red', () 
   const yieldOncoming = trafficFunction('yieldOncoming', context);
   assert.equal(yieldOncoming(edge, false), false);
   car.isPolice = true;
+  assert.equal(yieldOncoming(edge, false), false);
+  car.liveResponse = {};
   assert.equal(yieldOncoming(edge, false), true);
   car.speed = 0;
   assert.equal(yieldOncoming(edge, false), false);

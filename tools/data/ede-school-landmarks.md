@@ -14,8 +14,22 @@ Kadaster’s 2025 tile uses 2025 AHN6 at the Dulon and Lyceum locations. It capt
 
 Survey data adapted into the simulation frame. © 3DBAG by tudelft3d and 3DGI. 3D Basisvoorziening by Kadaster, via PDOK. © OpenStreetMap contributors for the mapped footprints. [3DBAG attribution](https://docs.3dbag.nl/en/overview/copyright/) · [Kadaster 3D Basisvoorziening](https://www.pdok.nl/introductie/-/article/3d-basisvoorziening-1) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
 
-The verifier uses the cached snapshots. Face indices anchor the detailed treatments, so confirm those anchors against the source geometry when rebaking an updated snapshot.
+## Refresh the school surveys
+
+Start from the reviewed [school survey](../../js/ede-school-survey.js). The importer uses its face order to keep entrances, signs and glazing on the same walls. Use a fresh cache for each release because `--fetch` only downloads missing files. For a new PDOK year, update the tile URL in [the importer](../build-ede-school-survey.py) first.
 
 ```sh
-uv run --with pyproj==3.8.0 python -B tools/build-ede-school-survey.py /tmp/ede-school-survey --fetch --check
+cache=$(mktemp -d)
+uv run --with pyproj==3.8.0 python -B tools/build-ede-school-survey.py "$cache" --fetch --check
 ```
+
+The importer compares wall and roof polygons at the scene’s centimetre precision. It ignores vertex and face numbering, ring starting points and hole order. If the check passes, the current models already match the download.
+
+If geometry, winding, surface type, footprint or ground height changes, both the normal import and `--check` stop before writing the project file. Generate a separate candidate for review using the same cache.
+
+```sh
+uv run --with pyproj==3.8.0 python -B tools/build-ede-school-survey.py "$cache" --review
+diff -u js/ede-school-survey.js "$cache/ede-school-survey.candidate.js"
+```
+
+Changed buildings in the candidate use the incoming face order. Check **all** their face indices in [the façade code](../../js/ede-school-landmarks.js), including indices for unchanged walls. Review the site heights and approaches, then adopt the candidate together with any fitting changes. Rerun `--check` against the same cache and `python3 -B tests/test_ede_school_survey.py`.

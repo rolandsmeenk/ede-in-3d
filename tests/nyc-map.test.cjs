@@ -14,6 +14,64 @@ const mapImports = {
   './ede-recreation-route-data.js': loadModule(readFileSync(join(__dirname, '../js/ede-recreation-route-data.js'), 'utf8'))
 };
 
+test('minimap redraws for visible motion, live traffic and layer changes while skipping idle frames', () => {
+  let draws = 0, gradients = 0, ground = 0;
+  const ctx = new Proxy({
+    drawImage() { draws++; },
+    createRadialGradient() { gradients++; return { addColorStop() {} }; },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const document = {
+    body: { classList: { contains: () => false } },
+    createElement: () => ({ getContext: () => ctx }),
+  };
+  const { NYCMapSystem } = loadModule(source, {
+    globals: { document, window: { devicePixelRatio: 1 } }, imports: mapImports
+  });
+  const player = { position: { x: 0, y: 0, z: 0 }, heading: 0 };
+  const car = { x: 1, z: 1 };
+  const map = Object.assign(Object.create(NYCMapSystem.prototype), {
+    miniCanvas: { offsetParent: {}, clientWidth: 240, clientHeight: 180 },
+    miniCtx: ctx, miniScale: 0.32, allBlocks: [],
+    controllerManager: { getActiveEntity: () => player },
+    cameraSystem: { currentLookAt: { x: 0, z: 1 }, currentPos: { x: 0, z: 0 } },
+    trafficSystem: { cars: [car] },
+    drawWorld() { ground++; }, drawRoadLabels() {}
+  });
+  const check = (expected, message) => {
+    map.renderMinimap();
+    assert.equal(draws, expected, message);
+  };
+  check(1, 'initial paint');
+  check(1, 'nothing moved');
+  car.x += 0.75;
+  check(1, 'fractional traffic motion');
+  car.x += 0.75;
+  check(2, 'slow motion accumulates');
+  car.x = 1000;
+  check(3, 'a blip left the viewport');
+  car.x++;
+  check(3, 'offscreen traffic');
+  car.x = 0;
+  check(4, 'a blip returned');
+  player.heading = 0.5;
+  check(5, 'heading');
+  map.cameraSystem.currentLookAt.x++;
+  check(6, 'camera turn');
+  player.position.z++;
+  check(7, 'player moved');
+  assert.equal(ground, 1);
+  assert.equal(gradients, 1);
+  map.allBlocks.push({ footprints: [] });
+  check(8, 'building data arrived');
+  map.miniCache = null;
+  check(9, 'route or font invalidation');
+  map.miniCanvas.clientWidth++;
+  check(10, 'resized');
+  player.position.y = 200;
+  check(11, 'zooming out');
+  check(12, 'zoom still settling');
+});
+
 test('surveyed building courtyards remain holes in the map footprint layer', () => {
   class Path2D {
     rings = [];

@@ -145,7 +145,8 @@ function useMasonry(mesh) {
   mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uvCoord, 2));
   mesh.geometry.setAttribute('railMasonry', new THREE.BufferAttribute(masonry, 1));
   masonryTexture ??= createFacadeSurfaceTexture().texture;
-  mesh.material.colorNode = mix(1, texture(masonryTexture, uv()).r.mul(0.45).add(0.54), attribute('railMasonry', 'float'));
+  const grain = texture(masonryTexture, uv()).r;
+  mesh.material.colorNode = mesh.material.colorNode.mul(mix(1, grain.mul(0.45).add(0.54), attribute('railMasonry', 'float')));
 }
 
 export function createKopParkweg(_footprints, site) {

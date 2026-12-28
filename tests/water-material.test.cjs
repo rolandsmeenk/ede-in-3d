@@ -153,6 +153,7 @@ const sandbox = {
   },
   ISLAND_BOUNDS: { minX: -1100, maxX: 1100, minZ: -5600, maxZ: 6400, waterLevel: -2.2 },
   EDE_DATA: null,
+  pondEdges: null,
   waterSnowCover: wrap(0),
   iceSnowRetention: () => iceSnowMask,
   applySnowMaterial: (material, options) => Object.assign(material, { snowOptions: options }),
@@ -320,6 +321,28 @@ test('water emissiveNode evaluates skyline reflections at twilight/midnight in u
     assert.equal(env.fwidthInsideBranch, 0);
   } finally {
     env.waterIce = 0;
+  }
+});
+
+test('shallow water reveals the bed only at liquid pond margins', () => {
+  env.posWorld = [-1608, -10.54, 754];
+  sandbox.EDE_DATA = {};
+  const water = createWaterMaterial();
+  function sample(edge) {
+    sandbox.pondEdges = () => ({ r: wrap(edge) });
+    return water.colorNode.eval();
+  }
+  try {
+    env.waterIce = 0;
+    const deep = water.colorNode.eval();
+    assert.deepEqual(sample(0), deep);
+    assert.ok(sample(1)[0] > deep[0]);
+    env.waterIce = 1;
+    assert.deepEqual(sample(1), sample(0));
+  } finally {
+    env.waterIce = 0;
+    sandbox.EDE_DATA = null;
+    sandbox.pondEdges = null;
   }
 });
 

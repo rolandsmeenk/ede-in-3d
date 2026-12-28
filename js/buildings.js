@@ -2386,22 +2386,29 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
         const tint = !pitched && observedRoof ? observedRoof.fallback_colour_hex ?? observedRoof.colour_hex
           : pitched && !shed ? neighbourhood.roofColor : null;
         const tiles = tint != null ? new THREE.Color(tint).toArray() : null;
+        const town = !roofSurvey && roofProfileData?.byOsm?.get(roofTarget.osmId);
         const profile = !observedRoof && roofProfileData && (pitched || source.roofShape === 'flat')
           ? edeRoofProfileAt(roofProfileData, { ...roofTarget, roofShape: pitched ? roofShape : 'flat' }) : null;
         const profileTint = profile?.fallback_colour_hex
           ? new THREE.Color(profile.fallback_colour_hex).toArray() : null;
-        colorEdeRoof(roof, source.id, roofPalette[Math.floor(tone * 3)], aerial, tiles, profileTint);
-        applyRoofProfileStyle(roof, profile);
+        const townTint = !profile && town?.fallback_colour_hex
+          ? new THREE.Color(town.fallback_colour_hex).toArray() : null;
+        colorEdeRoof(roof, source.id, roofPalette[Math.floor(tone * 3)], aerial, townTint ?? tiles, profileTint);
+        applyRoofProfileStyle(roof, profile ?? (roofShape === 'gabled' ? town : null));
         roof.userData.buildingTile = tile;
         if (replacements) roof.userData.fallbackId = source.id;
         roofs.push(roof);
-        if (!pitched && observedRoof?.fit_flat_fallback) {
+        // The fallback can flatten a pitched or stepped roof. Keep the surveyed
+        // XZ outline and derive all heights from this mesh, never from LoD 2.2.
+        const fittings = !roofSurvey && roofProfileData?.fittingsByOsm?.get(roofTarget.osmId);
+        if ((!pitched && observedRoof?.fit_flat_fallback) || fittings?.length) {
           const index = roof.index;
           const triangles = [];
-          for (let i = 0; i + 2 < index.count; i += 3) {
-            triangles.push({ a: index.getX(i) * 3, b: index.getX(i + 1) * 3, c: index.getX(i + 2) * 3 });
+          for (let i = 0; i + 2 < (index?.count ?? roof.attributes.position.count); i += 3) {
+            triangles.push(index ? { a: index.getX(i) * 3, b: index.getX(i + 1) * 3, c: index.getX(i + 2) * 3 }
+              : { a: i * 3, b: i * 3 + 3, c: i * 3 + 6 });
           }
-          const fitted = fitSurveyedRoofFeatures(industrialRoofFeatures(roofSurvey), triangles, roof.attributes.position.array);
+          const fitted = fitSurveyedRoofFeatures(fittings || industrialRoofFeatures(roofSurvey), triangles, roof.attributes.position.array);
           roofFittings = createSurveyedSolarGeometry(fitted);
         } else if (roofSurvey && !observedRoof) {
           const arrays = roofSurvey.planes?.flatMap(plane => plane.solar_panels ?? []) ?? [];

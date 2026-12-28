@@ -1,4 +1,4 @@
-import { attribute, mix, normalWorld, positionWorld, texture, vec2, vertexColor } from 'three/tsl';
+import { attribute, mix, normalWorld, positionWorld, texture, vec2 } from 'three/tsl';
 import { CivicBatch, facePanel, faceWindow, makeGroup, wallColliders, addLandmarkLod } from './ede-civic-landmarks.js';
 import { createFacadeSurfaceTexture } from './ede-facade-material.js';
 import { HARTOGSHOF_COS, HARTOGSHOF_FOOTPRINTS, HARTOGSHOF_SIN, HARTOGSHOF_WINGS, hartogshofPoint } from './ede-hartogshof-survey.js';
@@ -233,8 +233,7 @@ export function createHartogshof(footprints = HARTOGSHOF_FOOTPRINTS) {
   const brick = texture(masonryTexture, vec2(alongWall.div(1.04), positionWorld.y.div(0.64))).r;
   const masonry = normalWorld.y.abs().lessThan(0.25).and(attribute('civicGloss', 'float').lessThan(0.1));
   const material = group.children[0].material;
-  const tint = material.colorNode;
-  material.colorNode = (tint ? tint.mul(tint) : vertexColor()).mul(mix(1, brick.mul(0.22).add(0.80), masonry.toFloat()));
+  material.colorNode = material.colorNode.mul(mix(1, brick.mul(0.22).add(0.80), masonry.toFloat()));
 
   const details = trim.mesh();
   details.castShadow = false;

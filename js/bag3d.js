@@ -402,7 +402,7 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
     const surveyed = roof && review && pitch >= review.minimum_pitch_degrees && pitch <= review.maximum_pitch_degrees
       && Math.max(heights[ia], heights[ib], heights[ic]) <= (review.maximum_height_m ?? Infinity);
     const compatible = profile && pitch >= profile.scope.minimum_pitch_degrees && pitch <= profile.scope.maximum_pitch_degrees;
-    const tile = roof && !compatible && roofColors.has(id) && horizontalNormal > area * 0.25;
+    const tile = roof && !compatible && !profile?.townTint && roofColors.has(id) && horizontalNormal > area * 0.25;
     const kind = surveyed ? 8 : tile ? 4 : roof ? 1 : 2;
     if (uses) {
       uses[ia] |= kind; uses[ib] |= kind; uses[ic] |= kind;
@@ -431,7 +431,7 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
         profileStyle = [2, axisX / spacing, axisZ / spacing, style.strength];
       }
     }
-    const profileTint = compatible ? profile.fallback_colour_hex : null;
+    const profileTint = profile?.townTint ?? (compatible ? profile.fallback_colour_hex : null);
     roofs.get(id).push({ i, a, b, c, area, kind, profileStyle, profileTint });
   }
   const colors = geometry.attributes.color.array;
@@ -445,10 +445,11 @@ function* colorBagRoofs(geometry, featureIds, roofColors, roofProfiles, useAeria
   for (const [id, triangles] of roofs) {
     yield;
     const survey = roofSurveys?.get(id);
-    const surveyTint = survey && fallbackColor.setHex(survey.roof_render.colour_hex).toArray();
-    if (survey) decorations.push(...fitSurveyedRoofFeatures(industrialRoofFeatures(survey),
+    if (survey?.townFeatures) decorations.push(...fitSurveyedRoofFeatures(survey.townFeatures, triangles, positions));
+    const surveyTint = survey?.roof_render && fallbackColor.setHex(survey.roof_render.colour_hex).toArray();
+    if (survey?.roof_render) decorations.push(...fitSurveyedRoofFeatures(industrialRoofFeatures(survey),
       triangles.filter(triangle => triangle.kind === 8), positions));
-    const aerialTint = useAerial && triangles.some(triangle => triangle.kind === 1)
+    const aerialTint = useAerial && !roofProfiles.get(id)?.townTint && triangles.some(triangle => triangle.kind === 1)
       ? estimateRoofColor(triangles, positions) : null;
     for (const { i, a, b, c, kind, profileStyle, profileTint } of triangles) {
       const tint = kind === 8 ? surveyTint : kind === 4 ? roofColors.get(id)
@@ -648,7 +649,8 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
           roofShape: profileRoofShapes.has(seed) ? profileRoofShapes.get(seed) : footprint?.source?.roofShape,
           osmId: footprint?.osmId ?? footprint?.source?.id,
         });
-        if (roofProfile) roofSurfaceProfiles.set(seed, roofProfile);
+        const town = roofSurveys?.get(seed)?.townProfile;
+        if (roofProfile || town) roofSurfaceProfiles.set(seed, roofProfile ?? town);
       }
       let kept;
       if (!fid && omitted.has(0)) continue;
@@ -935,7 +937,16 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
       if (!bounds || bounds[0] > max.x || bounds[2] < min.x || bounds[1] > max.z || bounds[3] < min.z) continue;
       roofRecords.set(id, record);
     }
-    const roofSurveyTables = roofRecords.size ? await readBagFacadeFeatures(gltf, roofRecords).catch(() => null) : null;
+    const town = roofProfileData?.byBag;
+    const fittings = roofProfileData?.fittingsByBag;
+    const roofSurveyTables = roofRecords.size || town?.size || fittings?.size ? await readBagFacadeFeatures(gltf, {
+      get(id) {
+        if (roofRecords.has(id)) return roofRecords.get(id);
+        const profile = town?.get(id);
+        const townFeatures = fittings?.get(id);
+        return (profile || townFeatures) && !excluded.has(id) ? { townProfile: profile, townFeatures } : undefined;
+      },
+    }).catch(() => null) : null;
     const limitToMunicipality = !playableBoundsCovered(min.x, min.z, max.x, max.z);
     const ownership = limitToMunicipality ? await loadBagBoundaryOwnership().catch(error => {
       console.warn('[bag3d] using boundary bounds for building ownership:', error.message);

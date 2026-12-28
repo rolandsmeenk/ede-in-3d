@@ -1778,6 +1778,30 @@ class ThirdPersonControllerManager {
     return out;
   }
 
+  // Sample the binocular sight line against the local terrain and the same
+  // footprint / height checks used for walking, without raycasting the city.
+  hasLineOfSight(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const distance = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.ceil(distance));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (terrainHeightAt(from.x + dx * t, from.z + dz * t) >= from.y + dy * t) return false;
+    }
+    const probe = { radius: .13, extX: .13, extZ: .13, bottom: 0, top: 0 };
+    const nearby = this.nearColliders(from.x + dx / 2, from.z + dz / 2, distance / 2 + probe.radius);
+    for (const c of nearby) {
+      if (c.maxY < Math.min(from.y, to.y) || c.minY > Math.max(from.y, to.y) ||
+          c.maxX < Math.min(from.x, to.x) || c.minX > Math.max(from.x, to.x) ||
+          c.maxZ < Math.min(from.z, to.z) || c.minZ > Math.max(from.z, to.z)) continue;
+      for (let i = 1; i <= steps * 4; i++) {
+        const t = i / (steps * 4);
+        if (buildingContact(c, from.x + dx * t, from.y + dy * t, from.z + dz * t, probe)) return false;
+      }
+    }
+    return true;
+  }
+
   collisionHeight(pos, groundOffset) {
     if (this.activeMode === 'helicopter') return helicopterAltitude(pos.x, pos.z, pos.y);
     if (groundOffset === null) return pos.y;

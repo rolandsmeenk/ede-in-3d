@@ -239,7 +239,7 @@ function buildExterior(site, buildings, decorate, finish) {
   mesh.geometry.setAttribute('civicMasonry', new THREE.Float32BufferAttribute(masonry, 1));
   masonryTexture ??= createFacadeSurfaceTexture().texture;
   const grain = texture(masonryTexture, uv()).r;
-  mesh.material.colorNode = mix(1, grain.mul(0.67).add(0.39), attribute('civicMasonry', 'float'));
+  mesh.material.colorNode = mesh.material.colorNode.mul(mix(1, grain.mul(0.67).add(0.39), attribute('civicMasonry', 'float')));
   return model;
 }
 

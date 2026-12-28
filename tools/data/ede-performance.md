@@ -1,5 +1,80 @@
 # Ede in 3D performance verification
 
+## Phase 2 · Sky visibility, contact shading, banks and asphalt
+
+All eight views held a **33.3 ms median** with each build and preset. The mean of the per-view 95th percentiles increased by 0.24 ms on Fast and 0.68 ms on Standard. The observed 30 FPS cadence can hide changes in GPU headroom. Keep Fast as the default. Standard adds half-resolution GTAO and a depth-aware filter.
+
+| View | Fast p95 before → after (ms) | Standard p95 before → after (ms) |
+| --- | ---: | ---: |
+| Ede-Wageningen | 34.6 → 35.4 | 34.7 → 35.2 |
+| Kuiperplein | 34.9 → 35.3 | 34.7 → 35.2 |
+| Kolkakkerweg | 35.1 → 35.3 | 34.8 → 35.2 |
+| Helicopter | 35.2 → 35.3 | 34.2 → 35.1 |
+| Camera jump | 35.1 → 35.3 | 34.6 → 35.1 |
+| Oude Kerk shade | 35.2 → 35.3 | 34.8 → 35.2 |
+| Victoriavijver bank | 35.2 → 35.3 | 34.6 → 35.1 |
+| N224 asphalt | 35.3 → 35.3 | 33.4 → 35.1 |
+| Mean | 35.075 → 35.313 | 34.475 → 35.150 |
+
+| Measurement | Fast before → after | Standard before → after |
+| --- | ---: | ---: |
+| Startup (s) | 25.89 → 26.57 | 26.03 → 25.95 |
+| Peak sampled V8 heap and backing storage (MiB) | 4,840 → 4,940 | 5,103 → 5,004 |
+| Mean draws per frame | 870 → 823 | 940 → 934 |
+| Mean triangles per frame (millions) | 4.20 → 4.01 | 4.40 → 4.41 |
+| Mean per-view median scene GPU time (ms) | 8.79 → 9.43 | 9.05 → 8.59 |
+| Longest frame (ms) | 333.3 → 66.7 | 35.4 → 35.3 |
+
+The scene timing excludes post-processing. The extra Standard passes averaged 5.23 ms for GTAO and 5.16 ms for its filter across per-view median GPU timestamps. Passes can overlap, so adding those numbers would overstate the measured frame impact. Both presets load 8,401,405 bytes of [compressed maps](../../docs/map-and-assets.md#sky-visibility-and-natural-banks), which expand to 39.8 MiB including page tables. Compact skips these assets and both passes.
+
+On December 28, 2026, Chrome 159 WebGPU on an Apple M4 Pro rendered 1600 × 900 in an isolated profile. Each build ran once per preset in a fresh tab, in Fast before/after then Standard after/before order. The baseline includes Phase 1. Both snapshots exclude concurrent unrelated edits. The harness used its warm-cache setting, active simulated traffic, a fixed seed, midday and a fixed simulation step. Each view contributed 90 measured frames, 2,880 in total. The public 3DBAG stream and traffic can vary. The two largest baseline Fast stalls occurred at the pond and the N224. One paired run cannot establish a trend in stalls, startup, draws or memory. An earlier shader experiment produced a blank frame and was discarded before the four runs above.
+
+Use the same [local profiling setup](../../docs/running.md#graphics-and-profiling) for each snapshot. Run once with each quality setting in a fresh tab and give each output a distinct name.
+
+```sh
+EDE_BENCH_SCENARIOS=surfaces EDE_BENCH_RUNS=1 EDE_BENCH_FRAMES=90 \
+  EDE_BENCH_CACHE=warm EDE_BENCH_TRAFFIC=active \
+  node tools/benchmark-ede.mjs /tmp/ede-surfaces-standard.json http://127.0.0.1:8000 9297 'perf=1&quality=standard'
+```
+
+The comparison screenshots use Standard, fixed cameras and summer midday with traffic and the HUD hidden. They were captured separately from the active-traffic benchmark.
+
+## Fast shadows, bloom, sunlight and minimap — December 2026
+
+On an Apple M4 Pro in Chrome 159 WebGPU at 1600 × 900, **Fast submitted 5.8% fewer draws and 6.7% fewer triangles per frame** across the five standard views. Median frame time held at 33.3 ms in every run. The mean of the per-view p95 frame times was 33.89 ms before and 33.90 ms after. The test shows less rendering work at the same observed frame rate.
+
+| View | Mean draws before → after | Mean triangles (millions) | Render submission p95 (ms) | Frame p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Ede-Wageningen | 932 → 855 | 4.07 → 3.94 | 13.55 → 12.00 | 33.85 → 34.10 |
+| Kuiperplein | 905 → 823 | 4.85 → 4.29 | 16.35 → 14.70 | 33.85 → 33.95 |
+| Kolkakkerweg | 964 → 929 | 4.94 → 4.62 | 15.00 → 13.35 | 33.85 → 33.75 |
+| Helicopter | 1,144 → 1,100 | 5.03 → 4.81 | 18.95 → 17.80 | 34.05 → 33.85 |
+| Camera jump | 953 → 906 | 4.80 → 4.44 | 13.00 → 12.40 | 33.85 → 33.85 |
+| All views | 980 → 922 | 4.74 → 4.42 | 15.37 → 14.05 | 33.89 → 33.90 |
+
+Two runs per build in baseline, updated, updated, baseline order. Each used a fresh tab in the same isolated browser profile, a static localhost server, active simulated traffic, the public 3DBAG stream, fixed midday, seed and simulation step. The snapshots differ only in the Phase 1 changes against `75851222`. Each view sampled 100 frames per run. Each table cell averages the corresponding run statistics. Traffic and streamed geometry can vary between runs. An earlier same-tab reload stalled during startup and was abandoned before collecting frames.
+
+The worst baseline frame was 34.4 ms. The first updated station run had a 200.1 ms frame, with a 34.3 ms maximum on the repeat. A preliminary baseline run also had a 200 ms station frame. Startup took 24.87–25.01 s before and 24.78–27.46 s after. These samples do not establish an improvement in startup or isolated stalls.
+
+Fast uses 2048 px shadow tiles with a shorter reach. Mean per-view median GPU timestamps fell from 2.24 to 1.55 ms for the near cascade and from 2.38 to 1.72 ms for the far cascade. Bloom starts at 560 × 315 instead of 800 × 450. Its high-pass GPU timestamps varied substantially and averaged higher (1.22 → 1.96 ms). The smaller target alone does not demonstrate a bloom timing win. GPU passes can overlap. The timings cover the combined changes including directional sunlight in the haze.
+
+To repeat a single run, serve the selected snapshot at the URL below and open a fresh tab as the only page in the [isolated benchmark browser](../../docs/running.md#graphics-and-profiling).
+
+```sh
+EDE_BENCH_RUNS=1 EDE_BENCH_CACHE=warm EDE_BENCH_TRAFFIC=active EDE_BENCH_FRAMES=100 \
+  node tools/benchmark-ede.mjs /tmp/ede-fast.json http://127.0.0.1:8000 9297 'perf=1&quality=fast'
+```
+
+For the seven tree views, set `EDE_BENCH_SCENARIOS=trees` and `EDE_BENCH_FRAMES=75`. Two runs per build averaged 958 → 923 draws and 4.29 → 4.17 million triangles per frame. Median intervals again held at 33.3 ms. The woodland landing averaged 1,247 → 1,225 draws with p95 intervals of 34.1 ms in both baseline runs and 34.0 and 33.8 ms after the change.
+
+The fast sideways pan warrants further monitoring. Baseline p95 intervals were 33.4 and 33.6 ms, with a worst frame of 66.7 ms. The first updated run had a 1,200 ms stall and a 66.7 ms p95. The repeat measured 33.6 ms p95 and 34.2 ms maximum. The cause of the outlier remains unresolved.
+
+At Kuiperplein, a stationary player and fixed camera kept three nearby moving car markers in the 286 × 182 minimap. After 50 settling frames, counting canvas `drawImage` calls for 120 animation frames gave 120 → 12 redraws with traffic running and 120 → 0 with traffic paused. Marker positions accumulate relative to the last draw until they move at least 0.4 device pixels on either axis. Camera turns, player motion, zoom, map updates and resizing can independently trigger a redraw.
+
+Visual checks covered a low sun looking west from Ginkelse Heide and a midnight aerial view of the centre. Compact reached the first playable frame on WebGL 2 and Standard on WebGPU. The timed comparisons above used desktop Fast.
+
+## Earlier renderer and streaming comparison
+
 Measured on an Apple M4 Pro in Chrome WebGPU at 1600 × 900 and device scale 1. Both the original and revised builds used the 12 m AHN grid. The script fixed the service clock, midday lighting, random seed and camera path. The paired renderer runs used a fixed simulation timestep with traffic and parking active, clear weather and the public 3DBAG feed. The static server supplied local data without live traffic and weather overrides. The profiler follows Geneva's independent switches. [Geneva profiler](https://github.com/emmanpi/slop-geneva/blob/main/js/perf.js#L3-L18)
 
 ## Startup and memory

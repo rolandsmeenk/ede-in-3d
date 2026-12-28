@@ -16,13 +16,36 @@ In **Environment → Custom**, enter a date and time in Ede and select **Preview
 
 At weekday rush hours, more trips head toward schools, workplaces and Ede-Wageningen station in the morning and toward homes in the afternoon. Marktplein gets more foot traffic during the Monday and Saturday markets. On Friday and Saturday evenings, nightlife concentrates around Astrant, Kuiperplein and Museumplein, tapering after 02:00. Holiday and weather adjustments affect the ambient simulation. [Municipal market hours](https://zoek.officielebekendmakingen.nl/gmb-2024-241322.html) · [Astrant programme](https://astrant-ede.nl/) · [Dutch public holidays](https://www.government.nl/home/question-and-answer/work/public-holidays-in-the-netherlands)
 
-Open **Menu → Agenda** for the next twelve months of bundled events. **Preview** sets the event date and moves to its venue where the loaded map includes it. To add a confirmed edition, edit [the event calendar](../js/ede-event-calendar.js). Each entry has published dates, a venue and source, optional local hours, and a zone used to place extra foot traffic. Use `centrum` or `ginkelse-heide` for the existing areas. The simulation uses 12:00–22:00 for general festival attendance when individual hours vary. Add a campaign palette to promote major occasions on ads. Campaigns have a separate 14-day lead-up and run through the final event day.
+Open **Menu → Agenda** to browse the next twelve months or choose a month. **Preview** sets the date and time in Ede and moves to a nearby landmark if the venue is on the loaded map. The 2027 selection covers Ede, Ginkelse Heide, Bennekom and Lunteren. Dates come from [Gemeente Ede](https://www.ede.nl/aanvragen-en-regelen/evenementenkalender/evenementenkalender-2027), [Ede Centrum](https://www.edecentrum.nl/evenementen/), [Bezoek Ede](https://www.bezoek-ede.nl/agenda/agenda) and event organisers. Use **Event details** to check for programme changes.
+
+The agenda shows published Amsterdam times. When only a start time is available, the preview opens at that time and the simulation models an hour of attendance. For untimed events the default preview is 14:00, with crowds from 12:00 to 22:00. The Avond4daagse uses an evening crowd estimate of 18:00–21:00.
+
+To add an edition, edit [the event calendar](../js/ede-event-calendar.js). Each entry links a date or date range to a venue, a source and a crowd zone in [ede-activity.js](../js/ede-activity.js). Use `hours` for published times and `attendance` for a simulation window. Events with a campaign palette appear on ads from 14 days before opening through the final event day.
 
 On Ginkelse Heide, dry daylight and a steady breeze can bring out one kite flyer on weekdays and up to three on spring and summer weekend afternoons. Severe gusts, unsuitable weather and the active Airborne programme keep the site clear. In Live, kite attendance requires an available weather reading. For a Custom preview, **Clear** supplies a suitable breeze.
 
 ### Wildlife and wildflowers
 
-Live and date previews use the date in Ede and the Sun’s elevation. The season presets use representative dates. On the Ginkel, look for heather and tormentil, skylarks in open habitat, summer butterflies in suitable weather and nightjars at dusk. Daisies on mapped grass close at night. In Planken Wambuis, deer and wild boar encounters depend on the date, time and terrain. The two modeled sheep flocks follow separate simulated routes at Ginkelse Heide and De Kreel. Wildlife schedules and encounters are illustrative. [Habitat and flowering data](map-and-assets.md#refresh-the-nature-habitat-layer) · [Zuid-Ginkel bird survey](https://pub.sovon.nl/static/publicaties/rap_2017-10_brv-zuid-ginkel-edezk.pdf) · [Sovon nightjar timing](https://stats.sovon.nl/stats/soort/7780) · [Heath butterfly flight season](https://vlinderstichting.nl/vlinder/heivlinder/) · [Planken Wambuis wildlife](https://www.natuurmonumenten.nl/natuurgebieden/planken-wambuis/wild-zien-op-planken-wambuis) · [Edese Schaapskudden](https://edeseschaapskudden.nl/)
+In Walk mode, press **B** or tap **Binoculars**. Drag towards the arrow and keep the animal in the ring for 0.35 seconds. The guide shows its name and distance and saves each species once in this browser when local storage is available. The sight check uses terrain and building colliders. Foliage and passing traffic can still hide an animal.
+
+Open **Menu → Wildlife** to filter the 20 entries by animal or place. **Preview** moves you to a viewpoint on foot, raises the binoculars and sets a clear date and time in Ede. The arrow follows the selected animal until you spot it or 40 seconds pass. Allow up to 17 seconds for a red deer, wild boar or wolf to appear. Choose **Preview** again to replay an encounter or **Environment → Live** to return to the current time and weather.
+
+The compact town map offers eight previews across ENKA, Veldhuizerbos and Kernhem. The full map offers all 20. Both maps share the checklist in the same browser.
+
+| Area in the simulation | What to look for |
+| --- | --- |
+| ENKA | A peregrine falcon circles high above the chimney in dry daylight. [IVN Ede](https://www.ivn.nl/afdeling/ede/werkgroep-vogels/) |
+| Veldhuizerbos | A grey heron, two gadwall and a diving Eurasian coot at the pond. Look up for a circling common buzzard and a hovering common kestrel. Wait for the coot to surface before aiming. |
+| Kernhem | Daubenton’s bat flies low over the pond. Look higher near Huis Kernhem for a brown long-eared bat. Both appear on mild, dry evenings from April through October. |
+| Wekeromse Zand | A red fox at dawn or dusk, a grazing roe deer in the morning and a badger on some dry evenings. Scan the sand for a basking sand lizard on warm, sunny days. |
+| Ginkelse Heide and De Ginkel | Skylarks above open heath, a European stonechat on a low shrub and a lesser spotted woodpecker climbing a tree near the nature centre. Heathland butterflies appear near sand and grass on warm, calm days. |
+| De Ginkel and Planken Wambuis | Nightjars at woodland edges from May to mid-August at dusk. |
+| Planken Wambuis | Look for a roe deer in the morning or a red fox around dawn or dusk. A red deer or wild boar may cross a woodland edge in the evening. |
+| Veluwe | A grey wolf can cross open land on rare evenings. The simulation keeps it over 100 m away. [Gemeente Ede guidance](https://www.ede.nl/in-de-gemeente-ede/wolf-in-gemeente-ede) · [BIJ12 regional distribution](https://www.bij12.nl/onderwerp/wolf/verspreiding-wolf-in-nederland/) |
+
+The [encounter rules](../js/ede-wildlife-activity.js) use broad areas, mapped habitat and weather. The game generates individual sightings and contains no real wolf tracking data. See [wildlife spotting sources](../tools/data/ede-wildlife.sources.md) for the surveys and local guidance behind each animal and the choices made for gameplay.
+
+Live and date previews use the date in Ede and the Sun’s elevation. The season presets use representative dates. On De Ginkel, look for heather and tormentil. Daisies on mapped grass close at night. The two domestic sheep flocks follow separate simulated routes at Ginkelse Heide and De Kreel and are outside the checklist. [Habitat and flowering data](map-and-assets.md#refresh-the-nature-habitat-layer) · [Edese Schaapskudden](https://edeseschaapskudden.nl/)
 
 ### Weekly markets and Marktplein fountains
 
@@ -69,6 +92,12 @@ uv run --with pyproj==3.8.0 --with 'shapely>=2.1' python tools/build-ede-window-
 ## Live road traffic
 
 The live server caches the national NDW DATEX II v3 and OVapi GTFS-Realtime feeds and serves only matches within the Ede map. NDW readings change demand and cruising speed on their matched direction. Posted or applicable temporary limits cap speed. Valid closures block new entry. The camera-local simulation uses Amsterdam time-of-day demand and the timetable when live data expires. See the [traffic data notes](../tools/data/ede-traffic-sources.md) for coverage, fallbacks, and the frame-time measurements.
+
+## Traffic lights
+
+The Ede signal heads, simulated drivers and [traffic controls overlay](running.md#graphics-and-profiling) use the same signal state. Road IDs, facing direction, level and lane endpoints link the heads to approaching traffic. The simulation uses directional arrows when the data distinguishes movements. Missing links use a nearby signal group for that direction or a local timed cycle. Timings are simulated unless a configured signal feed provides a fresh update.
+
+Drivers brake for red and stop on amber if they have enough room. Their braking distance accounts for speed, reaction time and road conditions. Vehicles already past the stop line can clear the junction. Only vehicles on an active emergency dispatch may pass a red light, and they still check for crossing traffic, pedestrians and room to exit. Flashing amber and dark lights return the approach to the ordinary priority rules.
 
 ## Vehicle mix
 

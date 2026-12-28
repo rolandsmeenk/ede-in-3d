@@ -97,7 +97,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, nearF
 
   const KERB = 1.6; // how far along a crosswalk track pedestrians wait to cross (the curb is 2 m along)
   const kerb = p => p.route?.crossing ? 0 : KERB;
-  const walkSignal = p => p.route?.crossing ? mayCrossMapped(p.route, p) : walkOn(p.side);
+  const walkSignal = p => p.route?.crossing ? mayCrossMapped(p.route, p) : walkOn(p.side, p.node);
   const crossingClear = p => p.route?.crossing ? mayCrossMapped(p.route, p) : mayCross(p);
   const pedRoutes = createPedestrianRoutes(network, blockAt);
   const track = { ax: 0, az: 0, ux: 0, uz: 1, len: 1, node: null, side: 0, line: 0, route: null };

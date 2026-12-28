@@ -106,7 +106,7 @@ class CameraSystem {
       } else if (!pair) {
         const sensitivity = this.activePresetId === BINOCULARS.id ? 0.3 : 1;
         this.orbitYawOffset -= dx * 0.0065 * sensitivity;
-        this.orbitPitchOffset = Math.max(-0.32, Math.min(0.68, this.orbitPitchOffset + dy * 0.005 * sensitivity));
+        this.adjustPitch(dy * 0.005 * sensitivity);
       }
       this.userOrbitTimer = 4.0;
     });
@@ -139,6 +139,9 @@ class CameraSystem {
     const preset = presetId === BINOCULARS.id && this.controllerManager.getActiveEntity().type === 'person'
       ? BINOCULARS : CAMERA_PRESETS.find((p) => p.id === presetId);
     if (!preset) return false;
+    if (preset === BINOCULARS && this.activePresetId !== BINOCULARS.id) {
+      this.binocularPitch = Math.atan2(18 * Math.sin(this.orbitPitchOffset) - 1.5, 40);
+    }
     this.activePresetId = preset.id;
     this.camera.fov = preset.fov;
     this.camera.updateProjectionMatrix();
@@ -157,14 +160,24 @@ class CameraSystem {
     if (!lookX && !lookY && !zoom) return;
     const sensitivity = binoculars ? 0.3 : 1;
     this.orbitYawOffset -= lookX * 2.0 * dt * sensitivity;
-    this.orbitPitchOffset = Math.max(-0.32, Math.min(0.68, this.orbitPitchOffset + lookY * 1.25 * dt * sensitivity));
+    this.adjustPitch(lookY * 1.25 * dt * sensitivity);
     this.zoomMultiplier = Math.max(0.45, Math.min(2.4, this.zoomMultiplier + zoom * 0.9 * dt));
     this.userOrbitTimer = 4.0;
+  }
+
+  adjustPitch(delta) {
+    // Follow birds overhead without carrying steep angles into the chase camera.
+    if (this.activePresetId === BINOCULARS.id) {
+      this.binocularPitch = Math.max(-1.54, Math.min(1.54, this.binocularPitch + delta));
+    } else {
+      this.orbitPitchOffset = Math.max(-0.32, Math.min(0.68, this.orbitPitchOffset + delta));
+    }
   }
 
   resetOrbit() {
     this.orbitYawOffset = 0;
     this.orbitPitchOffset = 0.09;
+    this.binocularPitch = 0;
     this.zoomMultiplier = 1;
     this.userOrbitTimer = 0;
   }
@@ -290,13 +303,20 @@ class CameraSystem {
           entity.position.y + eyeY,
           entity.position.z + Math.cos(entity.heading) * fwdOffset
         );
-        const sway = binoculars ? Math.min(Math.abs(entity.speed), 1.5) : 0;
-        const yaw = totalYaw + Math.sin(elapsed * 8) * sway * 0.002;
-        desiredLook.set(
-          entity.position.x + Math.sin(yaw) * 40,
-          entity.position.y + eyeY + Math.sin(-this.orbitPitchOffset) * 18 + 1.5 + Math.sin(elapsed * 16) * sway * 0.08,
-          entity.position.z + Math.cos(yaw) * 40
-        );
+        if (binoculars) {
+          const sway = Math.min(Math.abs(entity.speed), 1.5) * 0.002;
+          const yaw = totalYaw + Math.sin(elapsed * 8) * sway;
+          const pitch = this.binocularPitch - Math.sin(elapsed * 16) * sway;
+          const reach = 40 * Math.cos(pitch);
+          desiredLook.set(desiredPos.x + Math.sin(yaw) * reach, desiredPos.y - 40 * Math.sin(pitch),
+            desiredPos.z + Math.cos(yaw) * reach);
+        } else {
+          desiredLook.set(
+            entity.position.x + Math.sin(totalYaw) * 40,
+            entity.position.y + eyeY + Math.sin(-this.orbitPitchOffset) * 18 + 1.5,
+            entity.position.z + Math.cos(totalYaw) * 40
+          );
+        }
         break;
       }
 

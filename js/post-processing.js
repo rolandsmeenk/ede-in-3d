@@ -29,7 +29,7 @@ const LOOKS = {
   midnight: { exposure: 1.04, contrast: 1.08, saturation: 1.06, balance: [0.985, 1.00, 1.035], bloom: 0.30, threshold: 1.00 }
 };
 
-function createPostProcessing(renderer, sceneColor, reflections, { bloomEnabled = true } = {}) {
+function createPostProcessing(renderer, sceneColor, reflections, { bloomEnabled = true, bloomScale = 0.5 } = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // Exposure is applied before bloom so its threshold follows the image's exposed brightness.
   // RenderPipeline performs ACES and the output color-space conversion exactly once, after this graph.
@@ -48,7 +48,7 @@ function createPostProcessing(renderer, sceneColor, reflections, { bloomEnabled 
   const bloomPass = bloomEnabled ? bloom(bloomInput, 0.24, 0.40, 1.20) : null;
   if (bloomPass) {
     bloomPass.smoothWidth.value = 0.30;
-    bloomPass.setResolutionScale(0.5);
+    bloomPass.setResolutionScale(bloomScale);
   }
 
   const outputNode = Fn(() => {

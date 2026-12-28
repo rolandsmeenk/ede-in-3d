@@ -3,6 +3,7 @@ import {
   Fn,
   float,
   vec3,
+  vec4,
   uniform,
   mix,
   fog,
@@ -18,6 +19,7 @@ import {
   abs,
   select,
   dot,
+  inverseSqrt,
   smoothstep,
   sqrt,
   If
@@ -147,8 +149,9 @@ function lerpHex(a, b, weight) {
 }
 
 class LightingSystem {
-  constructor(scene, renderer = null, cloudSteps = 8) {
+  constructor(scene, renderer = null, cloudSteps = 8, fast = false) {
     this.scene = scene;
+    this.fast = fast;
     this.activePresetId = 'golden';
     this.live = false;
     this.weather = null;
@@ -171,6 +174,7 @@ class LightingSystem {
     // The skydome combines Preetham scattering with a volume cloud layer and the astronomical Moon.
     this.uSkyExposure = uniform(0.148);
     this.uNightFactor = uniform(0.0);
+    this.uHazeSun = uniform(new THREE.Color(0));
     this.uNightSkyColor = uniform(new THREE.Color(0x0b1528));
     this.uShowMoon = uniform(0.0);
     this.uMoonDirection = uniform(new THREE.Vector3());
@@ -237,12 +241,12 @@ class LightingSystem {
     this.sunLight = new SunLight(0xffca92, 5.8);
     this.sunLight.position.copy(TIME_PRESETS.golden.sunDir);
     this.sunLight.castShadow = true;
-    // Two cascades share an atlas: use 3072px tiles when a 6144px texture fits, otherwise 2048px tiles.
+    // Both cascades share an atlas. Fast uses 2048 px tiles even on large GPUs.
     const maxTex = (renderer && renderer.backend && renderer.backend.device && renderer.backend.device.limits.maxTextureDimension2D) || 4096;
-    const tile = maxTex >= 6144 ? 3072 : 2048;
+    const tile = !fast && maxTex >= 6144 ? 3072 : 2048;
     this.sunLight.shadow.mapSize.set(tile, tile);
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 300;
+    this.sunLight.shadow.camera.far = fast ? 220 : 300;
     // Suppress shadow acne along the surface normal in world units
     // so short casters like cars, curbs, tree trunks, and pedestrians keep crisp contact shadows
     this.sunLight.shadow.normalBias = 0.05;
@@ -281,7 +285,14 @@ class LightingSystem {
     const tau = this.uFogDensity.mul(dist).mul(meanDensity);
     // Blend to the horizon before the moving far plane clips the landscape.
     const rangeFade = smoothstep(cameraFar.mul(0.7), cameraFar, positionView.z.negate());
-    return fog(skyColor, mix(float(1.0).sub(exp(tau.mul(tau).negate())), 1, rangeFade));
+    const aerial = fog(skyColor, mix(float(1.0).sub(exp(tau.mul(tau).negate())), 1, rangeFade));
+    // Forward scattering along the sightline. Fade to the baked sky at the far
+    // plane so the moving landscape edge never draws a bright seam.
+    const g = 0.78;
+    const k = float(1 + g * g).sub(dot(dir, cityUniforms.uSkySunDir).mul(2 * g));
+    const phase = inverseSqrt(k.mul(k).mul(k)).mul((1 - g * g) / (4 * Math.PI));
+    const scatter = this.uHazeSun.mul(phase).mul(exp(tau.negate()).oneMinus()).mul(rangeFade.oneMinus());
+    return aerial.add(vec4(scatter, 0));
   }
 
   bakeEnvironmentMap() {
@@ -409,6 +420,9 @@ class LightingSystem {
     this.uMoonVisibility.value = (1 - fog) * (1 - overcast);
 
     this.sunLight.intensity = p.sunIntensity * (1 - (0.64 * cloud) * weight - 0.17 * fog) * (1 - 0.48 * storm);
+    // Night uses a directional fill light, which must not create a solar glow.
+    const sunlight = (p.showSunDisc ?? 1) * (1 - overcast) * (1 - fog);
+    this.uHazeSun.value.copy(this.sunLight.color).multiplyScalar(0.35 * this.sunLight.intensity * sunlight);
     this.hemiLight.intensity = p.hemiIntensity * lerp(1, 0.96 + 0.10 * cloud, weight) * (1 - 0.35 * storm);
     this.scene.environmentIntensity = p.envIntensity * (1 - 0.28 * storm);
     this.sky.cloudCoverage.value = lerp(p.cloudCoverage, cloud, weight);
@@ -450,10 +464,11 @@ class LightingSystem {
     }
     // SunLightShadow automatically fits & texel-snaps its 2 cascades to the view camera frustum
     // every frame inside SunShadowNode.renderShadow(), splitting [near, far] halfway between a uniform and a
-    // logarithmic split (the near cascade ends at ~far / 4). Keep far at 300 m at street level so the near cascade
-    // stays sharp, and expand it with altitude (helicopter / observatory) so shadows reach all the way down to street level.
+    // logarithmic split. Shorten Fast's reach to retain near detail on the smaller atlas.
     const altitude = focusPos && Number.isFinite(focusPos.y) ? Math.max(0, focusPos.y) : 0;
-    this.sunLight.shadow.camera.far = Math.max(300, Math.min(720, 260 + altitude * 1.6));
+    this.sunLight.shadow.camera.far = this.fast
+      ? Math.max(220, Math.min(600, 200 + altitude * 1.5))
+      : Math.max(300, Math.min(720, 260 + altitude * 1.6));
   }
 }
 

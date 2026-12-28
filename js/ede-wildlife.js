@@ -1,11 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { createFlockMesh, createFlyingAnimal, createMammal } from './ede-wildlife-models.js';
-import { findWildlifeSite, wildlifeActivity, wildlifeHash } from './ede-wildlife-activity.js';
+import { createLocalAnimal } from './ede-wildlife-local.js';
+import { findWildlifeSite, wildlifeActivity, wildlifeHash, WILDLIFE_GUIDE } from './ede-wildlife-activity.js';
 import { EDE_FLOCK_ROUTES, sampleFlock } from './ede-wildlife-routes.js';
 
 const TAU = 2 * Math.PI;
-const altitudeLimits = { skylark: 95, nightjar: 58, butterfly: 12, mammal: 62 };
-const encounterRanges = { skylark: 155, nightjar: 160, butterfly: 17, mammal: 115 };
+const altitudeLimits = { peregrine: 165, skylark: 95, nightjar: 58, butterfly: 12, mammal: 62 };
+const encounterRanges = { peregrine: 230, skylark: 155, nightjar: 160, butterfly: 17, mammal: 115, wolf: 220 };
+for (const [kind, { site }] of Object.entries(WILDLIFE_GUIDE)) {
+  if (!site) continue;
+  encounterRanges[kind] = site.range;
+  altitudeLimits[kind] = Math.min(95, site.range);
+}
 
 function soundSource(kind, name, range, seed) {
   return { id: { name }, kind, range, seed, x: 0, y: 0, z: 0 };
@@ -17,7 +23,17 @@ function near(camera, x, z, distance) {
 
 function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
   let x, y, z, yaw, roll, pitch, lift;
-  if (kind === 'skylark') {
+  if (kind === 'peregrine') {
+    // Begin on the open side of the square, clear of the street trees.
+    const angle = age * .12 - 1.65;
+    x = site.x + Math.sin(angle) * 64;
+    z = site.z + Math.cos(angle) * 64;
+    y = 61 + 9 * Math.sin(angle * 2);
+    yaw = angle + Math.PI / 2;
+    roll = .18;
+    pitch = -.26 * Math.cos(angle * 2);
+    lift = .09 + Math.sin(age * TAU * 4.2) * .46 * Math.max(0, Math.sin(age * 1.4)) ** 3;
+  } else if (kind === 'skylark') {
     const cycle = (age + 5) % 48;
     const angle = age * .55;
     const radius = 5 + 5 * Math.sin(Math.PI * cycle / 48);
@@ -52,23 +68,26 @@ function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
       x = site.x;
       z = site.z;
     }
-    y = .18 + airborne * (.47 + .27 * Math.sin(offsetAge * 3 + index));
+    y = .43 + airborne * (.56 + .20 * Math.sin(offsetAge * 3 + index));
     yaw = local * 1.65 + Math.PI / 2;
     roll = Math.cos(age * 3.1) * .19 * airborne;
     pitch = .15;
     lift = airborne > .01 ? .42 + Math.sin(age * TAU * (index ? 11 : 9.2)) * .84 : 1.35;
   }
-  model.group.position.set(x, terrainHeightAt(x, z) + y, z);
+  const ground = kind === 'peregrine' ? terrainHeightAt(site.x, site.z) : terrainHeightAt(x, z);
+  model.group.position.set(x, ground + y, z);
   model.group.rotation.set(pitch, yaw, roll, 'YXZ');
   model.flap(lift);
   model.group.updateMatrixWorld(true);
 }
 
-export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
+export function createEdeWildlife(scene, terrainHeightAt, habitatAt, pondLevels) {
   const root = new THREE.Group();
   root.name = 'Ede seasonal wildlife';
   scene.add(root);
   const soundSources = [];
+  // Reuse a target per model. The sound list omits silent animals and includes domestic sheep.
+  const targets = [];
   const flocks = EDE_FLOCK_ROUTES.map(route => ({
     route, pose: {}, source: soundSource('sheep', route.id, route.range, route.departure), model: null,
   }));
@@ -115,9 +134,11 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
   }
 
   return {
-    soundSources,
+    soundSources, targets,
+    resetEncounters() { previousX = Infinity; },
     update(dt, camera, state) {
       soundSources.length = 0;
+      targets.length = 0;
       time += dt;
       const minute = state?.minute ?? 0;
       const newDate = previousDate !== state?.date;
@@ -139,9 +160,10 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
       updateFlocks(camera, minute, altitude, state);
       for (const slot of slots) {
         const { kind, source } = slot;
+        const habitat = kind === 'mammal' && activity.mammal === 'wolf' ? 'wolf' : kind;
         const requested = activity[kind] && altitude <= altitudeLimits[kind];
         for (const animal of slot.animals ?? []) animal.group.visible = false;
-        if (!requested || newDate || relocated || (slot.site && !near(camera, slot.site.x, slot.site.z, encounterRanges[kind]))) {
+        if (!requested || newDate || relocated || (slot.site && !near(camera, slot.site.x, slot.site.z, encounterRanges[habitat]))) {
           slot.site = null;
           slot.retry = 0;
           slot.age = 0;
@@ -149,7 +171,7 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
         if (!requested) continue;
         if (!slot.site) {
           if (time < slot.retry) continue;
-          slot.site = findWildlifeSite(kind, camera, habitatAt, activity.seed);
+          slot.site = findWildlifeSite(habitat, camera, habitatAt, activity.seed);
           slot.retry = time + (kind === 'butterfly' ? .7 : 2.5);
           if (!slot.site) continue;
           slot.age = 0;
@@ -170,7 +192,8 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
             }
             slot.species = activity.mammal;
             const animal = createMammal(slot.species);
-            animal.group.name = slot.species === 'red-deer' ? 'Red deer' : 'Wild boar';
+            animal.group.name = WILDLIFE_GUIDE[slot.species].name;
+            animal.target = { species: slot.species, position: new THREE.Vector3() };
             slot.animals = [animal];
             root.add(animal.group);
           }
@@ -178,22 +201,41 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt) {
           const { x, z, dx, dz, heading } = slot.site;
           const progress = cycle / 18;
           const wx = x + dx * progress, wz = z + dz * progress;
+          if (slot.species === 'wolf' && near(camera, wx, wz, 100)) continue;
           animal.group.visible = true;
           animal.group.position.set(wx, terrainHeightAt(wx, wz) + .024 * Math.sin(cycle * 12), wz);
           animal.group.rotation.y = heading;
           animal.walk(cycle, activity.antlers);
           animal.group.updateMatrixWorld(true);
+          animal.target.position.copy(animal.group.position);
+          animal.target.position.y += slot.species === 'red-deer' ? 1.1 : .65;
+          targets.push(animal.target);
         } else {
+          const local = WILDLIFE_GUIDE[kind].site;
           if (!slot.animals) {
-            slot.animals = Array.from({ length: kind === 'butterfly' ? 2 : 1 }, () => createFlyingAnimal(kind));
+            const count = kind === 'butterfly' || kind === 'gadwall' ? 2 : 1;
+            slot.animals = Array.from({ length: count }, (_, i) =>
+              local ? createLocalAnimal(kind, i) : createFlyingAnimal(kind));
             for (const animal of slot.animals) {
-              animal.group.name = kind === 'butterfly' ? 'Heathland butterfly' : kind === 'skylark' ? 'Skylark' : 'Nightjar';
+              animal.group.name = WILDLIFE_GUIDE[kind].name;
+              animal.target = { species: kind, position: local ? new THREE.Vector3() : animal.group.position };
               root.add(animal.group);
             }
           }
           for (const [i, animal] of slot.animals.entries()) {
+            if (local) {
+              const level = local.pond && pondLevels?.get(local.pond)?.y;
+              const offset = animal.pose(slot.age, slot.site, terrainHeightAt, level);
+              if (offset == null) continue;
+              animal.group.updateMatrixWorld(true);
+              animal.target.position.copy(animal.group.position);
+              if (animal.perched) animal.target.position.add(animal.perched.position);
+              else animal.target.position.y += offset;
+            } else {
+              fly(kind, animal, slot.site, slot.age, i, terrainHeightAt, butterflyAllowed);
+            }
             animal.group.visible = true;
-            fly(kind, animal, slot.site, slot.age, i, terrainHeightAt, butterflyAllowed);
+            targets.push(animal.target);
           }
           if (kind === 'skylark' || (kind === 'nightjar' && (slot.age % 33 < 11 || slot.age % 33 > 22))) {
             const { x, y, z } = slot.animals[0].group.position;

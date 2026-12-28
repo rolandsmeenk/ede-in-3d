@@ -1,8 +1,22 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { readFileSync } = require('node:fs');
+const { registerHooks } = require('node:module');
 const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { gunzipSync } = require('node:zlib');
+
+// Exercise the real landmark materials with the same Three.js modules as the browser.
+const vendor = pathToFileURL(join(__dirname, '../vendor/three/'));
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    if (name === 'three' || name === 'three/webgpu') name = new URL('build/three.webgpu.js', vendor).href;
+    if (name === 'three/tsl') name = new URL('build/three.tsl.js', vendor).href;
+    if (name.startsWith('three/addons/')) name = new URL(name.replace('three/addons/', 'examples/jsm/'), vendor).href;
+    return next(name, context);
+  },
+});
+test.after(() => hooks.deregister());
 
 test('the four civic landmarks match their replacement footprints and public approaches', async () => {
   const { EDE_DATA, TELEPORT_LOCATIONS, toPts, pointInPoly } = await import('../js/city-config.js');
@@ -39,16 +53,7 @@ test('the four civic landmarks match their replacement footprints and public app
 });
 
 test('civic batches allocate roof patterns only for styled surfaces and preserve window data', async () => {
-  const { loadModule } = require('./helpers/module.cjs');
-  const three = await import('../vendor/three/build/three.webgpu.js');
-  const tsl = await import('../vendor/three/build/three.tsl.js');
-  const load = (file, imports) => loadModule(readFileSync(join(__dirname, '../js', file), 'utf8'), { imports });
-  const roof = load('ede-roof-surface.js', { 'three/tsl': tsl });
-  const { CivicBatch } = load('ede-civic-landmarks.js', {
-    'three/webgpu': three, 'three/tsl': tsl, './ede-roof-surface.js': roof, './bag3d.js': {},
-    './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': {}, './ede-wind-props.js': {},
-    './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
-  });
+  const { CivicBatch } = await import('../js/ede-civic-landmarks.js');
   const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 1]];
   const plain = new CivicBatch();
   plain.polygon([triangle], 0xffffff);
@@ -70,4 +75,33 @@ test('civic batches allocate roof patterns only for styled surfaces and preserve
   assert.deepEqual([civicWindow.getX(11), civicWindow.getY(11), civicWindow.getZ(11), civicWindow.getW(11)],
     [1, 1, 0.25, 0.25]);
   assert.equal(civicWindowFrame.getX(11), 1);
+});
+
+test('landmark masonry, windows and distant silhouettes apply the building colour once', async () => {
+  const { createHartogshof } = await import('../js/ede-hartogshof.js');
+  const { createNieuweKerk } = await import('../js/ede-church-landmarks.js');
+  const { createKopParkweg } = await import('../js/ede-kop-parkweg.js');
+  const { createUluCamii } = await import('../js/ede-ulu-camii.js');
+  const { PUBLIC_LANDMARK_FACTORIES } = await import('../js/ede-public-landmarks.js');
+  const models = [
+    createHartogshof(), createNieuweKerk(),
+    createKopParkweg([], { name: 'Kop Parkweg' }), createUluCamii([], { name: 'Ulu Camii' }),
+    ...Object.entries(PUBLIC_LANDMARK_FACTORIES).map(([id, build]) => build([], { id, name: id })),
+  ];
+  for (const model of models) {
+    let checked = 0;
+    model.traverse(mesh => {
+      if (!mesh.geometry?.hasAttribute('civicGloss')) return;
+      const attributes = [];
+      mesh.material.colorNode.traverse(node => {
+        if (node.getAttributeName) attributes.push(node.getAttributeName());
+      });
+      // Three.js multiplies the shader output by the vertex colour again when this flag is set.
+      assert.equal(mesh.material.vertexColors, false, model.name);
+      assert.equal(attributes.filter(name => name === 'color').length, 1, model.name);
+      assert.equal(attributes.includes('civicWindowFrame'), mesh.geometry.hasAttribute('civicWindow'), model.name);
+      checked++;
+    });
+    assert.ok(checked, model.name);
+  }
 });

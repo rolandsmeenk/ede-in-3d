@@ -162,6 +162,105 @@ test('VRI state controller prevents conflicting green phases and falls back smoo
   }
 });
 
+test('the visible head, approach, walk panel and overlay share the resolved controller state', async () => {
+  const { THREE, feed } = await loadLiveSignalStack();
+  const { createTrafficSignals } = await import('../js/ede-traffic-signals.js');
+  const { createTrafficControlDebug } = loadModule(readSource('js/ede-traffic-control-debug.js'), {
+    imports: { 'three/webgpu': THREE, './ede-lane-geometry.js': await import('../js/ede-lane-geometry.js'),
+      './traffic-area.js': await import('../js/traffic-area.js') }
+  });
+  const junction = liveSignalsAsset.vriIntersections.find(i => i.id === 'EDE-VRI-020');
+  const controller = feed.createLiveSignalController({ vriIntersections: [junction] });
+  const group = junction.signalGroups.find(g => g.wayId === 'w768088868');
+  const [x, z] = group.anchor;
+  const edge = { wayId: group.wayId, axisIndex: 1, sx: x, sz: z + 25, len: 25, dx: 0, dz: -1,
+    rx: 1, rz: 0, lanes: [0], moves: [], to: { x, z: z - 10, signal: true } };
+  const network = { edges: [edge] };
+  const attribute = new THREE.InstancedBufferAttribute(new Float32Array(9), 3);
+  const head = { anchor: group.anchor, x, z, heading: group.heading, layer: 0, wayId: group.wayId, lenses: [{ attribute, index: 0 }] };
+  // A generated repeater at the same stop should not select a different compass axis.
+  const repeated = { ...head, anchor: junction.signalGroups.find(g => g.axis === 1).anchor, lenses: [{ attribute, index: 1 }] };
+  const panel = { x, z, layer: 0, pedestrian: true, wayIds: [edge.wayId], lenses: [{ attribute, index: 2 }] };
+  const signals = createTrafficSignals(network, controller, [repeated, head, panel]);
+  assert.equal(group.axis, 0);
+  assert.equal(signals.binding(edge).state, controller.getVriGroupState(junction.id, group.signalGroupId));
+  const scene = new THREE.Scene();
+  const debug = createTrafficControlDebug(scene, { network, signals, roadGround: () => 1, vehicles: [] });
+  assert.equal(scene.getObjectByName('Traffic controls'), undefined);
+  debug.setEnabled(true);
+  const mesh = scene.getObjectByName('Traffic controls');
+  const colors = mesh.geometry.getAttribute('color');
+  const seen = new Set();
+  for (let time = 0; time < 60; time++) {
+    controller.update(time, 100, { localHour: 12 });
+    signals.update(time);
+    debug.update({ x, z });
+    assert.ok(mesh.visible);
+    const phase = feed.spatToTrafficPhase(controller.getVriGroupState(junction.id, group.signalGroupId).state);
+    seen.add(phase);
+    assert.equal(signals.phaseOf(edge), phase);
+    assert.equal(head.phase, phase);
+    assert.equal(repeated.phase, phase);
+    assert.deepEqual([...attribute.array.slice(0, 6)], [0, 1].flatMap(() => ['red', 'amber', 'green'].map(p => +(p === phase))));
+    assert.equal(attribute.getZ(2) === 1, signals.crossingPhase(panel) === 'green');
+    if (phase !== 'red') assert.equal(panel.phase, 'red');
+    assert.equal(colors.getY(0) > colors.getX(0), phase === 'green');
+    assert.equal(mesh.geometry.getAttribute('color'), colors);
+  }
+  assert.deepEqual([...seen].sort(), ['amber', 'green', 'red']);
+  debug.setEnabled(false);
+  assert.equal(mesh.visible, false);
+  debug.setEnabled(true);
+  debug.update({ x: x + 500, z });
+  assert.equal(mesh.visible, false);
+});
+
+test('directional arrows, cross traffic and the driver agree through live overrides and expiry', async () => {
+  const { feed } = await loadLiveSignalStack();
+  const { createTrafficSignals } = await import('../js/ede-traffic-signals.js');
+  const group = (signalGroupId, movement, x) => ({ signalGroupId, movement, anchor: [x, 0], heading: 0, wayId: 'w1', axis: 0, kind: 'motor' });
+  const junction = { id: 'test', minor: true, center: [0, -5], signalGroups: [
+    group('A', 'all', 0), group('B', 'left', 2), group('C', 'all', 4), { kind: 'pedestrian', axis: 1, signalGroupId: 'P' }
+  ] };
+  const controller = feed.createLiveSignalController({ vriIntersections: [junction] });
+  const edge = { wayId: 'w1', axisIndex: 1, sx: 0, sz: 20, len: 20, dx: 0, dz: -1,
+    rx: 1, rz: 0, lanes: [0, 2, 4], to: { x: 0, z: -6, signal: true } };
+  const bridge = { ...edge, layer: 1 };
+  const back = { ...edge, dz: 1, sz: -20 };
+  const head = { x: 0, z: 0, anchor: [0, 0], heading: 0, layer: 0, wayId: 'w1', lenses: [] };
+  const left = { ...head, x: 2, anchor: [2, 0], arrow: 'left' };
+  const otherLane = { ...head, x: 4, anchor: [4, 0] };
+  const signals = createTrafficSignals({ edges: [bridge, back, edge] }, controller, [head, left, otherLane]);
+  assert.equal(head.edge, edge);
+  assert.equal(left.edge, edge);
+  assert.equal(signals.binding(bridge).state.source, 'local');
+  assert.equal(signals.binding(back).state.source, 'local');
+  controller.applySpatSnapshot([{ id: 'test', expiresAt: 2000, signalGroups: [
+    { id: 'A', state: 'red' }, { id: 'B', state: 'green' }, { id: 'C', state: 'green' }
+  ] }], 1000);
+  controller.update(1, 1500);
+  signals.update(1);
+  assert.equal(signals.phaseOf(edge, 'L', 1), 'green');
+  assert.equal(signals.phaseOf(edge, 'S', 0), 'red');
+  assert.equal(signals.phaseOf(edge, 'S', 2), 'green');
+  assert.equal(left.phase, 'green');
+  assert.equal(head.phase, 'red');
+  controller.update(1, 2100);
+  signals.update(1);
+  assert.equal(head.phase, 'green');
+  assert.equal(head.state.source, 'fallback');
+  controller.update(2, 2500, { localHour: 1 });
+  signals.update(2);
+  assert.equal(signals.phaseOf(edge), 'flashing-amber');
+  assert.equal(left.lit, 'amber');
+  signals.update(2.6);
+  assert.equal(left.lit, 'dark');
+  const local = createTrafficSignals({ edges: [edge] }, null, [head]);
+  local.update(40);
+  assert.equal(local.phaseOf(edge), 'red');
+  assert.equal(head.phase, local.phaseOf(edge));
+});
+
 test('instance buffers update in-place without GPU buffer reallocation and stay well within 16.7 ms frame budget', async () => {
   const { THREE, feed, builders } = await loadLiveSignalStack();
   const scene = new THREE.Scene();

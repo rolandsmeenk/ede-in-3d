@@ -26,6 +26,9 @@ test('winter preview and dated displays preserve the historical Markt and the on
   assert.equal(active('2026-12-20').christmasMarket, false);
   assert.equal(active('2027-01-06').winter, true);
   assert.equal(active('2027-01-07').winter, false);
+  assert.equal(active('2027-12-17').christmasMarket, false);
+  assert.equal(active('2027-12-18').christmasMarket, true);
+  assert.equal(active('2027-12-19').christmasMarket, false);
 });
 
 test('flags follow their event dates and King’s Day moves off Sundays', () => {

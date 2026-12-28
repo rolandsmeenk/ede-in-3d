@@ -15,7 +15,11 @@ test('published event campaigns switch at Amsterdam midnight and only cover the 
   assert.equal(at('2026-12-18T23:00:00Z').brand, 'Vandaag in Ede');
   assert.match(at('2026-12-18T23:00:00Z').detail, /19 dec.*Oude Kerk/);
   assert.equal(at('2026-12-19T23:00:00Z'), null);
-  assert.equal(edeEventCampaign('2027-12-19'), null);
+  assert.equal(at('2027-12-03T22:59:59Z'), null);
+  assert.equal(at('2027-12-03T23:00:00Z').brand, 'Binnenkort in Ede');
+  assert.equal(at('2027-12-17T23:00:00Z').title, 'Kerstmarkt');
+  assert.match(at('2027-12-18T22:59:59Z').detail, /18 dec.*Oude Kerk/);
+  assert.equal(at('2027-12-18T23:00:00Z'), null);
   assert.equal(edeEventCampaign('2025-04-26').title, 'Koningsdag');
   assert.equal(edeEventCampaign('2025-04-27'), null);
   assert.equal(at('2027-08-19T22:00:00Z').brand, 'Nu in Ede');

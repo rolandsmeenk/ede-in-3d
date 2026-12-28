@@ -130,6 +130,22 @@ test('binoculars only raise on foot and keep their aim while walking', () => {
   assert.equal(h.camera.camera.fov, 56);
 });
 
+test('binoculars can follow a high bird and a butterfly near the ground without tilting chase', () => {
+  const { camera, entity, pointer, canvas } = cameraHarness();
+  entity.type = 'person';
+  camera.setCameraPreset('binoculars');
+  pointer(canvas, 'pointerdown', 1, 200, 820);
+  pointer(canvas, 'pointermove', 1, 200, 20);
+  pointer(canvas, 'pointerup', 1, 200, 20);
+  camera.update(1 / 60, 0);
+  assert.ok(camera.currentLookAt.y > camera.currentPos.y + 35);
+  camera.applyGamepadInput(0, 1, 0, 6);
+  camera.update(1 / 60, 0);
+  assert.ok(camera.currentLookAt.y < camera.currentPos.y - 30);
+  camera.setCameraPreset('chase');
+  close(camera.orbitPitchOffset, .09);
+});
+
 test('scenic camera and target offsets are relative to their own ground elevations', () => {
   const terrainHeightAt = (x, z) => 20 + x * 0.025 + z * 0.05;
   const { camera } = cameraHarness(undefined, terrainHeightAt);

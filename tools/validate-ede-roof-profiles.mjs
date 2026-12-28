@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDE_DATA as city } from '../js/ede-geodata.js';
 import { DORPSSTRAAT_BUILDINGS } from '../js/ede-dorpsstraat-survey.js';
-import { edeGableLayoutAt, edeRoofProfileAt, edeRoofProfileCandidatesAt } from '../js/ede-roof-profiles.js';
+import { edeGableLayoutAt, edeRoofProfileAt, edeRoofProfileCandidatesAt, indexTownRoofs } from '../js/ede-roof-profiles.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const survey = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-roof-survey/roof-survey-v1.json'), 'utf8'));
@@ -145,7 +145,102 @@ const districtProfiles = production.profiles.filter(profile => profile.inferred)
     simple_gable_candidates: simpleGables.length, holdouts };
 });
 
+const town = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-town-roofs-v1.json'), 'utf8'));
+const fittings = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-roof-fittings-v1.json'), 'utf8'));
+const villages = JSON.parse(fs.readFileSync(path.join(root, 'assets/ede-village-fittings-v1.json'), 'utf8'));
+const indexed = indexTownRoofs({ ...production }, town, fittings, villages);
+const fittingCoverage = { buildings: Object.keys(fittings.records).length, solar_array: 0, rooflight: 0, simpleCandidates: 0 };
+const villageCoverage = {};
+for (const dataset of [fittings, villages]) for (const [id, record] of Object.entries(dataset.records)) {
+  const counts = dataset === fittings ? fittingCoverage : villageCoverage[record.area] ??=
+    { buildings: 0, solar_array: 0, rooflight: 0, simpleCandidates: 0 };
+  if (dataset === villages) {
+    if (!record.area || fittings.records[id]) throw Error('Invalid village assignment ' + id);
+    counts.buildings++;
+  }
+  const features = indexed.fittingsByBag.get(id);
+  if (survey.records[id] || features?.length !== record.features.length) throw Error('Survey conflict ' + id);
+  const osmId = record.osm_id;
+  if (osmId) {
+    const targets = indexed.fittingsByOsm.get(osmId);
+    if (!record.fallback_indices.length || record.fallback_indices.some(i => {
+      const outline = record.fallback_outlines?.[i] ?? features[i]?.outline_scene_xz_m;
+      return !features[i] || !targets?.some(f => f.outline_scene_xz_m === outline);
+    })) throw Error('Fallback mismatch ' + id);
+    counts.simpleCandidates += record.fallback_indices.length;
+  }
+  for (const [type,plane,pitch,,confidence,points,first,crop] of record.features) {
+    const [bounds] = dataset.detail_crops[crop];
+    if (!['solar_array','rooflight'].includes(type) || !Number.isInteger(plane) || plane < 0 ||
+        confidence < .6 || points.length < 3 || ![bounds,first].every(([x,z,e,s]) =>
+          points.every(([u,v]) => u >= x && u <= e && v >= z && v <= s))) throw Error('Bad fitting ' + id);
+    counts[type]++;
+  }
+}
+const townCoverage = { colours: indexed.byBag.size, simpleGables: 0, inferredTiles: 0, reviewedTiles: 0 };
+const footprints = new Map(city.buildings.map(b => [b.id, b]));
+// Use the renderer on both flat and gabled fallback meshes, including partial banks.
+const { registerHooks } = await import('node:module');
+const hooks = registerHooks({ resolve(name, context, next) {
+  if (name === 'three/webgpu') return { shortCircuit: true,
+    url: new URL('../vendor/three/build/three.webgpu.js', import.meta.url).href };
+  return next(name, context);
+} });
+const THREE = await import('../vendor/three/build/three.webgpu.js');
+const { fitSurveyedRoofFeatures, createSurveyedSolarGeometry } = await import('../js/ede-roof-survey-renderer.js');
+hooks.deregister();
+const ringPoints = ring => Array.from({ length: ring.length / 2 },
+  (_, i) => new THREE.Vector2(ring[2*i], ring[2*i+1]));
+for (const [osmId, list] of indexed.fittingsByOsm) {
+  const b = footprints.get(osmId);
+  const points = ringPoints(b.ring), holes = b.holes.map(ringPoints);
+  if (THREE.ShapeUtils.isClockWise(points)) points.reverse();
+  const layout = !b.roofHeight && !holes.length && edeGableLayoutAt(indexed,
+    { osmId, x: points[0].x, z: points[0].y, height: b.h, kind: b.kind },
+    points.map(p => ({ x: p.x, z: p.y })));
+  let vertices, indices;
+  if (layout) {
+    const p = points.map((_, i) => points[(i + layout.edge) % 4]);
+    vertices = p.map(v => [v.x, 0, v.y]);
+    for (const [i,j] of [[0,3],[1,2]]) {
+      vertices.push([(p[i].x+p[j].x)/2, layout.rise, (p[i].y+p[j].y)/2]);
+    }
+    indices = [[0,4,5],[0,5,1],[3,2,5],[3,5,4]];
+  } else {
+    indices = THREE.ShapeUtils.triangulateShape(points, holes);
+    vertices = [...points, ...holes.flat()].map(p => [p.x, 0, p.y]);
+  }
+  const triangles = indices.map(([a,b,c]) => ({ a: a*3, b: b*3, c: c*3 }));
+  const fitted = fitSurveyedRoofFeatures(list, triangles, new Float32Array(vertices.flat()));
+  const geometry = createSurveyedSolarGeometry(fitted);
+  if (fitted.length !== list.length || !geometry || geometry.attributes.normal.array.some((v,i) =>
+    !Number.isFinite(v) || (i%3 === 1 && v <= 0))) throw Error('Unsupported fitting on ' + osmId);
+  geometry.dispose();
+}
+const reserved = new Set(production.profiles.flatMap(p => p.scope.osm_ids ?? []));
+for (const [id, [osmId, tint, crop, pitch, ridge, height, simple, source]] of Object.entries(town.records)) {
+  const b = footprints.get(osmId), profile = indexed.byOsm.get(osmId);
+  if (!b || !profile || survey.records[id] || reserved.has(osmId) || !town.crops_m[crop] ||
+      (tint && indexed.byBag.get(id) !== profile)) throw Error('Invalid town roof ' + id);
+  if (source) {
+    if (town.checks[source]?.material !== 'tile' || profile.pattern !== 'tile_courses') throw Error(id);
+    townCoverage[profile.inferred ? 'inferredTiles' : 'reviewedTiles']++;
+  }
+  if (!simple || b.roofHeight || !['flat','gabled'].includes(b.roofShape)) continue;
+  const outline = Array.from({length: 4}, (_, i) => ({x:b.ring[2*i], z:b.ring[2*i+1]}));
+  const layout = edeGableLayoutAt(indexed, { ...outline[0], height:b.h, kind:b.kind, osmId }, outline);
+  if (!layout) continue;
+  const a = outline[layout.edge], end = outline[(layout.edge+1)%4];
+  if (Math.abs(Math.sin(Math.atan2(end.z-a.z, end.x-a.x)-ridge*Math.PI/180)) > .35 ||
+      layout.pitch_degrees !== pitch || height-layout.rise < 2.3) throw Error('Invalid gable ' + id);
+  townCoverage.simpleGables++;
+}
+if (!townCoverage.simpleGables || !townCoverage.inferredTiles) throw Error('Missing town roof coverage');
+
 const result = {
+  fittingCoverage,
+  villageCoverage,
+  townCoverage,
   holdout_validation: holdoutResults,
   district_profiles: districtProfiles,
   passed: holdoutResults.every(row => row.passed) && districtProfiles.every(p => p.holdouts.every(row => row.passed)),

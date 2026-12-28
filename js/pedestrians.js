@@ -978,6 +978,18 @@ function createPersonMaterial(pose, detail = 1, sportswear = false) {
 // ============================================================================
 // 4. CROWD: ONE INSTANCED, SKINNED DRAW PER LEVEL OF DETAIL
 // ============================================================================
+function uploadPoses(attribute, length) {
+  // Three creates this texture on first WebGL shader compilation. CPU pose
+  // writes share its array, but only the texture's version triggers an upload.
+  if (attribute.pbo) {
+    attribute.pbo.needsUpdate = true;
+    return;
+  }
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, length);
+  attribute.needsUpdate = true;
+}
+
 class PersonCrowd {
   /**
    * @param {number} maxCount - most people drawn at once
@@ -990,7 +1002,9 @@ class PersonCrowd {
     this.updates = 0;
     const levels = Number.isFinite(farDistance) ? [1, 0] : [1];
     this.lods = levels.map((detail) => {
-      const pose = attributeArray(maxCount * (this.stride / 4), 'vec4').toReadOnly();
+      // WebGL needs indexed texture reads for per-instance bones. Its default
+      // storage fallback treats the pose array as one attribute per vertex.
+      const pose = attributeArray(maxCount * (this.stride / 4), 'vec4').setPBO(true).toReadOnly();
       const mesh = new THREE.Mesh(buildPersonGeometry(detail), createPersonMaterial(pose, detail, sportswear));
       mesh.name = detail ? 'PeopleNear' : 'PeopleFar';
       mesh.count = 1; // one (degenerate) person until warm-up finishes, so the pipelines compile up front
@@ -1029,9 +1043,7 @@ class PersonCrowd {
           if (!l.hasZero) {
             const attr = l.pose.value;
             attr.array.fill(0, 0, this.stride);
-            attr.clearUpdateRanges();
-            attr.addUpdateRange(0, this.stride);
-            attr.needsUpdate = true;
+            uploadPoses(attr, this.stride);
             l.hasZero = true;
           }
           l.mesh.count = 1;
@@ -1045,10 +1057,7 @@ class PersonCrowd {
       l.hasZero = false;
       l.mesh.count = l.count;
       l.mesh.visible = true;
-      const attr = l.pose.value;
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(0, l.count * this.stride);
-      attr.needsUpdate = true;
+      uploadPoses(l.pose.value, l.count * this.stride);
     }
   }
 }

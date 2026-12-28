@@ -67,7 +67,7 @@ test('direct sunlight fades at dusk as the blend reaches the Night preset', asyn
   assert.deepEqual(livePresetBlend(evening.at(-1)), { from: 'midnight', to: 'twilight', weight: 0 });
 });
 
-test('Live Time blends in the Night fill and uses the complete Night preset after dusk', async () => {
+async function loadLighting() {
   const THREE = await import('../vendor/three/build/three.core.js');
   const { LightingSystem } = loadModule(readFileSync(join(__dirname, '../js/lighting.js'), 'utf8'), { imports: {
     'three/webgpu': THREE,
@@ -75,7 +75,9 @@ test('Live Time blends in the Night fill and uses the complete Night preset afte
     'three/addons/objects/SkyMesh.js?v=20261127-volume-clouds': {},
     'three/addons/lights/SunLight.js': {},
     'three/addons/lights/SunLightNode.js': {},
-    './tsl-materials.js': { cityUniforms: { uWindowLights: { value: { set() {} } } } },
+    './tsl-materials.js': { setPhotoFrost() {}, cityUniforms: {
+      uWindowLights: { value: { set() {} } }, uRoadWetness: {}, uRoadPuddles: {}, uWaterIce: {}
+    } },
     './ede-snow.js': { snowCover: { value: 0 }, waterSnowCover: { value: 0 }, rinkSnowCover: { value: 0 } },
     './live-sky.js': await liveSky,
     './ede-moon.js': await lunarSky,
@@ -83,7 +85,47 @@ test('Live Time blends in the Night fill and uses the complete Night preset afte
     './ede-clouds.js?v=20261127-volume-clouds': {},
     './ede-window-lights.js': await import('../js/ede-window-lights.js'),
   } });
-  const lighting = Object.create(LightingSystem.prototype);
+  return { THREE, lighting: Object.create(LightingSystem.prototype) };
+}
+
+test('haze follows direct sunshine and fades under overcast skies, dense fog and night fill', async () => {
+  const { THREE, lighting } = await loadLighting();
+  Object.assign(lighting, {
+    sunLight: { color: new THREE.Color(0xffca92) }, hemiLight: {}, scene: { fog: {} },
+    sky: { cloudCoverage: {}, cloudDensity: {} }, uMoonVisibility: {}, uHazeSun: { value: new THREE.Color() },
+    basePreset: { sunIntensity: 5, hemiIntensity: 1, envIntensity: 1, fogDensity: 0.00024,
+      cloudCoverage: 0.3, cloudDensity: 0.4 }
+  });
+  const glow = weather => {
+    lighting.weather = weather;
+    lighting.applyWeather();
+    return lighting.uHazeSun.value.r;
+  };
+  const clear = glow(null);
+  assert.ok(clear > 0 && lighting.uHazeSun.value.b < clear);
+  assert.ok(glow({ blend: 1, cloud: 0.5 }) < clear);
+  assert.equal(glow({ blend: 1, cloud: 1 }), 0);
+  assert.equal(glow({ blend: 1, fog: 1 }), 0);
+  assert.equal(glow(null), clear);
+  lighting.basePreset.showSunDisc = 0;
+  assert.equal(glow(null), 0);
+});
+
+test('Fast shortens shadow range at street level and extends it during flight', async () => {
+  const { lighting } = await loadLighting();
+  const camera = {};
+  Object.assign(lighting, { sunLight: { shadow: { camera } }, photoSky: { update() {} } });
+  const range = y => {
+    lighting.update({ y }, null, 0);
+    return camera.far;
+  };
+  assert.deepEqual([0, 100, 500].map(range), [300, 420, 720]);
+  lighting.fast = true;
+  assert.deepEqual([0, 100, 500].map(range), [220, 350, 600]);
+});
+
+test('Live Time blends in the Night fill and uses the complete Night preset after dusk', async () => {
+  const { THREE, lighting } = await loadLighting();
   lighting.uShowMoon = { value: 0 };
   lighting.uMoonDirection = { value: new THREE.Vector3() };
   lighting.uMoonSun = { value: new THREE.Vector3() };

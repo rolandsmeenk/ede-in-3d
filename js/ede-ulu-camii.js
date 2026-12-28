@@ -53,7 +53,7 @@ function finishMasonry(mesh) {
   mesh.geometry.setAttribute('uluMasonry', new THREE.Float32BufferAttribute(walls, 1));
   masonryTexture ??= createFacadeSurfaceTexture().texture;
   const grain = texture(masonryTexture, uv()).r;
-  mesh.material.colorNode = mix(1, grain.mul(0.58).add(0.49), attribute('uluMasonry', 'float'));
+  mesh.material.colorNode = mesh.material.colorNode.mul(mix(1, grain.mul(0.58).add(0.49), attribute('uluMasonry', 'float')));
 }
 
 function screen(panels, a, b, c, d) {

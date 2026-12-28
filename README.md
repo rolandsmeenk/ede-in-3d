@@ -9,6 +9,7 @@ Explore Ede, the Netherlands, in a 3D browser game built around its real streets
 ## Find your way around Ede
 
 - **Walk the town centre.** Explore the shops and squares around Grotestraat, see Cultura and Raadhuis Ede, and look for street art at Astrant and the Van Eekelenflat. In Walk mode, tap **Binoculars** or press **B** for a closer look.
+- **Spot wildlife.** Open **Menu → Wildlife** to filter 20 animals by name or place and preview a sighting. Follow the arrow with your binoculars and hold the animal in the ring to add it to your [checklist](docs/simulation.md#wildlife-and-wildflowers).
 - **Cycle or drive across town.** Follow mapped cycle routes, pass buses on local streets, and watch the trains at Ede-Wageningen, Ede Centrum and Lunteren.
 - **Jump to a major area or find a landmark.** Use **Teleport** for areas such as Centrum, Bennekom, Ginkelse Heide and Lunteren. Open **Map** and search for an individual landmark, such as De Eder Kuil, Groot Zonneoord or De Valenberg, then click its pin to teleport.
 
@@ -98,6 +99,8 @@ All four views use the same camera. The sun is at its 13:00 local position on a 
 - [Run locally or host the game](docs/running.md) including what works live on GitHub Pages, feed-server requirements, and profiling.
 - [How the simulation works](docs/simulation.md) including weather, road traffic, bus and train timetables, and parking.
 - [Map sources and asset builds](docs/map-and-assets.md) including rebuild commands, landmark references, and data attribution.
+- [Wildlife spotting sources](tools/data/ede-wildlife.sources.md) with evidence for each animal, habitat coverage and simulated encounter rules.
+- [Ede photo checklist](docs/photography.md) with 50 mapped BGT reference shots, local buildings and street details.
 
 ## Make it your own
 

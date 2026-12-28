@@ -2,13 +2,16 @@
 """Bake five public school exterior surveys into the Oude Kerk scene frame."""
 
 import argparse
+import ast
+from collections import Counter
 import gzip
 import json
 from pathlib import Path
+import re
+import sys
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from ede_gis import Frame
 from ede_scene import SCENE_NAP_ORIGIN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +92,52 @@ def packed(value):
     return json.dumps(value, separators=(',', ':'))
 
 
-def baked(cache, fetch, frame):
+def reference_surveys(existing):
+    # Only the generated numeric literal, never the hand-authored JS following it.
+    _, marker, body = existing.partition('export const SCHOOL_SURVEYS = ')
+    if not marker:
+        raise ValueError('Missing SCHOOL_SURVEYS reference for façade indices')
+    literal = body.partition(';')[0]
+    return ast.literal_eval(re.sub(r'^(\s+)(\w+):', r"\1'\2':", literal, flags=re.MULTILINE))
+
+
+def ring_key(ring):
+    # Starting vertices can change. Winding determines the outward normal.
+    points = tuple(map(tuple, ring))
+    return min(points[i:] + points[:i] for i in range(len(points)))
+
+
+def polygon_key(rings):
+    outer, *holes = rings
+    return ring_key(outer), tuple(sorted(map(ring_key, holes)))
+
+
+def face_keys(record):
+    points = record['points']
+    return [(kind, polygon_key([[points[i] for i in ring] for ring in rings]))
+            for kind, *rings in record['faces']]
+
+
+def preserve_order(record, reference, identifier):
+    """Keep the façade indices only after proving the whole shell is equivalent."""
+    remaining = Counter(face_keys(record))
+    missing = []
+    for i, face in enumerate(face_keys(reference)):
+        if remaining[face]:
+            remaining[face] -= 1
+        else:
+            missing.append(i)
+    if missing or remaining.total():
+        raise ValueError(f'{identifier}: {len(missing)} unmatched original faces '
+                         f'(first indices: {missing[:12]}), {remaining.total()} new faces')
+    if (record['ground'] != reference['ground']
+            or polygon_key(record['outline']) != polygon_key(reference['outline'])):
+        raise ValueError(f'{identifier}: ground height or footprint changed')
+    return {**record, 'outline': reference['outline'], 'points': reference['points'],
+            'faces': reference['faces']}
+
+
+def baked(cache, fetch, frame, references, review=False):
     archive_path = cached_file(cache, PDOK.rsplit('/', 1)[1], PDOK, fetch)
     with ZipFile(archive_path) as archive:
         with archive.open(archive.namelist()[0]) as city_json:
@@ -103,7 +151,7 @@ def baked(cache, fetch, frame):
     ]
     for key, records in SURVEYS.items():
         lines.append(f"  '{key}': [")
-        for bag, provider, wall_color, roof_color in records:
+        for index, (bag, provider, wall_color, roof_color) in enumerate(records):
             identifier = f'NL.IMBAG.Pand.{bag}'
             if provider == 'pdok':
                 source = transform = pdok
@@ -112,6 +160,12 @@ def baked(cache, fetch, frame):
                 survey = json.loads(path.read_text())
                 source, transform = survey['feature'], survey['metadata']
             record = extract(source, identifier, transform, frame, wall_color, roof_color)
+            try:
+                record = preserve_order(record, references[key][index], f'{key} ({bag})')
+            except ValueError as error:
+                if not review:
+                    raise SystemExit(f'{error}. Run with --review and check façade indices before replacing the bake.')
+                print(error, file=sys.stderr)
             lines.append('    {')
             for field in ('ground', 'wallColor', 'roofColor', 'outline'):
                 lines.append(f'      {field}: {packed(record[field])},')
@@ -128,25 +182,34 @@ def baked(cache, fetch, frame):
 
 
 def main():
+    from ede_gis import Frame
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cache', type=Path)
     parser.add_argument('--fetch', action='store_true', help='Fetch missing CityJSON sources')
-    parser.add_argument('--check', action='store_true', help='Verify the committed shell bake')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='Verify the committed shell bake')
+    mode.add_argument('--review', action='store_true', help='Write a candidate with changed shells to the cache only')
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
     with gzip.open(ROOT / 'assets/ede-map-v1.json.gz') as scene:
         frame = Frame(json.load(scene)['meta']['lonLatAffine'])
     target = ROOT / 'js/ede-school-survey.js'
-    output = baked(args.cache, args.fetch, frame)
-    existing = target.read_text() if target.exists() else ''
+    existing = target.read_text()
     # Preserve the curated site locations and road approaches following the generated shell data.
-    _, marker, metadata = existing.partition('export const EDE_SCHOOL_LANDMARKS')
-    if marker:
-        output += '\n' + marker + metadata
-    if args.check:
+    generated, marker, metadata = existing.partition('export const EDE_SCHOOL_LANDMARKS')
+    if not marker:
+        raise SystemExit('Missing curated EDE_SCHOOL_LANDMARKS in the school survey.')
+    output = baked(args.cache, args.fetch, frame, reference_surveys(generated), args.review)
+    output += '\n' + marker + metadata
+    if args.review:
+        candidate = args.cache / 'ede-school-survey.candidate.js'
+        candidate.write_text(output)
+        print(f'Review {candidate} against {target} and js/ede-school-landmarks.js')
+    elif args.check:
         if output != existing:
             raise SystemExit('The school survey differs from the committed bake.')
-    else:
+    elif output != existing:
         target.write_text(output)
 
 

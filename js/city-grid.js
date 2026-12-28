@@ -248,7 +248,8 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
       const mesh = edePolygonGeometry(outer, holes, level.y);
       waterCuts.push(...edeSurfaceCuts(mesh));
       collect(mesh, waterMat);
-      collect(edeWaterBanks([outer, ...holes], level.y - 0.08), terrainMat);
+      const slope = !compact && ['water', 'lake', 'pond'].includes(feature.kind);
+      collect(edeWaterBanks([outer, ...holes], level.y - 0.08, slope), terrainMat);
       flatPonds++;
     }
     shorelineCuts = indexEdeSurfaceCuts(waterCuts);

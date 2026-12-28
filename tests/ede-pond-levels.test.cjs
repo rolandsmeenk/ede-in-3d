@@ -37,7 +37,7 @@ test('the same level shoreline cuts legacy and streamed terrain and keeps the is
   const source = readFileSync(join(__dirname, '../js/ede-geometry.js'), 'utf8')
     .replace('export function* edeTerrainGeometries', 'function* edeTerrainGeometries')
     + '\nexport { edeTerrainGeometries };';
-  const { edeTerrainGeometries, edePolygonGeometry, edeSurfaceCuts, indexEdeSurfaceCuts, drapeEdeSurface } =
+  const { edeTerrainGeometries, edePolygonGeometry, edeSurfaceCuts, indexEdeSurfaceCuts, drapeEdeSurface, edeWaterBanks } =
     loadModule(source, { imports: {
       'three/webgpu': THREE, './city-config.js': {}, './ede-road-surfaces.js': {}, './ede-road-cell-query.js': {},
       './terrain.js': { getTerrain: () => field, getExpansionTerrain: () => ({}),
@@ -61,6 +61,12 @@ test('the same level shoreline cuts legacy and streamed terrain and keeps the is
     return ray.intersectObject(new THREE.Mesh(geometry, material))[0]?.point.y;
   }
   const positions = [[3.2, 4.1], [6, 6.1], [11.2, 4.1]];
+  const rings = [ring(2, 10), ring(5, 7)];
+  const banks = edeWaterBanks(rings, -1.08, true);
+  assert.ok(hit(banks, 2.2, 6) > hit(banks, 2.7, 6), 'mainland slopes down toward the water');
+  assert.ok(hit(banks, 4.8, 6) > hit(banks, 4.3, 6), 'island slopes in the opposite direction');
+  assert.equal(hit(banks, 6, 6), undefined);
+  assert.equal(hit(edeWaterBanks(rings, -1.08), 2.2, 6), undefined, 'engineered walls stay vertical');
   assert.deepEqual(positions.map(p => hit(water, ...p)), [-1, undefined, undefined]);
   const legacyBounds = { minX: -100, minZ: -100, maxX: -50, maxZ: -50 };
   const tile = { bounds: [0, 0, 12, 12], skirts: [3, 3, 3, 3], gradeCuts: part };

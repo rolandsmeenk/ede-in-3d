@@ -61,7 +61,6 @@ import {
   specularF90
 } from 'three/tsl';
 import {
-  CENTRAL_PARK_BOUNDS,
   ISLAND_BOUNDS,
   EDE_DATA,
   waterAt
@@ -101,6 +100,7 @@ function sampleEdeLandCover({ texture: mask, palette, minX, minZ, sizeX, sizeZ }
 }
 
 function heathSeasonColor(base, heath) {
+  base = bankColor(base);
   if (!heath) return base;
   return Fn(() => {
     const result = vec3(base).toVar();
@@ -299,24 +299,54 @@ const distantWindowLight = Fn(([grid, fw, probability, seed, lod]) => {
   return light;
 });
 
-/**
- * Occlusion-Aware Urban Canyon Sky Visibility (aoNode)
- * Models how Manhattan street canyons occlude overhead sky irradiance near the street floor (y = 0..65m),
- * while opening up in Central Park and on upper tower shafts.
- */
-const canyonSkyAONode = Fn(() => {
-  const wp = positionWorld;
-  // Open sky inside Central Park (city-config.js CENTRAL_PARK_BOUNDS, 5th Ave to Central Park West, 59th to 110th St)
-  const cp = CENTRAL_PARK_BOUNDS;
-  const inParkX = smoothstep(cp.minX - 10.0, cp.minX + 20.0, wp.x).mul(float(1.0).sub(smoothstep(cp.maxX - 20.0, cp.maxX + 10.0, wp.x)));
-  const inParkZ = smoothstep(cp.minZ - 10.0, cp.minZ + 30.0, wp.z).mul(float(1.0).sub(smoothstep(cp.maxZ - 30.0, cp.maxZ + 10.0, wp.z)));
-  const inPark = inParkX.mul(inParkZ);
+// Static Ede horizon and bank fields share a sparse world-space layout.
+// The page lookup is nearest-filtered. The atlas has bilinear gutters.
+let skyView, pondEdges, detailedAsphalt;
+function surfaceSampler(data) {
+  if (!data) return null;
+  const { cols, rows, width, channels, pages, pixels, x, z, span } = data;
+  const index = new THREE.DataTexture(pages, cols, rows, THREE.RGFormat);
+  const atlas = new THREE.DataTexture(pixels, width, width, channels === 1 ? THREE.RedFormat : THREE.RGFormat);
+  atlas.magFilter = atlas.minFilter = THREE.LinearFilter;
+  index.needsUpdate = atlas.needsUpdate = true;
+  return Fn(() => {
+    const cell = positionWorld.xz.sub(vec2(x, z)).div(span);
+    const page = texture(index, floor(cell).add(0.5).div(vec2(cols, rows))).level(0).rg.mul(255).round();
+    const coord = page.mul(34).add(fract(cell).mul(32)).add(1).div(width);
+    return texture(atlas, coord).level(0);
+  });
+}
 
-  const heightOpenness = smoothstep(0.0, 68.0, wp.y);
-  const streetCrevice = smoothstep(0.0, 7.5, wp.y).mul(0.22).add(0.78);
-  const canyonAO = mix(float(0.44), float(1.0), heightOpenness).mul(streetCrevice);
-  return mix(canyonAO, float(1.0), inPark);
+export function setSurfaceFields(sky, banks, asphalt) {
+  skyView = surfaceSampler(sky);
+  pondEdges = surfaceSampler(banks);
+  detailedAsphalt = asphalt;
+}
+
+const canyonSkyAONode = Fn(() => {
+  if (!skyView) return float(0.78);
+  const field = skyView();
+  const height = positionWorld.y.sub(field.g.mul(127.5).sub(32));
+  const obstruction = field.r.mul(smoothstep(1.5, 15, height).oneMinus());
+  return float(0.94).sub(obstruction.mul(0.66));
 });
+
+function bankColor(base) {
+  if (!pondEdges) return base;
+  return Fn(() => {
+    const result = vec3(base).toVar();
+    const edge = pondEdges().r;
+    If(edge.greaterThan(0.32), () => {
+      const p = positionWorld.xz;
+      const grit = noise2D(p.mul(9)).mul(0.4).add(noise2D(p.mul(1.7)).mul(0.6));
+      const margin = edge.add(noise2D(p.mul(0.72)).sub(0.5).mul(0.32));
+      const earth = mix(color(0x544429), color(0x887952), grit)
+        .mul(mix(1, 0.62, smoothstep(0.68, 0.94, margin)));
+      result.assign(mix(result, earth, smoothstep(0.50, 0.90, margin)));
+    });
+    return result;
+  })();
+}
 
 // Material caches to prevent duplicate WebGPU WGSL shader compilation across blocks & landmarks
 const _curtainWallCache = new Map();
@@ -1847,16 +1877,25 @@ function createRoadSurfaceMaterial(aerial = false, grade = false, wheelTracks = 
   }
 
   const wetDarkening = mix(1, 0.91, damp).mul(mix(1, 0.90, puddle)).mul(mix(1, 0.70, film));
-  mat.colorNode = asphalt.mul(grain.mul(0.20).add(0.90))
+  // Rotate the fine layer relative to the coarse binder. The mip chain
+  // averages the millimetre-scale aggregate away at street-view distances.
+  const p = positionWorld.xz;
+  const stone = detailedAsphalt ? texture(getAsphaltTile(),
+    vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).div(1.28)).r : grain;
+  const finish = detailedAsphalt ? grain.mul(0.30).add(stone.mul(0.52)).add(0.59) : grain.mul(0.20).add(0.90);
+  mat.colorNode = asphalt.mul(finish)
     .mul(float(1).sub(tracks.mul(0.145))).mul(wetDarkening);
   mat.aoNode = canyonSkyAONode();
-  const dryRoughness = grain.mul(0.075).add(0.875);
+  const dryRoughness = detailedAsphalt ? grain.mul(0.10).add(stone.mul(0.14)).add(0.68).sub(tracks.mul(0.07))
+    : grain.mul(0.075).add(0.875);
   const filmed = mix(dryRoughness, 0.43, film);
   mat.roughnessNode = mix(mix(filmed, 0.36, damp), 0.18, puddle);
   const waterFresnel = pow(grazing, 5).mul(0.98).add(0.02);
   mat.metalnessNode = clamp(waterFresnel.mul(1.6), 0, 0.85)
     .mul(max(puddle, max(damp.mul(0.50), film.mul(0.44))));
-  mat.normalNode = bumpNormal(grain.sub(0.5).mul(0.0016).mul(float(1).sub(max(puddle, film.mul(0.65)))));
+  const relief = grain.sub(0.5).mul(0.0016);
+  const height = detailedAsphalt ? relief.add(stone.sub(0.5).mul(0.0026)) : relief;
+  mat.normalNode = bumpNormal(height.mul(float(1).sub(max(puddle, film.mul(0.65)))));
   mat.emissiveNode = mix(cityUniforms.uSkyHorizonColor, cityUniforms.uSkyTopColor, 0.4)
     .mul(max(puddle, film.mul(0.35))).mul(pow(grazing, 2.3)).mul(cityUniforms.uInteriorGlow).mul(0.007);
   return EDE_DATA ? applySnowMaterial(mat, { shelter: true,
@@ -2784,7 +2823,13 @@ function createWaterMaterial() {
     const lake = mix(color(0x24321f), color(0x33402a), silt);
     const crestTint = smoothstep(0.6, 2.4, waves.w).mul(0.35).add(1.0);
     // Clear ice gets its dark colour from the water beneath it.
-    return mix(body, lake, pond).mul(mix(crestTint, 0.42, ice));
+    let water = mix(body, lake, pond);
+    if (pondEdges) {
+      const shallows = smoothstep(0.06, 0.95, pondEdges().r).mul(liquid);
+      const bed = mix(color(0x52603e), color(0x877b4e), noise2D(positionWorld.xz.mul(1.5)));
+      water = mix(water, bed, shallows.mul(0.76));
+    }
+    return water.mul(mix(crestTint, 0.42, ice));
   })();
 
   // Night: nearby Ede facades and quay lamps, reflected along the same wave

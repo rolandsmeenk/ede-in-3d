@@ -27,7 +27,7 @@ import { CAR, VAN, BUS, BICYCLE } from './road-access.js?v=20261122-startup';
 import { getEdeGrade, gradeContactHeight, gradeCurbHeightAt, gradeGroundHeightAt, gradeHeightAt, gradeWayAt } from './ede-grade.js';
 import { createPedestrianSystem } from './pedestrian-system.js';
 import { vehicleContact, resolveVehicleContact, sweptVehicleContact } from './vehicle-physics.js';
-import { signalPhase, walkSignal } from './city-config.js';
+import { createTrafficSignals } from './ede-traffic-signals.js';
 import { cityUniforms, createContactShadowMaterial, createCarFlareMaterial } from './tsl-materials.js';
 import { HEADLIGHTS, createVehicleHeadlight, placeVehicleHeadlight } from './vehicle-lights.js';
 import {
@@ -652,18 +652,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   // 4. WHO IS WHERE: LANE OCCUPANCY, INTERSECTIONS, VIEW, PLAYER
   // =========================================================================
   let clock = 0;
-  let avePhase = 'green';
-  let stPhase = 'red';
-  let aveWalk = true;
-  let stWalk = false;
   const liveSignals = pilot.liveSignals ?? null;
-  const phaseOf = (e) => {
-    if (liveSignals && e?.to?.signal) {
-      const live = liveSignals.queryIntersectionPhase(e.to.x, e.to.z, e.axisIndex);
-      if (live) return live === 'flashing-amber' || live === 'dark' ? 'green' : live;
-    }
-    return e.axisIndex === 0 ? avePhase : stPhase;
-  };
+  const signals = createTrafficSignals(network, liveSignals, pilot.signalHeads);
+  const { phaseOf } = signals;
   let focusX = 0;
   let focusZ = 140;
 
@@ -930,7 +921,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   function mayCrossMapped(track, actor) {
     const crossing = track.crossing;
     if (!crossing) return true;
-    if (crossing.control === 'signal' && phaseOf(crossing) !== 'red') return false;
+    if (crossing.control === 'signal' && signals.crossingPhase(crossing, actor.bike) === 'red') return false;
     const { x, z, wayIds } = crossing;
     const y = roadGround(track, x, z);
     if (actor.bike) {
@@ -1056,12 +1047,20 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   // Can v, d metres before a line, still stop at it braking no harder than its driver comfortably does?
   const canStopBefore = (v, d) => freeAcc(v) + stopAt(v, d) > -v.driver.b;
 
+  // Leave reaction distance and brake earlier on slippery roads. Use the same
+  // speed envelope for the amber decision and the approach to a closed signal.
+  function signalSpeed(v, d) {
+    const b = v.driver.b * trafficWeather.cornering;
+    const lag = b * v.reaction * trafficWeather.headway;
+    return Math.sqrt(lag * lag + 2 * b * Math.max(0, d - 0.6)) - lag;
+  }
+
   // Braking for a red (or an amber with room to stop) at the end of edge f, `d` metres ahead
-  function signalAhead(v, f, d) {
-    if (v.isPolice || !f.to.signal || d > LOOKAHEAD) return 0;
-    const phase = phaseOf(f);
-    if (phase === 'green' || (phase === 'amber' && !canStopBefore(v, d))) return 0;
-    return stopAt(v, d);
+  function signalAhead(v, f, d, lane) {
+    if (v.liveResponse || !f.to.signal || d > LOOKAHEAD) return 0;
+    const phase = phaseOf(f, undefined, lane);
+    if (phase !== 'red' && !(phase === 'amber' && v.speed <= signalSpeed(v, d))) return 0;
+    return Math.min(stopAt(v, d), (signalSpeed(v, d) - v.speed) * 2);
   }
 
   function legalTurn(v,move) {
@@ -1125,16 +1124,15 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   }
 
   // A left turn waits for oncoming traffic going straight or right (approach o); vehicles not on o yet haven't picked
-  // their way on, and at a red, only police and those already committed to crossing still come. Waiting at the line, v
+  // their way on, and at a red, only responders and those already committed to crossing still come. Waiting at the line, v
   // also takes turns with those waiting at theirs: whoever has waited longer goes first, if it has room to go.
   function yieldOncoming(o, impatient, v = null) {
     if (!o) return false;
     if (o.through > 0) return true;
-    const red = o.to.signal && phaseOf(o) === 'red';
     for (const list of o.occ) {
       const lead = leadOf(list);
       if (!lead || (lead.v.edge === o && lead.v.move?.turn === 'L')) continue;
-      if (red && !lead.v.isPolice) continue;
+      if (o.to.signal && !lead.v.liveResponse && phaseOf(o, lead.v.move?.turn, lead.v.lane) === 'red') continue;
       if (!canStop(lead, o, impatient)) return true;
       const u = lead.v;
       const j = u.edge === o && u.move ? u.move.out[u.lane] : -1;
@@ -1157,14 +1155,14 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     return cs - 0.5;
   }
 
-  // At unsignalized corners, give way to the main road. Police passing a non-green signal yield to approaching
+  // At unsignalized corners, give way to the main road. Responders passing a non-green signal yield to approaching
   // cross traffic as well as vehicles already in the intersection, instead of treating the light as a clear road.
-  function yieldToCrossTraffic(v,n,mapped=null) {
+  function yieldToCrossTraffic(v, n, mapped = null, controlled = n.signal) {
     for (const a of mapped??n.in) {
-      if (!mapped && (n.signal?a.axisIndex===v.edge.axisIndex:a.axisIndex!==0)) continue;
+      if (!mapped && (controlled ? a.axisIndex === v.edge.axisIndex : a.axisIndex !== 0)) continue;
       for (const list of a.occ) {
         const lead = leadOf(list);
-        if (lead && !canStop(lead, a, !n.signal && v.wait > 8)) return true;
+        if (lead && !canStop(lead, a, !controlled && v.wait > 8)) return true;
       }
     }
     return false;
@@ -1173,17 +1171,22 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   // Seconds v takes to cover dist metres from now, speeding up from rest if it has to
   const timeTo = (v, dist) => dist / Math.max(v.speed, Math.sqrt((v.driver.a * dist) / 2), 0.1);
 
-  // Do people on crosswalk `side` have the WALK? Across the avenue with the cross street's traffic, across the street
-  // with the avenue's.
-  function walkOn(side) {
-    return side >= 2 ? stWalk : aveWalk;
+  // Grid crosswalks and mapped paths both observe the signal across the road.
+  function walkOn(side, node) {
+    const road = node?.approach?.[side] ?? node?.road?.[side];
+    if (!road) return false;
+    node.crosswalks ??= [];
+    return signals.crossingPhase(node.crosswalks[side] ??= {
+      x: node.x, z: node.z, signal: node, wayIds: [road.wayId], layer: road.layer,
+      axisIndex: road.axisIndex
+    }) !== 'red';
   }
 
   // May p step off the curb onto its crosswalk? On the WALK (early in the parallel traffic's green, so red for the
   // traffic arriving over it), once no vehicle is crossing it or committed to, and none is too close to stop
   function mayCross(p) {
     const n = p.node;
-    if (!walkOn(p.side) || n.crossing[p.side] > 0) return false;
+    if (!walkOn(p.side, n) || n.crossing[p.side] > 0) return false;
     const e = n.approach[p.side];
     if (!e) return true;
     for (const list of e.occ) {
@@ -1293,18 +1296,16 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   }
 
   // May v, its front bumper d metres before the stop line, enter the intersection now? Sets the exit lane.
-  // Once too close to stop, v is committed: it goes, and holds the intersection from then on.
+  // A vehicle too close to stop reserves the intersection, subject to the signal and a clear exit.
   function mayEnter(v, d) {
-    if (!v.move || roadTraffic.isClosed(v.move.to) || !legalTurn(v,v.move)) return false;
-    const e=v.edge;
-    const n=e.to;
-    if (controls && controls.stopTarget(v,clock,roadMode(v))<Infinity) return false;
-    if (v.pilotStopDistance<=Math.max(0,d)+0.35) return false;
-    const phase = n.signal ? phaseOf(e) : 'green';
-    // Could it still stop? For a light that isn't green, also by crawling up to it, closer than it stops for lines
-    const stoppable = canStopBefore(v, d) || (phase !== 'green' && v.speed * v.speed < 2 * v.driver.b * d);
-    if (stoppable) v.commit = null; // could stop after all: decide afresh
-    if (v.commit === n) return true;
+    v.signalCap = Infinity;
+    v.decision = 'Route blocked';
+    if (!v.move || roadTraffic.isClosed(v.move.to) || !legalTurn(v, v.move)) return false;
+    const e = v.edge;
+    const n = e.to;
+    v.decision = 'Stopping at control';
+    if (controls && controls.stopTarget(v, clock, roadMode(v)) < Infinity) return false;
+    if (v.pilotStopDistance <= Math.max(0, d) + 0.35) return false;
     if (v.move.out[v.lane] < 0) {
       // missed the lane for the planned move: go wherever this lane goes instead
       if (v.busRun || (d > 12 && !v.bike)) return false;
@@ -1321,13 +1322,27 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       }
       return false;
     }
-    if (v.bike) {
-      // bikes wait for nothing: no lights, crossing traffic, pedestrians or room
-      v.out = j;
-      v.yielding = false;
+    const phase = n.signal ? phaseOf(e, m.turn, v.lane) : null;
+    const controlled = phase === 'red' || phase === 'amber' || phase === 'green';
+    const stoppable = phase === 'amber' ? v.speed < 0.5 || v.speed <= signalSpeed(v, d) : canStopBefore(v, d);
+    // A reservation does not grant permission to cross a red stop bar. Vehicles
+    // whose bumper has already crossed are on the connector and finish normally.
+    if (!v.liveResponse && (phase === 'red' || (phase === 'amber' && stoppable))) {
+      v.commit = null;
+      v.signalCap = signalSpeed(v, d);
+      v.decision = 'Stopping for signal';
+      return false;
+    }
+    if (stoppable || (v.liveResponse && phase !== 'green')) v.commit = null;
+    if (v.commit === n) {
+      if (d <= 0 && !room(f, j, v)) {
+        v.decision = 'Waiting for exit';
+        return false;
+      }
+      v.decision = 'Committed to crossing';
       return true;
     }
-    if (!v.isPolice && (phase === 'red' || (phase === 'amber' && stoppable))) return false;
+    v.decision = 'Waiting for junction';
     if (boxBusy(n, e.axisIndex)) return false; // crossing traffic inside
     const lead = ahead(e.occ[v.lane], v.s, v);
     if (lead && lead.v.yielding) return false; // the vehicle ahead waits inside to turn: wait behind the line
@@ -1336,19 +1351,26 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     // road it turns into (they walk on the same green): short of their crosswalk or, turning left across oncoming
     // traffic, short of the oncoming lanes until there is a gap. The light changing stops both for it at the latest.
     const c = connector(e, v.lane, f, j);
-    const first = n.signal && (!v.isPolice || phase === 'green') && m.turn !== 'S' && !lead;
+    const first = phase === 'green' && m.turn !== 'S' && !lead;
     const across = m.turn === 'L' && !!e.opposite;
     const wait = first ? (across ? yieldPoint(v, c, e) : c.len - 3 - v.half) : -1; // < 0: no room inside to wait
+    v.decision = 'Yielding to traffic';
     if (m.turn === 'L' ? across && wait < 0 && yieldOncoming(e.opposite, v.wait > 8, v) : e.opposite && e.opposite.lefts > 0) return false;
-    const conflict=controls?.conflicts(e,roadMode(v));
-    if (!n.signal && conflict!=null ? yieldToCrossTraffic(v,n,conflict) :
-        (n.signal ? v.isPolice&&phase!=='green' : e.axisIndex!==0) && yieldToCrossTraffic(v,n)) return false;
+    if (controlled) {
+      if (v.liveResponse && phase !== 'green' && yieldToCrossTraffic(v, n)) return false;
+    } else {
+      const conflict = controls?.conflicts(e, roadMode(v));
+      if ((conflict != null || e.axisIndex !== 0) && yieldToCrossTraffic(v, n, conflict, false)) return false;
+    }
+    v.decision = 'Yielding at crosswalk';
     // nobody on the crosswalks while it passes over them, on the way in and on the way out, and a free place to
     // clear the intersection to, taking turns with lanes merging into it
     if (pedestrianOn(n, e.inSide, laneCoord(e, v.lane, true), 0, timeTo(v, d + 2.5 + 2 * v.half))) return false;
     if (wait < 0 && pedestrianOn(n, f.outSide, laneCoord(f, j), timeTo(v, d + c.len - 3), timeTo(v, d + c.len + 2 * v.half))) return false;
     const vs = v.s - e.len - c.len; // where on f it would be now
+    v.decision = 'Waiting for exit';
     if (!room(f, j, v) || alongside(f, j, v, vs, m.turn !== 'S') || mergingAhead(v, f, j)) return false;
+    v.decision = 'Proceeding';
     v.out = j;
     v.yielding = wait >= 0;
     v.yieldAt = wait;
@@ -1471,7 +1493,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     const target=controls?.stopTarget(v,clock,mode)??Infinity;
     let distance=Math.max(0,target-v.s);
     const giveWay=controls?.approach(e,mode);
-    if (!v.conn && giveWay?.kind==='yield' && !e.to.signal) {
+    const light = e.to.signal && phaseOf(e, v.move?.turn, v.lane);
+    if (!v.conn && giveWay?.kind === 'yield' && (!light || light === 'dark' || light === 'flashing-amber')) {
       const before=giveWay.at-v.half-.25-v.s;
       const priority=controls.conflicts(e,mode);
       if (before>=-.32 && before<LOOKAHEAD && priority?.length && yieldToCrossTraffic(v,e.to,priority)) {
@@ -1523,6 +1546,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
 
   function accelerate(v) {
     const e=v.edge;
+    v.decision = v.conn ? 'Crossing junction' : 'Cruising';
     const limit=(controls||railStop) ? drivingLimits(v) : null;
     v.pilotStopDistance=limit?.distance??Infinity;
     let worst=0;
@@ -1534,7 +1558,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       const side = v.bike && v.off ? 0 : straddle(v);
       if (side) worst = Math.min(worst, follow(v, e.occ[v.lane + side], v.s));
       const d = e.len - v.s - lineClearance(v);
-      if (v.move && d < LOOKAHEAD) {
+      const lookahead = e.to.signal ? Math.max(LOOKAHEAD, v.speed * v.reaction * trafficWeather.headway +
+        v.speed ** 2 / (2 * v.driver.b * trafficWeather.cornering) + 3) : LOOKAHEAD;
+      if (v.move && d < lookahead) {
         const go = mayEnter(v, d);
         const f = v.move?.to;
         const j = v.move?.out[v.lane] ?? -1;
@@ -1542,8 +1568,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
         const vs = c ? v.s - e.len - c.len : 0; // position on f, measured from its start
         if (!go) {
           if (!limit?.standingStop) worst = Math.min(worst, stopAt(v, d));
+          cap = v.signalCap;
         } else {
-          worst = Math.min(worst, follow(v, f.occ[j], vs, v.bike), v.bike ? 0 : signalAhead(v, f, f.len - vs - v.half));
+          worst = Math.min(worst, follow(v, f.occ[j], vs, v.bike), v.bike ? 0 : signalAhead(v, f, f.len - vs - v.half, j));
           // pulling in to wait inside: slow down for that spot already if it will have to wait there
           if (v.yielding && holdsOn(v, pedsOut(v, d + c.len - 3))) worst = Math.min(worst, stopAt(v, d + v.half + v.yieldAt, 0.5));
         }
@@ -1552,17 +1579,18 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
         const o = c && !v.bike && !v.claimed && mergingAhead(v, f, j);
         if (o) worst = Math.min(worst, Math.max(-v.driver.b, brake(v, o.s - o.v.half - vs - v.half, o.v.speed)));
         let vt = c ? Math.min(bendSpeed(v, c), roadTraffic.limit(f)) : Infinity;
-        const cautious = e.to.signal ? v.isPolice && phaseOf(e) !== 'green'
+        const light = e.to.signal && phaseOf(e, v.move?.turn, v.lane);
+        const cautious = light ? light === 'dark' || light === 'flashing-amber' || (v.liveResponse && light !== 'green')
           : e.axisIndex !== 0 && !isMotorwayContinuation(e, f);
         if (cautious) vt = Math.min(vt, 5);
-        cap = Math.sqrt(vt * vt + 5 * Math.max(0, d));
+        cap = Math.min(cap, Math.sqrt(vt * vt + 5 * Math.max(0, d)));
       } else if (!v.move && !v.busRun && !e.motorwayExit && !limit?.standingStop) {
         worst = Math.min(worst, stopAt(v, d));
       }
     } else {
       const f = v.move.to;
       const vs = v.cs - v.conn.len;
-      worst = Math.min(worst, follow(v, f.occ[v.out], vs, v.bike), follow(v, e.occ[v.lane], e.len + v.cs, v.bike), v.bike ? 0 : signalAhead(v, f, f.len - vs - v.half));
+      worst = Math.min(worst, follow(v, f.occ[v.out], vs, v.bike), follow(v, e.occ[v.lane], e.len + v.cs, v.bike), v.bike ? 0 : signalAhead(v, f, f.len - vs - v.half, v.out));
       // someone crossing the way out: wait for them inside the intersection, short of the 2.5 m crosswalk
       const d = v.conn.len - 3 - v.cs - v.half;
       const peds = pedsOut(v, d);
@@ -1607,6 +1635,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     }
     const acc = Math.min(freeAcc(v) + worst, (cap - v.speed) * 2);
     v.acc = clamp(acc, -9, v.driver.a);
+    if (!v.conn && v.gap < 8 && v.speed < 0.5 && v.leaderSpeed < 0.5) v.decision = 'Waiting in queue';
     // dodging the player: braking (as hard as it can, unless that would stop it before it has swerved out of the way),
     // or flooring it (unless it must brake for something ahead)
     if (clock < v.panicUntil) {
@@ -1707,19 +1736,14 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     return 0;
   }
 
-  // Front bumper at the stop line: cross if allowed, or if going too fast to stop; otherwise wait there
+  // Recheck at the line, including on long frames and after a collision.
   function enter(v) {
     const e = v.edge;
     if (!mayEnter(v, 0)) {
-      const j = v.move?.out[v.lane] ?? -1;
-      if (v.speed<4 || j<0 || roadTraffic.isClosed(v.move.to) || !legalTurn(v,v.move) ||
-          controls?.approach(e,roadMode(v)) || v.pilotStopDistance<=0.35) {
-        v.s = e.len - lineClearance(v);
-        v.speed = 0;
-        return;
-      }
-      v.out = j;
-      v.yielding = false;
+      v.s = e.len - lineClearance(v);
+      v.speed = 0;
+      v.commit = null;
+      return;
     }
     v.cs = v.s - e.len;
     v.conn = connector(e, v.lane, v.move.to, v.out);
@@ -2302,6 +2326,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     v.serviceCycles = 0;
     v.nextDestinationParking=0;
     v.pilotStopDistance=Infinity;
+    v.spawnId = (v.spawnId ?? 0) + 1;
+    v.decision = 'Cruising';
     controls?.resetVehicle(v);
     v.conn = null;
     v.trail = null;
@@ -2865,7 +2891,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       const cycle = (clock + c.blinkPhase) % 1;
       const half = cycle % 0.5;
       const pulse = Math.max(0, 1 - Math.abs(half - 0.08) / 0.06, 1 - Math.abs(half - 0.25) / 0.06);
-      c.beaconFlash = cycle < 0.5 ? -pulse : pulse;
+      c.beaconFlash = c.liveResponse ? (cycle < 0.5 ? -pulse : pulse) : 0;
       beaconFlash.array[policeDrawn] = c.beaconFlash;
       policeLightbar.setMatrixAt(policeDrawn++, dummy.matrix);
     }
@@ -3333,10 +3359,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       nextDemandCheck = 0;
     }
     trips?.updateClock(elapsed, Date.now(), ambient);
-    avePhase = signalPhase(elapsed, true);
-    stPhase = signalPhase(elapsed, false);
-    aveWalk = walkSignal(elapsed, true);
-    stWalk = walkSignal(elapsed, false);
+    signals.update(elapsed);
     focusX = focusPos ? focusPos.x : 0;
     focusZ = focusPos ? focusPos.z : 140;
     // a jump of the camera (teleport, first frame): everything far away can be placed anywhere around it
@@ -3547,6 +3570,9 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     bikeParking,
     trips,
     controls,
+    signals,
+    vehicles,
+    lineClearance,
     fitted,
     roadGround,
     ...(pilot.profile && { spawnLaneProbe(edge, lane, station) {

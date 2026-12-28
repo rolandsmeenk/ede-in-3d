@@ -2,12 +2,12 @@ import * as THREE from 'three/webgpu';
 import { CivicBatch } from './ede-civic-landmarks.js';
 import { sheepFleeceInfluences } from './tree-seasons.js';
 
-function oval(batch, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0) {
+export function oval(batch, color, x, y, z, sx, sy, sz, pitch = 0, roll = 0) {
   batch.solid(new THREE.SphereGeometry(1, 10, 6).scale(sx, sy, sz)
     .rotateX(pitch).rotateZ(roll).translate(x, y, z), color, true);
 }
 
-function rod(batch, color, a, b, radiusA, radiusB) {
+export function rod(batch, color, a, b, radiusA, radiusB) {
   const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
   const delta = end.clone().sub(start);
   const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize());
@@ -104,7 +104,7 @@ export function createFlockMesh(name, count) {
   };
 }
 
-function wingPanels(panels, flip) {
+export function wingPanels(panels, flip) {
   const batch = new CivicBatch();
   for (const [color, ...outline] of panels) {
     const [first, ...rest] = outline.map(([x, y, z]) => [x * flip, y, z]);
@@ -117,6 +117,11 @@ function wingPanels(panels, flip) {
 }
 
 const WINGS = {
+  peregrine: [
+    [0x495667, [0, .03, .09], [.18, .04, .115], [.315, .022, .067], [.54, -.018, -.14], [.25, -.008, -.057], [0, 0, -.09]],
+    [0x252d3b, [.28, .024, .077], [.54, -.015, -.14], [.35, -.002, -.088]],
+    [0xc3b9a2, [0, -.012, .075], [.185, .015, .096], [.35, -.006, .015], [.26, -.019, -.057], [0, -.016, -.087]],
+  ],
   skylark: [
     [0x826b55, [0, .012, .026], [.09, .013, .04], [.175, 0, -.028], [.11, -.008, -.071], [.025, -.005, -.048]],
     [0x635445, [.052, .014, -.021], [.175, .001, -.028], [.11, -.007, -.072], [.059, -.004, -.051]],
@@ -146,6 +151,17 @@ export function createFlyingAnimal(kind) {
     for (const side of [-1, 1]) {
       rod(batch, color, [0, .001, .013], [side * .008, .006, .025], .001, .00045);
     }
+  } else if (kind === 'peregrine') {
+    oval(batch, 0x455369, 0, 0, 0, .075, .07, .165);
+    oval(batch, 0xe6d7bb, 0, -.032, .046, .069, .055, .132);
+    oval(batch, 0x283140, 0, .026, .144, .058, .055, .068);
+    oval(batch, 0xd79c43, 0, .015, .207, .018, .017, .024);
+    oval(batch, 0x374150, 0, -.008, -.187, .063, .011, .107, -.08);
+    for (const side of [-1, 1]) {
+      oval(batch, 0xf1dfbc, side * .048, -.005, .134, .011, .026, .035);
+      oval(batch, 0x262b35, side * .052, -.004, .161, .009, .034, .012, -.18);
+      oval(batch, 0xd79c43, side * .048, .036, .17, .008, .008, .01);
+    }
   } else {
     const scale = nightjar ? 1.38 : 1;
     oval(batch, color, 0, 0, 0, .035 * scale, .030 * scale, .072 * scale);
@@ -166,7 +182,56 @@ export function createFlyingAnimal(kind) {
   };
 }
 
+function createWolf() {
+  const group = new THREE.Group();
+  const batch = new CivicBatch();
+  const fur = 0x897e70, guard = 0x49453f, cream = 0xcbbba1;
+  oval(batch, fur, 0, .66, -.03, .168, .20, .52);
+  oval(batch, guard, 0, .77, -.07, .16, .113, .45);
+  oval(batch, cream, 0, .59, .29, .146, .177, .18);
+  oval(batch, fur, 0, .804, .38, .158, .28, .172, .65);
+  oval(batch, fur, 0, .977, .52, .12, .128, .163);
+  oval(batch, cream, 0, .933, .643, .083, .072, .138, .13);
+  oval(batch, 0x272523, 0, .931, .775, .047, .035, .032);
+  for (const side of [-1, 1]) {
+    rod(batch, guard, [side * .069, 1.046, .475], [side * .093, 1.214, .453], .062, .004);
+    oval(batch, 0x291e11, side * .084, 1, .631, .014, .012, .016);
+  }
+  group.add(batch.mesh());
+  const brush = new CivicBatch();
+  rod(brush, fur, [0, 0, 0], [0, -.26, -.28], .065, .088);
+  rod(brush, guard, [0, -.26, -.28], [0, -.34, -.45], .089, .026);
+  const tail = brush.mesh();
+  tail.position.set(0, .72, -.437);
+  group.add(tail);
+  const legs = LEGS.map(([x, z]) => {
+    const limb = new CivicBatch();
+    const hock = z < 0 ? -.067 : 0;
+    oval(limb, fur, 0, -.081, .023, .076, .178, .10, -.25);
+    rod(limb, fur, [0, -.17, .05], [0, -.396, hock], .062, .035);
+    rod(limb, cream, [0, -.396, hock], [0, -.615, 0], .036, .026);
+    oval(limb, cream, 0, -.617, .028, .04, .032, .065);
+    const leg = limb.mesh();
+    leg.position.set(x * .60, .65, z * .87);
+    group.add(leg);
+    return leg;
+  });
+  return {
+    group,
+    walk(time) {
+      const phase = time * 2 * Math.PI * 1.3;
+      tail.rotation.y = Math.sin(phase * .5) * .17;
+      for (let i = 0; i < legs.length; i++) {
+        const t = phase + (i % 2) * Math.PI + (i < 2 ? Math.PI * .72 : 0);
+        legs[i].rotation.x = .33 * Math.sin(t);
+        legs[i].position.y = .65 * Math.cos(legs[i].rotation.x) + .05 * Math.max(0, Math.cos(t));
+      }
+    },
+  };
+}
+
 export function createMammal(kind) {
+  if (kind === 'wolf') return createWolf();
   const deer = kind === 'red-deer';
   const group = new THREE.Group();
   const batch = new CivicBatch();

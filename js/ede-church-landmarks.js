@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, mix, texture, uv, vertexColor } from 'three/tsl';
+import { attribute, mix, texture, uv } from 'three/tsl';
 import { createFacadeSurfaceTexture } from './ede-facade-material.js';
 import { CivicBatch, civicSigns, makeGroup, polygonNormal, wallExtent, facePanel } from './ede-civic-landmarks.js';
 import { terrainHeightAt } from './terrain.js';
@@ -998,11 +998,9 @@ function church(name, survey, style, details) {
   mesh.geometry.setAttribute('churchMasonry', new THREE.Float32BufferAttribute(
     Float32Array.from({ length: position.count }, (_, i) => masonry[i] ?? 0), 1));
   masonryTexture ??= createFacadeSurfaceTexture().texture;
-  const tint = mesh.material.colorNode;
   const masonryTint = mix(1, texture(masonryTexture, uv()).r.mul(0.83).add(0.31),
     attribute('churchMasonry', 'float'));
-  // Window coverage materials supply their own vertex tint instead of using the automatic tint.
-  mesh.material.colorNode = (tint ? tint.mul(tint) : vertexColor()).mul(masonryTint);
+  mesh.material.colorNode = mesh.material.colorNode.mul(masonryTint);
   return group;
 }
 

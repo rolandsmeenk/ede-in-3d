@@ -129,6 +129,7 @@ const tslStub = {
     };
     const storage = {
       value,
+      setPBO(enabled) { this.isPBO = enabled; return this; },
       toReadOnly() { return storage; },
       element(idxNode) {
         return new TNode(() => {
@@ -457,6 +458,35 @@ test('PersonCrowd keeps 1 warm-up instance for 2 updates, then hides empty LODs 
   assert.equal(crowd.meshes[0].count, 1);
   assert.equal(crowd.meshes[1].visible, false);
   assert.equal(crowd.meshes[1].count, 0);
+});
+
+test('WebGL crowds refresh indexed pose textures for both LODs, including warm-up resets', () => {
+  const crowd = new PersonCrowd(12, { sportswear: true });
+  const rig = { pose: new Float32Array(STRIDE * 4).fill(1) };
+  for (const { pose } of crowd.lods) {
+    assert.equal(pose.isPBO, true);
+    // The WebGL backend creates the shared texture during compilation.
+    pose.value.pbo = { needsUpdate: false };
+  }
+  crowd.begin();
+  crowd.add(rig, 0);
+  crowd.add(rig, 50);
+  crowd.end();
+  for (const { pose } of crowd.lods) {
+    assert.equal(pose.value.pbo.needsUpdate, true);
+    assert.equal(pose.value.uploads, 0);
+    pose.value.pbo.needsUpdate = false;
+  }
+  crowd.begin();
+  crowd.end();
+  for (const { pose } of crowd.lods) {
+    assert.equal(pose.value.pbo.needsUpdate, true);
+    assert.equal(pose.value.array[0], 0);
+    pose.value.pbo.needsUpdate = false;
+  }
+  crowd.begin();
+  crowd.end();
+  for (const { pose } of crowd.lods) assert.equal(pose.value.pbo.needsUpdate, false);
 });
 
 test('sports kits color the shirt and shorts in both crowd LODs and clear when instances are reused', () => {

@@ -11,6 +11,7 @@ Most map layers are built offline and bundled with the game. Nearby 3DBAG tiles 
 | Base map and routing | Street and path connections, parks, waterways, tracks and fallback building footprints | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | Terrain and surface colours | Ground elevations, local height checks and colour samples for roofs, roads and land cover | [AHN via PDOK](https://www.ahn.nl/dataroom) · [2025 aerial imagery via PDOK](https://nationaalgeoregister.nl/geonetwork/srv/metadata/7b424340-25c5-4c95-8dbf-bf1d87888566) |
 | Forest canopies | Distant woodland crowns and their measured relief | [Friedenau Society](https://www.friedenau.eu/praktijkvoorbeelden/boomkroonbedekkingskaart-voor-nederland) · [Klimaateffectatlas, CC BY 4.0](https://www.klimaateffectatlas.nl/nl/boomkroonbedekking) |
+| Wildlife and habitat | An 8 m land cover grid for De Ginkel and Planken Wambuis, plus mapped ponds, paths, sand and heath for 20 binocular encounters | [Gelderland management areas](#refresh-the-nature-habitat-layer) · [Wildlife sources by animal](../tools/data/ede-wildlife.sources.md) |
 | Buildings and façades | LoD 2.2 building shapes, offline façade measurements and neighbourhood profiles | [3DBAG](https://docs.3dbag.nl/en/) · [Façade evidence credits](../assets/ede-facades.SOURCES.md) · [CBS neighbourhood boundaries](https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart-2025) |
 | Street art | Wall assignments, real-reference paint decals and two approved painted reconstructions | [Mural sources and wall assignments](../tools/data/ede-murals.md) |
 | Streets and greenery | Surveyed road surfaces, bridges, platforms, shorelines, street furniture, lamps and trees | [PDOK BGT](https://www.pdok.nl/introductie/-/article/basisregistratie-grootschalige-topografie-bgt-) · [Municipal tree inventory](https://data.overheid.nl/dataset/39339aa2-a7dc-4f52-bcdb-f1eff423b69f) |
@@ -320,6 +321,15 @@ uv run --with 'shapely>=2.1' python tools/build-ede-pond-levels.py --date 2026-1
 ```
 
 Pass `--snapshot` with a saved Peilvakken GeoJSON to rebuild offline.
+
+### Sky visibility and natural banks
+
+After changing building footprints, building heights, AHN terrain, water outlines or pond levels, run `node tools/build-ede-surface-fields.mjs` from the repository root. It reads the local municipality assets and writes two gzip files under `assets/`.
+
+* `ede-sky-view.bin.gz` stores the fraction of diffuse sky light blocked by surrounding buildings and the local ground elevation. The bake samples 16 directions on a 3 m grid. The shader fades the obstruction as surfaces rise above local ground.
+* `ede-pond-edges.bin.gz` stores proximity to shore within 4 m of level lakes and ponds, including islands, on a 0.75 m grid. This approximates the shallow zone from distance to shore. Water depth is unmeasured. The bank toe reaches at most 1.4 m into the water. Existing water polygons, levels and collision boundaries remain in place. The two live Frankeneng reaches keep vertical walls.
+
+Both files store only occupied tiles and a page table. Each 32 × 32 tile has a one-texel border for interpolation. If a map fails to load, its material uses a constant sky factor or skips the shoreline tint.
 
 ### Verify bridges, tunnels and passages
 
@@ -642,6 +652,8 @@ uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.1.2 --with numpy \
 
 ### Refresh the nature habitat layer
 
+For [wildlife spotting](simulation.md#wildlife-and-wildflowers), the grid describes land cover. The game also places encounters using mapped features, including sand and heath at Wekeromse Zand and [pond levels](#pond-levels-and-shorelines) in Veldhuizerbos and Kernhem. See [wildlife data sources](../tools/data/ede-wildlife.sources.md) for the evidence behind each checklist entry, map feature identifiers and links to local surveys and NDFF distribution data.
+
 The De Ginkel and Planken Wambuis pilot uses 8 m cells from Gelderland’s Beheergebied 2027 layer. The bake reads polygons in RD New and uses the same pinned conversion as the other Ede assets. The layer classifies land for nature management. In the game it guides the placement of dry and damp heath, woodland edges, grassland and sand. The existing BGT and OSM cover fills gaps, including grass used for the daisy pilot. [Gelderland layer 96](https://geoportaal.gelderland.nl/gisserver/rest/services/Natuurbeheerplan/Natuurbeheerplan/MapServer/96) · [Plan and download](https://geodata.gelderland.nl/bestanden/geo-teksten/downloads/)
 
 ```sh
@@ -703,7 +715,7 @@ The checked-in lamp asset joins the active PDOK BGT inventory to compatible 1GIS
 
 The poster layer fits 61 frames to existing ground-level lamps. Hoffman’s Ede map shows 150 markers. Twenty-five fall outside the scene and 64 have too little evidence for a unique fit. Gelderland’s mast inventory confirms Harskamperweg P301. The other fits use distance, a clear gap to the next lamp, and the named street. The A0 posters use the bundled Bezoek Ede heathland artwork and rotate Dutch tourism messages on Tuesday in Amsterdam. Nearby frames share one texture and one mesh per 240 m cell. [Hoffman’s location map](https://locaties.hoffman.info/) · [Hoffman’s Ede campaign timing](https://hoffman.info/tarieven/ede) · [Gelderland mast inventory](https://geoportaal.gelderland.nl/gisserver/rest/services/Overig/Mobiliteit/MapServer/648)
 
-Live uses Amsterdam dates for flag displays and winter decorations. **Environment → Custom → Winter** previews the warm-white flagpole cone at Papierstraat and Oliestraat, the Tuinderslaan lights, and the 2025 Markt deer and hearts. The Oude Kerk Christmas market uses the published date of 19 December 2026. The 2025 Markt ornaments use their historical winter in Live. Heideweek flags follow the documented August 2026 display, Airborne flags appear in September, and Tuinderslaan previews orange flags on King’s Day. Centre flag brackets and the Tuinderslaan fixtures are representative placements based on the published records. [Ede Centrum flags](https://www.edecentrum.nl/nieuwsartikel/de-heideweekvlaggen-hangen-uit/) · [Tuinderslaan holders](https://www.ededoet.nl/initiatief/389) · [Papierstraat installation](https://www.ededoet.nl/verslag/5046) · [2025 Markt lights](https://www.edestad.nl/lokaal/winkels/1225282/sfeermakers-onthuld-lichtgevend-hert-rode-knop-en-hartenlampj) · [Oude Kerk market](https://www.edecentrum.nl/evenementen/kerstmarkt/)
+Live uses Amsterdam dates for flag displays and winter decorations. **Environment → Custom → Winter** previews the warm-white flagpole cone at Papierstraat and Oliestraat, the Tuinderslaan lights, and the 2025 Markt deer and hearts. The Oude Kerk Christmas market appears on 19 December 2026 and 18 December 2027. The 2025 Markt ornaments use their historical winter in Live. Heideweek flags follow the August 2026 and 2027 festival dates, Airborne flags appear in September, and Tuinderslaan previews orange flags on King’s Day. Centre flag brackets and the Tuinderslaan fixtures are representative placements based on the published records. [Ede Centrum flags](https://www.edecentrum.nl/nieuwsartikel/de-heideweekvlaggen-hangen-uit/) · [Tuinderslaan holders](https://www.ededoet.nl/initiatief/389) · [Papierstraat installation](https://www.ededoet.nl/verslag/5046) · [2025 Markt lights](https://www.edestad.nl/lokaal/winkels/1225282/sfeermakers-onthuld-lichtgevend-hert-rode-knop-en-hartenlampj) · [2026 market](https://www.edecentrum.nl/evenementen/kerstmarkt/) · [2027 market](https://www.bezoek-ede.nl/agenda/agenda/426952338/kerst-rond-de-kerk)
 
 ## License and data
 
@@ -713,6 +725,7 @@ Live uses Amsterdam dates for flag displays and winter decorations. **Environmen
 - District labels are based on the [CBS Wijk- en Buurtkaart 2025](https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart-2025).
 - Ede’s coat of arms is from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Ede.svg) (public domain).
 - Terrain uses the [AHN ground model via PDOK](https://www.pdok.nl/introductie/-/article/actueel-hoogtebestand-nederland-ahn).
+- The [wildlife habitat grid](#refresh-the-nature-habitat-layer) derives from [Provincie Gelderland’s BeheerGebied 2027](https://geoportaal.gelderland.nl/gisserver/rest/services/Natuurbeheerplan/Natuurbeheerplan/MapServer/96). [Wildlife references and scope](../tools/data/ede-wildlife.sources.md)
 - Vertex colors are derived from the [2025 Beeldmateriaal.nl aerial orthophoto via PDOK](https://nationaalgeoregister.nl/geonetwork/srv/metadata/7b424340-25c5-4c95-8dbf-bf1d87888566) under CC BY 4.0.
 - Offline façade measurements use Mapillary imagery under CC BY-SA 4.0. [Evidence credits](../assets/ede-facades.SOURCES.md)
 - Lamp-post locations are from [PDOK BGT](https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/paal?f=html) (CC0).

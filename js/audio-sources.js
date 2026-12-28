@@ -101,6 +101,7 @@ class CityAudioSources {
     this.peds = trafficSystem.peds;
     this.highwayCars = highwayTraffic.cars;
     this.signalSites = streetDetails.audioSignals;
+    this.signalsForTraffic = trafficSystem.signals;
     this.trainSystem = trainSystem;
     this.levelCrossings = levelCrossings;
     this.turbines = Array.isArray(turbines) ? turbines : [];
@@ -164,13 +165,14 @@ class CityAudioSources {
       if (!v.edge) continue;
       const y = v.y + 0.7;
       const d2 = this.distanceSq(v.x, y, v.z);
-      const siren = Boolean(v.isPolice || v.liveResponse);
+      const siren = Boolean(v.liveResponse);
       const range = siren ? SIREN_RANGE : MOTOR_RANGE;
       if (!Number.isFinite(d2) || d2 > range * range) continue;
       if (d2 <= MOTOR_RANGE * MOTOR_RANGE) {
         this.snapshot.traffic += (1 - d2 / (MOTOR_RANGE * MOTOR_RANGE)) * (0.2 + 0.8 * unit(v.speed / 12));
       }
-      const green = !v.edge.to.signal || signalPhase(elapsed, v.edge.axisIndex === 0) === 'green';
+      const green = !v.edge.to.signal || (this.signalsForTraffic?.phaseOf(v.edge, v.move?.turn, v.lane) ??
+        signalPhase(elapsed, v.edge.axisIndex === 0)) === 'green';
       const blocked = v.wait > 2 && v.speed < 0.5 && v.gap < 8 && v.leaderSpeed < 0.5 && green && !v.conn && !v.yielding;
       this.motor(v, v.bus ? 'bus' : v.engine, v.x, y, v.z,
         v.speed, roadLoad(v.speed, v.acc, v.driver.a), v.yaw + v.yawOffset, siren, false, seedAt(seedOffset + i), blocked);
@@ -249,7 +251,7 @@ class CityAudioSources {
       item.x = site.x;
       item.y = site.y;
       item.z = site.z;
-      item.walk = walkSignal(elapsed, site.isAvenue);
+      item.walk = site.phase ? site.phase === 'green' : walkSignal(elapsed, site.isAvenue);
       item.seed = seedAt(10000 + i);
     }
 

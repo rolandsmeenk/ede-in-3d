@@ -525,7 +525,8 @@ function paneCoverage(position, border, repeat, gap) {
 }
 
 function civicMaterial(windows, styledRoof) {
-  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: !windows });
+  // colorNode reads the vertex tint for every batch. Enabling vertexColors would multiply it in again.
+  const material = new THREE.MeshStandardNodeMaterial();
   const sheen = attribute('civicGloss', 'float');
   const vertexColor = attribute('color', 'vec3');
   const color = styledRoof ? roofSurfaceColor(vertexColor) : vertexColor;
