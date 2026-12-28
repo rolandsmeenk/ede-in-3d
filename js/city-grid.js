@@ -18,7 +18,7 @@ import { edePoints, edeBounds, edePolygonGeometry, edeStrip, edeRailStrip, edeRo
 import { captureTerrainContext, getExpansionTerrain, getTerrain, terrainHeightAt } from './terrain.js';
 import { FRANKENENG_GAUGES, resolveFrankenengLevels } from './ede-water-levels.js';
 import { SCENE_NAP_ORIGIN } from './ede-scene-coordinates.js';
-import { getRailCorridors, gradeCuts, gradeSections, gradeWayAt, localGradeSurface, nearbyRailHeightAt, railHeightAt, RAIL_BALLAST_WIDTH, RAIL_TOP } from './ede-grade.js';
+import { getRailCorridors, gradeCuts, gradeSections, gradeWayAt, localGradeSurface, nearbyRailHeightAt, railBedHeightAt, railHeightAt, RAIL_BALLAST_WIDTH, RAIL_TOP } from './ede-grade.js';
 import { buildRailBallastGeometry, indexBallastFootprints } from './ede-rail-ballast.js';
 import { edeTreeSite, woodlandTreeSpecies } from './ede-tree-data.js?v=20261122-safari-cache';
 import { REEMST_TREES } from './ede-reemst-landmark-survey.js';
@@ -70,8 +70,8 @@ function setAerialSurfaceColors(geometry, segment, asphalt, sampleGround = true)
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
 }
 
-function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedPitches, forestCells, northernTreeSamples = [], heath, pondLevels = new Map(),
-  { compact = false, woodlandComposition } = {}) {
+async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedPitches, forestCells, northernTreeSamples = [], heath, pondLevels = new Map(),
+  { compact = false, woodlandComposition, yieldTask } = {}) {
   const spacing = compact ? 36 : 12;
   const group = new THREE.Group();
   group.name = 'EdeCityGrid';
@@ -252,7 +252,10 @@ function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedP
       flatPonds++;
     }
     shorelineCuts = indexEdeSurfaceCuts(waterCuts);
-    for (const geometry of edeTerrainGeometries(-0.025, shorelineCuts)) collect(geometry, terrainMat);
+    for (const geometry of edeTerrainGeometries(-0.025, shorelineCuts)) {
+      collect(geometry, terrainMat);
+      if (yieldTask) await yieldTask();
+    }
     for (const [outer, holes] of draped) {
       collect(drapeEdeSurface(edePolygonGeometry(outer, holes, 0.005), true, undefined, false, undefined, shorelineCuts), waterMat);
     }
@@ -516,7 +519,8 @@ function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedP
   let clippedPedestrianPieces = 0, clippedSidewalkPieces = 0, curbRuns = 0;
   const pavementHeight = { road: 0.06, path: 0.055, sidewalk: 0.025 };
   const streetSiteKeys = new Set();
-  for (const s of roadSegments) {
+  for (const [index, s] of roadSegments.entries()) {
+    if (yieldTask && index % 512 === 0) await yieldTask();
     const width = s.width;
     const mapped = hasEdeMappedSurface(s);
     for (const surface of mapped ? [] : pavementBySegment.get(s)) {
@@ -613,7 +617,7 @@ function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedP
     for (let i = 0; i < sections.length; i += 48) {
       const chunk = sections.slice(i, i + 48);
       const bed = buildRailBallastGeometry(chunk, railway.layer ?? 0,
-        railway.bridge, footprintAt, terrainHeightAt, isEdeTrafficPavement);
+        railway.bridge, footprintAt, railBedHeightAt, isEdeTrafficPavement);
       mappedBallastSections += bed.userData.mappedSections;
       collect(bed, ballastMat);
       if (fitted) {

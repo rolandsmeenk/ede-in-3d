@@ -105,8 +105,15 @@ import { createAkulaanApartments, createParkveste } from './ede-rail-apartments.
 export let bryantParkLawn = null;
 export const LANDMARKS = [];
 export const BERGHAIN_TREE_SITES = [];
+// Use ordinary footprint buildings outside the compact starting view. Keep the
+// helideck, industrial skyline and sites without an OSM building to fall back to.
+const modeledSites = EDE_DATA.meta.compact ? EDE_MODELED_LANDMARKS.filter(({ id, x, z, osmId, height }) => {
+  const [west, north, east, south] = EDE_DATA.meta.bounds;
+  return x >= west && x <= east && z >= north && z <= south &&
+    (!osmId || Math.hypot(x, z) <= 650 || id === 'lukkien' || height >= 50);
+}) : EDE_MODELED_LANDMARKS;
 export const LANDMARK_SOURCE_EXCLUSIONS = new Set([
-  ...EDE_MODELED_LANDMARKS.flatMap(site => [site.osmId, ...(site.annexOsmIds ?? []), ...(site.excludeOsmIds ?? [])]).filter(Boolean),
+  ...modeledSites.flatMap(site => [site.osmId, ...(site.annexOsmIds ?? []), ...(site.excludeOsmIds ?? [])]).filter(Boolean),
   ...EDE_FUEL_SITES.flatMap(site => [site.canopyOsmId, site.shop?.osmId].filter(Boolean)),
   // The second outline is over the real station steps and bicycle parking.
   'w1156797030', 'w1156797029',
@@ -282,7 +289,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
       if (detail.visible) wind(dt, reading);
     });
   }
-  for (const site of EDE_MODELED_LANDMARKS) {
+  for (const site of modeledSites) {
     const footprints = modeledLandmarkFootprints(site);
     const model = site.churchSurvey
       ? createAdditionalChurch(site, site.churchSurvey, LUNTEREN_CHURCH_STYLES[site.id] ?? CHURCH_STYLES[site.id])
@@ -304,7 +311,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
   const shopfronts = buildGrotestraatShopfronts();
   group.add(shopfronts);
   shopfronts.traverse(registerDetail);
-  if (containsPlayablePoint(-3543, -4426)) {
+  if (!EDE_DATA.meta.compact && containsPlayablePoint(-3543, -4426)) {
     const roofProfileData = await loadEdeRoofProfiles().catch(error => {
       console.warn('[roof profiles] keeping existing roofscape treatment:', error.message);
       return null;

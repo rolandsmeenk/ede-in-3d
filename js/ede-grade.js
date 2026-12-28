@@ -150,6 +150,16 @@ function clippedRailProfile(profile, way) {
   return { ...profile, wayId: way.id, points: [first.point, ...interior, last.point] };
 }
 
+// A narrow single-lane surface excludes the shoulders. Allow space for
+// the corners of a turning car between the approach walls.
+export function underpassExcavation(site) {
+  if (site.excavation) return site.excavation;
+  const [lane] = site.profiles;
+  if (!site.surfacesOnly && site.profiles.length === 1 && lane.modes.includes('motor') && lane.width < 4.5) {
+    return { ...lane, width: 4.5 };
+  }
+}
+
 export function setEdeGrade(data) {
   if (hasNorthRail(EDE_DATA)) {
     const north = EDE_NORTH_RAIL;
@@ -216,7 +226,8 @@ export function setEdeGrade(data) {
       }
     }
     if (site.kind !== 'underpass' && !site.excavation) continue;
-    for (const entry of site.excavation ? [site.excavation] : site.profiles) {
+    const excavation = underpassExcavation(site);
+    for (const entry of excavation ? [excavation] : site.profiles) {
       for (const section of gradeSections(entry)) {
         const cut = sectionCut(section);
         const { a, b } = section;
@@ -227,9 +238,10 @@ export function setEdeGrade(data) {
           ? { ...cut, ceiling: Math.max(a.y, b.y) + (entry.clearance || site.clearance || 3) }
           : cut);
         if (section.covered && site.kind === 'underpass') {
-          indexCut(nextRoofs, { ...cut, floorAt, clearance: entry.clearance || site.clearance || 3 });
+          indexCut(nextRoofs, { ...cut, floorAt, clearance: entry.clearance || site.clearance || 3,
+            surfacesOnly: site.surfacesOnly });
         }
-        if (!section.covered || site.cutCoveredTerrain) indexCut(nextCuts, { ...cut, floorAt });
+        if (!section.covered || site.cutCoveredTerrain) indexCut(nextCuts, { ...cut, floorAt, railCut: site.kind === 'bridge' });
       }
     }
   }
@@ -305,7 +317,7 @@ export async function loadEdeGrade({ localSurfaces = true } = {}) {
       console.warn('[grade] using coarse surfaces for exposed approaches:', error.message);
       return null;
     }) : null,
-    read('../assets/ede-motorway-grades.json?v=20261126-motorway').catch(error => {
+    read('../assets/ede-motorway-grades.json?v=20261215-spoorviaduct').catch(error => {
       console.warn('[grade] using the base motorway grades:', error.message);
       return null;
     }),
@@ -435,6 +447,28 @@ export function gradeCurbHeightAt(x, z, base, referenceY, layer, allowCurbs = tr
   return height;
 }
 
+// Portal parapets and upper road edges must stop above the opening even
+// where the terrain grid slopes all the way down to the lower road.
+export function underpassRoofAt(x, z, margin = 0) {
+  let roof;
+  for (let i = Math.floor((x - margin) / CELL); i <= Math.floor((x + margin) / CELL); i++) {
+    for (let j = Math.floor((z - margin) / CELL); j <= Math.floor((z + margin) / CELL); j++) {
+      for (const cut of roofs.get(cellKey(i, j)) ?? []) {
+        if (cut.surfacesOnly) continue;
+        if (!cut.planes.every(([nx, nz, c]) => nx * x + nz * z >= c - margin * Math.hypot(nx, nz))) continue;
+        roof = Math.max(roof ?? -Infinity, cut.floorAt(x, z) + cut.clearance);
+      }
+    }
+  }
+  return roof;
+}
+
+export function railBedHeightAt(x, z) {
+  const cell = cuts.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+  const bed = cell?.find(cut => cut.railCut && cut.planes.every(([nx, nz, c]) => nx * x + nz * z >= c - 1e-8));
+  return bed?.floorAt(x, z) ?? terrainHeightAt(x, z);
+}
+
 export function gradeGroundHeightAt(x, z, referenceY) {
   const cell = cuts.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   if (!cell) return terrainHeightAt(x, z);
@@ -535,6 +569,32 @@ export function gradeDeckAt(x, z, reach = 0.3) {
   return nearestSpan(nearby, x, z, { kind: 'bridge', reach })?.y;
 }
 
+export function structureGradeAt(x, z, kind) {
+  if (kind === 'portal') return underpassRoofAt(x, z, 4);
+  if (kind === 'rail-under-road') {
+    const deck = gradeDeckAt(x, z), rail = nearbyRailHeightAt(x, z, 28);
+    return deck !== undefined && rail !== undefined && deck - rail > 3 ? deck - 0.45 : undefined;
+  }
+  if (kind === 'tunnel') {
+    const surface = gradeProfileAt(x, z);
+    return surface?.kind === 'underpass' ? surface.y : undefined;
+  }
+  if (kind === 'road-deck') return gradeDeckAt(x, z);
+  if (kind === 'raised-wall') {
+    // A parapet sits beside the upper carriageway, outside its travel footprint.
+    const deck = gradeDeckAt(x, z, 14);
+    if (deck !== undefined) return deck;
+    const lower = gradeProfileAt(x, z);
+    if (lower?.kind === 'underpass' && Number.isFinite(lower.roof)) return lower.roof + 0.62;
+  }
+  const railReach = kind === 'deck' || kind === 'rail-deck' ? 3.5 : kind === 'raised-platform' ? 20 : 7;
+  const rail = nearbyRailHeightAt(x, z, railReach);
+  if (kind === 'rail-deck') return rail;
+  if (kind === 'deck') return gradeDeckAt(x, z) ?? rail;
+  if (kind === 'raised-wall') return rail;
+  return rail === undefined ? undefined : rail + 0.89;
+}
+
 export function gradeSections(entry, spacing = 6) {
   const covers = coveredRanges(entry);
   const spans = calculateSegments(entry);
@@ -557,15 +617,38 @@ export function gradeSections(entry, spacing = 6) {
   centers.push({ x: last.endX, z: last.endZ, y: last.endY, distance: last.at + last.length });
   const half = entry.width / 2;
   const totalLength = last.at + last.length;
+  // A rounded portal or span limit can land millimetres from a bend.
+  // Measure the tangent over at least 5 m either way so the inside
+  // edge doesn't double back and leave a wedge of terrain in the opening.
+  function sample(i, direction) {
+    const target = centers[i].distance + direction * Math.max(5, half);
+    let a = centers[i];
+    for (let j = i + direction; centers[j]; j += direction) {
+      const b = centers[j];
+      if ((b.distance - target) * direction >= 0) {
+        const t = (target - a.distance) / (b.distance - a.distance);
+        return { x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z) };
+      }
+      a = b;
+    }
+    return a;
+  }
   for (const [i, p] of centers.entries()) {
-    const prev = centers[i - 1] || p, next = centers[i + 1] || p;
-    const a = Math.hypot(p.x - prev.x, p.z - prev.z) || 1;
-    const b = Math.hypot(next.x - p.x, next.z - p.z) || 1;
-    const nx = (prev.z - p.z) / a + (p.z - next.z) / b;
-    const nz = (p.x - prev.x) / a + (next.x - p.x) / b;
+    let nx, nz, offset = half;
+    if (border.length || entry.modes) {
+      const prev = sample(i, -1), next = sample(i, 1);
+      nx = prev.z - next.z;
+      nz = next.x - prev.x;
+    } else {
+      // Preserve mitred joints on rail strips and building footprints.
+      const prev = centers[i - 1] || p, next = centers[i + 1] || p;
+      const a = Math.hypot(p.x - prev.x, p.z - prev.z) || 1;
+      const b = Math.hypot(next.x - p.x, next.z - p.z) || 1;
+      nx = (prev.z - p.z) / a + (p.z - next.z) / b;
+      nz = (p.x - prev.x) / a + (next.x - p.x) / b;
+      if (i && i < centers.length - 1) offset *= clamp(2 / Math.hypot(nx, nz), 1, 1.4);
+    }
     const length = Math.hypot(nx, nz) || 1;
-    const width = half * clamp(2 / length, 1, 1.4);
-    const offset = i === 0 || i === centers.length - 1 ? half : width;
     p.left = { x: p.x - offset * nx / length, z: p.z - offset * nz / length, y: p.y };
     p.right = { x: p.x + offset * nx / length, z: p.z + offset * nz / length, y: p.y };
     if (entry.approachBlend) for (const point of [p.left, p, p.right]) {

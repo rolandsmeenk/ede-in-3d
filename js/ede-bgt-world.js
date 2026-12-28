@@ -446,6 +446,12 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
       } else if (kind === 'noiseWall' || kind === 'retainingWall' || kind === 'civilWall') {
         const height = { noiseWall: 3, retainingWall: 1.45, civilWall: 1.3 }[kind];
         const wallBase = (px, pz) => {
+          // BGT also labels the transverse parapets over tunnel mouths as
+          // ground-level civil walls. Keep their slab and collider above the soffit.
+          if (!layer && kind === 'civilWall') {
+            const roof = gradeSurfaceAt(px, pz, 'portal');
+            if (Number.isFinite(roof)) return Math.max(terrainHeightAt(px, pz), roof + 0.24);
+          }
           const adjusted = layer ? gradeSurfaceAt(px, pz, layer < 0 ? 'tunnel' : 'raised-wall') : undefined;
           return Number.isFinite(adjusted) ? adjusted : terrainHeightAt(px, pz);
         };

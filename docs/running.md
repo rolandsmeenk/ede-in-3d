@@ -31,11 +31,15 @@ The game can stay on GitHub Pages while the feed server runs separately over HTT
 
 ## Graphics and profiling
 
-**Graphics quality** in the **Menu** offers **Fast** (default) and **Standard**. On desktop, both use color grading, the 12 m AHN town grid, streamed outer terrain, bloom and dynamic shadows. Standard adds multisample antialiasing. Fast renders screen-space reflections at a lower resolution with shorter rays.
+If a laptop struggles to open the game, append `?quality=compact` to its URL. **Try Compact mode** also appears on the loading screen after 30 seconds or if startup fails. On desktop, **Compact** uses WebGL 2 and the smaller town map described below. It keeps a separate player position so you can return to your full-map location.
 
-Fast on iPhone and iPad uses WebGL 2 at reduced resolution. It draws directly to the screen, uses planar clouds, and submits the starting view in small batches as the GPU finishes each one. The town retains the 12 m AHN grid, surveyed paving with a 12 MiB cache, building footprints and collisions. Aerial ground color shows grass and woodland, pitches use basic surfaces, and roadside signs prioritize speed limits, stops and yield signs. Standard on these devices uses WebGL 2 with the full municipality, regional paving, detailed scenery and post-processing.
+Choose **Compact**, **Fast** (default) or **Standard** under **Menu → Graphics quality** on desktop. Fast and Standard use color grading, the 12 m AHN town grid, streamed outer terrain, bloom and dynamic shadows. Standard adds multisample antialiasing. Fast renders screen-space reflections at a lower resolution with shorter rays.
 
-At street level the camera draws up to 650 m in Fast on iPhone and iPad, increasing to 2.5 km at 320 m above ground. Other configurations draw up to 2.6 km at street level and 13 km at the same altitude.
+The compact profile (also used by Fast on iPhone and iPad) uses WebGL 2 at reduced resolution. It draws directly to the screen, uses planar clouds, and submits the starting view in small batches as the GPU finishes each one. The town retains the 12 m AHN grid, surveyed paving with a 12 MiB cache, building footprints and collisions. The town centre keeps its custom landmarks. Most other buildings use the mapped footprints with simpler roofs and façades. This profile skips the parking inventory, fitted lanes and seasonal fields. Auto starts with fewer distant trees and can increase detail as frame times improve. Roadside signs prioritize speed limits, stops and yield signs. Standard on iPhone and iPad uses WebGL 2 with the full municipality, regional paving, detailed scenery and post-processing.
+
+If the browser restores the same tab within five minutes of an interrupted startup, the game tries the compact profile without scheduled buses, surveyed street features or pedestrian and cycling traffic. Player controls remain available. A second interruption pauses loading until you tap **Retry**. This protection uses session storage and clears when the game opens or you navigate away.
+
+At street level the camera draws up to 650 m in the compact profile, increasing to 2.5 km at 320 m above ground. Other configurations draw up to 2.6 km at street level and 13 km at the same altitude.
 
 Append `?debug=1` and choose **Debug → Traffic lanes** to see the motor traffic graph near the camera. `?laneDebug=on` opens the game with the overlay enabled. Arrows show the travel direction, thin lines show junction connections, cyan marks fitted paths, amber marks fallback paths, and purple marks paths used only by scheduled buses.
 

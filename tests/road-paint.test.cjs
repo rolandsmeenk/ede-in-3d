@@ -149,6 +149,7 @@ class Mesh extends Object3D {
 }
 
 const THREE = {
+  MathUtils: require('../vendor/three/build/three.core.js').MathUtils,
   Color: class { constructor(hex) { this.r = ((hex >> 16) & 255) / 255; this.g = ((hex >> 8) & 255) / 255; this.b = (hex & 255) / 255; } },
   Vector3,
   Matrix4,

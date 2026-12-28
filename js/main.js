@@ -4,6 +4,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { createPostProcessing } from './post-processing.js?v=20261119-perf';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { getLocationLabel, isTypingInField, containsPlayablePoint, constrainToTravelArea, blockAt, waterAt, EDE_DATA, ROADS, NYC_LANDMARKS, TELEPORT_LOCATIONS } from './city-config.js';
+import { startup } from './ede-geodata.js';
 import { buildCityGrid } from './city-grid.js';
 import { buildLandmarks } from './landmarks.js';
 import { createEdeMurals } from './ede-murals.js';
@@ -60,7 +61,7 @@ import { buildEdeRecreationRoutes } from './ede-recreation-routes.js';
 import { buildEdeSeasonalDecorations } from './ede-seasonal-decorations.js';
 import { localClock } from './ede-transit-time.js';
 import { buildEdeLunterenPlatforms } from './ede-lunteren-platforms.js';
-import { gradeDeckAt, gradeProfileAt, gradeWayAt, loadEdeGrade, nearbyRailHeightAt, setEdeHelipads, setEdePlatforms, setEdeStructureRoofs } from './ede-grade.js';
+import { gradeProfileAt, gradeWayAt, loadEdeGrade, setEdeHelipads, setEdePlatforms, setEdeStructureRoofs, structureGradeAt } from './ede-grade.js';
 import { buildEdeSports, loadEdeSports, setEdeSportsIceCover } from './ede-sports.js?v=20261127-black-ice';
 import { buildEdeGradeWorld } from './ede-grade-world.js';
 import { buildEdeBgtWorld } from './ede-bgt-world.js';
@@ -86,21 +87,19 @@ import { bikeRackGround, buildEdeDetail, loadEdeDetail, streamParcelTiles } from
 
 export async function initApp() {
   const query = new URLSearchParams(window.location.search);
-  const profiling = query.get('perf') === '1';
+  const { appleMobile, compact: compactGraphics, recovery, quality } = startup;
+  const profiling = !recovery && query.get('perf') === '1';
   const fixedStep = profiling && query.get('bench') === '1';
   const bgtStage = profiling ? query.get('bgtStage') ?? undefined : undefined;
-  const standard = query.get('quality') === 'standard';
-  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standard = quality === 'standard';
   const appleBrowser = appleMobile || navigator.vendor === 'Apple Computer, Inc.';
-  const compactGraphics = appleMobile && !standard;
   const enabled = (key, fallback = true) => {
     const value = profiling ? query.get(key) : null;
     return value === 'on' ? true : value === 'off' ? false : fallback;
   };
   const scale = profiling ? Number(query.get('scale')) : 0;
   const graphics = {
-    quality: standard ? 'standard' : 'fast',
+    quality,
     msaa: enabled('msaa', standard), ssr: enabled('ssr', !compactGraphics),
     bloom: enabled('bloom', !compactGraphics), shadows: enabled('shadows', !compactGraphics), vegetation: enabled('vegetation'),
     buildingDetail: enabled('buildingDetail', !compactGraphics),
@@ -117,6 +116,7 @@ export async function initApp() {
   if (treeSeasonsEnabled) setTreeSeason(initialTreeSeason);
   let trafficUpdates = enabled('trafficUpdates');
   const container = document.getElementById('canvas-container');
+  container.dataset.compact = String(compactGraphics);
   const loadingOverlay = document.getElementById('loading-overlay');
   const loadingStatus = document.getElementById('loading-status');
   const loadingTrack = loadingOverlay ? loadingOverlay.querySelector('.loader-track') : null;
@@ -149,8 +149,8 @@ export async function initApp() {
     antialias: graphics.msaa,
     trackTimestamp: profiling,
     powerPreference: 'high-performance',
-    // WebKit can lose its WebGPU device while uploading the first scene and shadow passes.
-    forceWebGL: appleMobile,
+    // Compact batches first-frame uploads with WebGL fences, including on desktop.
+    forceWebGL: appleMobile || compactGraphics,
     reversedDepthBuffer: true
   });
   renderer.setPixelRatio(graphics.scale);
@@ -197,21 +197,21 @@ export async function initApp() {
     const first = () => Promise.allSettled([
       loadTerrain({ expanded: !compactGraphics && query.get('terrainTiles') !== 'off', compact: compactGraphics }),
       loadAerialColors({ compact: compactGraphics }),
-      loadEdeTrees(treeInventory), loadEdeLamps(), loadEdeBusSchedule(), loadEdeGrade(),
+      loadEdeTrees(treeInventory), loadEdeLamps(), recovery ? null : loadEdeBusSchedule(), loadEdeGrade(),
       loadEdePostedSpeeds(), loadEdeMotorwayLanes(), loadEdeTrainTimetable(),
     ]);
     const second = () => Promise.allSettled([
-      loadEdeStreetFeatures(),
+      recovery ? null : loadEdeStreetFeatures(),
       loadEdeRoadSurfaces({
         north: !compactGraphics && EDE_DATA.meta.north, fringe: !compactGraphics && Boolean(EDE_DATA.meta.travelBounds),
       }),
-      loadEdeParking(),
+      compactGraphics ? null : loadEdeParking(),
       useDetail ? loadEdeDetail({ bgt: enabled('bgtDetail', !compactGraphics), bgtStage, municipal: enabled('municipalDetail'),
         motorway: enabled('motorwayDetail'), parcels: enabled('parcelDetail'), utilities: useUtilityDetails,
         directional: enabled('motorwayDetail') && enabled('nbdSigns'), fringe: Boolean(EDE_DATA.meta.travelBounds) }) : null,
-      enabled('laneFits') ? loadEdeFittedLanes() : null,
+      enabled('laneFits', !compactGraphics) ? loadEdeFittedLanes() : null,
       enabled('sports', !compactGraphics) ? loadEdeSports() : null,
-      loadEdeCorridorFallbacks(),
+      compactGraphics ? null : loadEdeCorridorFallbacks(),
       enabled('forestCanopy', !compactGraphics) ? loadForestCanopy() : null,
       useUtilityDetails ? import('./ede-utility-landmarks.js') : null,
       loadEdeSignalHardware(),
@@ -222,7 +222,7 @@ export async function initApp() {
       loadEdePondLevels(),
       enabled('curbs', !compactGraphics) ? loadEdeCurbs(enabled('curbRollout') && !compactGraphics) : null,
       compactGraphics ? null : loadEdeWoodland(),
-      loadEdeNatureHabitats(),
+      compactGraphics ? null : loadEdeNatureHabitats(),
     ]);
     if (compactGraphics) {
       const a = await first();
@@ -258,9 +258,18 @@ export async function initApp() {
   const furnitureCells = roadFurnitureResult.value;
   const furnitureReplacements = roadFurnitureReplacementIds(furnitureCells, detailData?.features);
   if (roadFurnitureResult.status === 'rejected') console.warn('[road furniture] using existing signs:', roadFurnitureResult.reason);
-  if (!streetFeatures) console.warn('[street features] using existing road markings:', featureResult.reason);
+  if (featureResult.status === 'rejected') console.warn('[street features] using existing road markings:', featureResult.reason);
   if (trainResult.status === 'rejected') console.warn('[trains] timetable unavailable:', trainResult.reason);
   markInit('map assets and timetables');
+
+  const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+  // Give Safari opportunities to paint and reclaim temporary geometry between batches.
+  let lastYield = performance.now();
+  const yieldTask = compactGraphics ? async () => {
+    if (performance.now() - lastYield < 50) return;
+    await nextTask();
+    lastYield = performance.now();
+  } : undefined;
 
   // 3. Build the city, buildings, street details and traffic
   await showLoadingStage('Building streets, parks and water…');
@@ -285,7 +294,7 @@ export async function initApp() {
   if (natureResult.status === 'rejected') console.warn('[nature] using existing land cover:', natureResult.reason);
   const habitatAt = createEdeHabitatSampler(natureResult.value,
     detailData?.fringeLandCover ?? detailData?.landCover, heath, woodlandResult.value);
-  const wildflowers = graphics.vegetation ? createEdeWildflowers(scene, {
+  const wildflowers = graphics.vegetation && !compactGraphics ? createEdeWildflowers(scene, {
     bounds: EDE_NATURE_BOUNDS,
     heightAt: terrainHeightAt,
     habitatAt: (x, z) => {
@@ -293,7 +302,7 @@ export async function initApp() {
       return habitat && !overlapsEdeTravelPavement(x, z, 0, 0.35) ? habitat : null;
     }
   }) : null;
-  const fields = graphics.vegetation && enabled('fields')
+  const fields = graphics.vegetation && enabled('fields', !compactGraphics)
     ? createEdeFields(scene, { heightAt: renderedTerrainHeightAt, compact: compactGraphics,
       aerial: loadExpansionGroundColors({ overview: true }).then(getAerialColors) }) : null;
   const wildlife = createEdeWildlife(scene, terrainHeightAt, (x, z) => {
@@ -310,39 +319,16 @@ export async function initApp() {
   const exteriorBag = compactGraphics ? null : createExteriorBagStream(scene);
   const forest = getExpansionTerrain() && forestCanopyResult.value;
   if (pondLevelsResult.status === 'rejected') console.warn('[water] using terrain-draped ponds:', pondLevelsResult.reason);
-  const cityGrid = buildCityGrid(scene, loadedTrees?.records, detailData?.landCover, loadedTrees?.canopyDensity,
+  const cityGrid = await buildCityGrid(scene, loadedTrees?.records, detailData?.landCover, loadedTrees?.canopyDensity,
     replacedPitches, forest?.cells, EDE_DATA.meta.north ? forest?.northernTreeSamples : undefined,
-    heath, pondLevelsResult.value, { compact: compactGraphics, woodlandComposition: woodlandResult.value });
+    heath, pondLevelsResult.value, { compact: compactGraphics, yieldTask, woodlandComposition: woodlandResult.value });
   const terrainTiles = createTerrainTiles(scene, heath, detailData?.fringeLandCover, cityGrid.shorelineCuts,
     compactGraphics ? { maxBytes: 12 * 1024 * 1024, maxActiveTiles: 48 } : undefined);
   markInit('cityGrid');
   await showLoadingStage('Building bridges, tunnels and railways…');
   let bgtWorld;
   try {
-    bgtWorld = await buildEdeBgtWorld(scene, (x, z, kind) => {
-      if (kind === 'rail-under-road') {
-        const deck = gradeDeckAt(x, z), rail = nearbyRailHeightAt(x, z, 28);
-        return deck !== undefined && rail !== undefined && deck - rail > 3 ? deck - 0.45 : undefined;
-      }
-      if (kind === 'tunnel') {
-        const surface = gradeProfileAt(x, z);
-        return surface?.kind === 'underpass' ? surface.y : undefined;
-      }
-      if (kind === 'road-deck') return gradeDeckAt(x, z);
-      if (kind === 'raised-wall') {
-        // A parapet sits beside the upper carriageway, outside its travel footprint.
-        const deck = gradeDeckAt(x, z, 9);
-        if (deck !== undefined) return deck;
-        const lower = gradeProfileAt(x, z);
-        if (lower?.kind === 'underpass' && Number.isFinite(lower.roof)) return lower.roof + 0.62;
-      }
-      const railReach = kind === 'deck' || kind === 'rail-deck' ? 3.5 : kind === 'raised-platform' ? 20 : 7;
-      const rail = nearbyRailHeightAt(x, z, railReach);
-      if (kind === 'rail-deck') return rail;
-      if (kind === 'deck') return gradeDeckAt(x, z) ?? rail;
-      if (kind === 'raised-wall') return rail;
-      return rail === undefined ? undefined : rail + 0.89;
-    });
+    bgtWorld = await buildEdeBgtWorld(scene, structureGradeAt);
   } catch (error) {
     console.warn('[bgt] structure layer unavailable:', error);
   }
@@ -361,7 +347,7 @@ export async function initApp() {
   }
   await showLoadingStage('Building landmarks…');
   if (historicUtilitiesResult.status === 'rejected') console.warn('[electricity landmarks] using existing buildings:', historicUtilitiesResult.reason);
-  const roofSurveyData = await loadEdeRoofSurvey().catch(error => {
+  const roofSurveyData = compactGraphics ? null : await loadEdeRoofSurvey().catch(error => {
     console.warn('[roof survey] keeping existing roof details:', error.message);
     return null;
   });
@@ -421,14 +407,14 @@ export async function initApp() {
   }
   await showLoadingStage('Adding building façades…');
   if (corridorFacadesResult.status === 'rejected') console.warn('[facades] using basic corridor fallback walls:', corridorFacadesResult.reason);
-  const fallbackRoofProfiles = !bagBuildings ? await loadEdeRoofProfiles().catch(error => {
+  const fallbackRoofProfiles = !compactGraphics && !bagBuildings ? await loadEdeRoofProfiles().catch(error => {
     console.warn('[roof profiles] keeping existing fallback roof treatment:', error.message);
     return null;
   }) : null;
-  const cityBlocks = buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, roofProfileData: fallbackRoofProfiles,
+  const cityBlocks = await buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, roofProfileData: fallbackRoofProfiles,
     roofSurveyData,
     aerialLod: !compactGraphics && Boolean(terrainTiles),
-    compact: compactGraphics, corridorFacades: corridorFacadesResult.value, replacementOsmIds: replacements?.osm });
+    compact: compactGraphics, yieldTask, corridorFacades: corridorFacadesResult.value, replacementOsmIds: replacements?.osm });
   const murals = createEdeMurals(scene, { enabled: enabled('murals'), isFallbackVisible: cityBlocks.isFallbackVisible });
   if (streamBag) bagBuildings = createBagBuildingStream(scene,
     { fallback: cityBlocks, replacementBagIds: replacements?.bag, roofSurveyData });
@@ -452,7 +438,7 @@ export async function initApp() {
   if (forestCanopy) forestCanopy.group.visible = graphics.vegetation;
   if (signalHardwareResult.status === 'rejected') console.warn('[signals] using generated roadside placements:', signalHardwareResult.reason);
   const streetDetails = buildStreetDetails(scene, allColliders, mappedLamps, importedDetail?.gantryLampMounts,
-    { quality: treeQuality, season: treeSeasonsEnabled, canopyCovers: forestCanopy?.covers,
+    { quality: treeQuality, compact: compactGraphics, season: treeSeasonsEnabled, canopyCovers: forestCanopy?.covers,
       clearance: landmarks.treeClearance },
     signalHardwareResult.value, importedDetail?.gantries, landmarks.forecourtLights);
   const { treeField } = streetDetails;
@@ -578,9 +564,11 @@ export async function initApp() {
   });
   allColliders.push(...markets.colliders);
   const controllerManager = new ThirdPersonControllerManager(scene, allColliders);
+  // A desktop save can be outside the smaller town map. Preserve it when trying Compact.
+  const playerKey = quality === 'compact' ? 'slop-ede-player-state-compact' : 'slop-ede-player-state';
   // The old flat-world Y and current saved Y both measure height above local ground.
   try {
-    const saved = JSON.parse(localStorage.getItem('slop-ede-player-state'));
+    const saved = JSON.parse(localStorage.getItem(playerKey));
     if (saved?.version === 1 || saved?.version === 2) {
       if (saved.bikeStyle) controllerManager.setBikeStyle(saved.bikeStyle);
       const mode = Object.hasOwn(controllerManager.entities, saved.activeMode) ? saved.activeMode : 'car';
@@ -600,7 +588,7 @@ export async function initApp() {
         x: entity.position.x, z: entity.position.z, heading: entity.heading,
         y: entity.position.y - terrainHeightAt(entity.position.x, entity.position.z)
       }]));
-      localStorage.setItem('slop-ede-player-state', JSON.stringify({
+      localStorage.setItem(playerKey, JSON.stringify({
         version: 2, activeMode: controllerManager.activeMode, bikeStyle: controllerManager.entities.cyclist.bikeStyle, entities
       }));
     } catch { /* Storage may be disabled or full. */ }
@@ -1188,6 +1176,10 @@ export async function initApp() {
 
   for (const button of document.querySelectorAll('[data-graphics-quality]')) {
     const quality = button.dataset.graphicsQuality;
+    if (appleMobile && quality === 'compact') {
+      button.remove(); // Fast already uses this profile on iOS.
+      continue;
+    }
     const active = quality === graphics.quality;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
@@ -1495,7 +1487,6 @@ export async function initApp() {
   // Compile shaders behind the loading screen. Overlapping compileAsync() jobs keep compilation moving
   // while individual jobs yield to the browser.
   const compilePool = appleBrowser ? 2 : 16;
-  const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
   async function precompileShaders(warmWholeScene) {
     await showLoadingStage('Preparing graphics…');
     // An empty frame first: it sets up the post-processing chain, which configures the scene pass's render target
@@ -1548,10 +1539,12 @@ export async function initApp() {
     setLoadingProgress(0);
     renderer.setRenderTarget(scenePass.renderTarget);
     renderer.setMRT(sceneMRT);
+    const listener = new AbortController();
     const compile = async (object) => {
       // Each compile starts in a task of its own: compileAsync() keeps one precompilation state on the renderer,
       // which must not be mid-step for two of them in the same microtask checkpoint
       await nextTask();
+      if (listener.signal.aborted) return;
       try {
         await renderer.compileAsync(object, cameraSystem.camera, scene);
       } catch (e) {
@@ -1561,23 +1554,28 @@ export async function initApp() {
     let next = 0;
     let done = 0;
     const worker = async () => {
-      while (next < jobs.length) {
+      while (!listener.signal.aborted && next < jobs.length) {
         const job = jobs[next++];
-        for (const object of job) await compile(object);
+        for (const object of job) {
+          if (listener.signal.aborted) return;
+          await compile(object);
+        }
         done++;
         setLoadingProgress(done / jobs.length);
       }
     };
-    // A lost WebGL context can leave the browser's shader completion query pending.
-    const listener = new AbortController();
+    // A lost device can leave the browser's shader completion query pending.
     try {
       if (renderer.backend.gl?.isContextLost()) throw new Error('WebGL context lost before shader compilation');
-      const contextLost = new Promise((_, reject) => {
+      const device = renderer.backend.device;
+      const lost = device ? device.lost.then(({ message }) => {
+        throw new Error(message || 'WebGPU device lost during shader compilation');
+      }) : new Promise((_, reject) => {
         renderer.domElement.addEventListener('webglcontextlost', () => {
           reject(new Error('WebGL context lost during shader compilation'));
         }, { signal: listener.signal });
       });
-      await Promise.race([Promise.all(Array.from({ length: compilePool }, worker)), contextLost]);
+      await Promise.race([Promise.all(Array.from({ length: compilePool }, worker)), lost]);
     } finally {
       listener.abort();
       renderer.setMRT(null);
@@ -1600,8 +1598,8 @@ export async function initApp() {
   markInit('local paving');
 
   // The full municipality would submit distant geometry before the player sees it.
-  const canPrecompile = !appleMobile && (!appleBrowser || !renderer.backend.isWebGPUBackend);
-  const warmWholeScene = !appleBrowser && !EDE_DATA.meta.fullMunicipality;
+  const canPrecompile = !compactGraphics && !appleMobile && (!appleBrowser || !renderer.backend.isWebGPUBackend);
+  const warmWholeScene = canPrecompile && !appleBrowser && !EDE_DATA.meta.fullMunicipality;
   if (canPrecompile) {
     const restoreTreeWarmup = treeField.prepareWarmup();
     const aerialShell = cityBlocks.group.children.find(object => object.userData.aerialBuildingProxy);
@@ -1672,11 +1670,11 @@ export async function initApp() {
       highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
     }
     profiler?.stage('Ambient highways');
+    if (warmedUp || compactGraphics) landmarks.update(cameraSystem.camera.position);
     if (warmedUp) {
       bagBuildings?.userData.update?.(camera, renderView.detailScale);
       exteriorBag?.update(cameraSystem.camera);
       murals.update(cameraSystem.camera.position, now);
-      landmarks.update(cameraSystem.camera.position);
     }
     cityBlocks.update(cameraSystem.currentPos.x, cameraSystem.currentPos.z);
     profiler?.stage('Buildings, façades and murals');
@@ -1788,7 +1786,6 @@ export async function initApp() {
     }
     // Compile both landmark meshes behind the loader, then choose the first visible LOD.
     if (!warmedUp) {
-      landmarks.update(cameraSystem.camera.position);
       landmarks.updateMastLod(cameraSystem.camera, renderer.domElement.height, lightingSystem.uNightFactor.value);
     }
     return rawDt;
@@ -1940,6 +1937,7 @@ export async function initApp() {
   };
   initTimings = null;
   if (loadingOverlay) loadingOverlay.classList.add('hidden');
+  startup.complete();
   audioSystem.ready = true;
   setLoadingProgress(1);
 }

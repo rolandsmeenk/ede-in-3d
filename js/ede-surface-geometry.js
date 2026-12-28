@@ -2,11 +2,11 @@ import { sampleTerrain } from './terrain.js?v=20261124-workers';
 
 export const EDE_RENDER_CELL = 750;
 
-export function edeSpatialGroups(items, position = item => item) {
+export function edeSpatialGroups(items, position = item => item, size = EDE_RENDER_CELL) {
   const cells = new Map();
   for (const item of items) {
     const { x, z } = position(item);
-    const key = `${Math.floor(x / EDE_RENDER_CELL)}/${Math.floor(z / EDE_RENDER_CELL)}`;
+    const key = `${Math.floor(x / size)}/${Math.floor(z / size)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(item);
   }

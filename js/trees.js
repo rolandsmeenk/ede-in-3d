@@ -866,8 +866,8 @@ const FADE_SECONDS = 0.22;
 const INSTANCE_BYTES = 84;
 
 // Slop Singapore samples consecutive one-second windows and restores quality more slowly than it drops it.
-function createAutoCanopy() {
-  let level = 0, seconds = 0, frames = 0, late = 0;
+function createAutoCanopy(level = 0) {
+  let seconds = 0, frames = 0, late = 0;
   let slow = 0, fast = 0, clock = 0, quietUntil = 3;
   const retry = [0, 0, 0], failures = [0, 0, 0];
   return {
@@ -952,7 +952,7 @@ function createTreeClearance(colliders) {
  * Call update(camera, { deltaMs, viewportHeight, groundHeight, renderer }) from the frame loop.
  * The benchmark can also use the original update(cameraPosition) interface in legacy mode.
  */
-function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', season = false, canopyCovers } = {}) {
+function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', season = false, canopyCovers, compact = false } = {}) {
   const group = new THREE.Group();
   group.name = 'Trees';
   const atlas = createLeafAtlas();
@@ -1801,9 +1801,10 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
       previousPosition.set(Infinity, Infinity, Infinity);
     }
     mode = next;
-    qualityControl = createAutoCanopy();
+    // Start Auto on the lightest tier on phones. It can still promote after sustained fast frames.
+    qualityControl = createAutoCanopy(compact && next === 'auto' ? ADAPTIVE_LEVELS.length - 1 : 0);
     lastCameraLevel = '';
-    stats.qualityLevel = adaptive ? 'high' : 'legacy';
+    stats.qualityLevel = adaptive ? ADAPTIVE_NAMES[qualityControl.level] : 'legacy';
   }
 
   function update(view, options = {}) {

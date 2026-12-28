@@ -137,6 +137,7 @@ test('De Eder Kuil keeps smooth terrain normals on the paths batched into the th
     'three/webgpu': three, 'three/tsl': await import('../vendor/three/build/three.tsl.js'),
     './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] }, './ede-geodata.js': {}, './terrain.js': terrain,
     './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-roof-surface.js': {},
   } });
   const geometry = loadModule(read('ede-geometry.js').replace('export function* edeTerrainGeometries', 'function* edeTerrainGeometries'), {
     imports: {

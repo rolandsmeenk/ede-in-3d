@@ -56,14 +56,34 @@ function startPostcards(gallery) {
 const gallery = document.getElementById('loading-postcards');
 const stopPostcards = gallery ? startPostcards(gallery) : undefined;
 
+// Keep a way out if shader compilation stalls before the menu is available.
+const compactLink = document.getElementById('loading-compact');
+function offerCompact() {
+  if (!compactLink) return;
+  const target = new URL(window.location.href);
+  if (target.searchParams.get('quality') === 'compact' ||
+      document.getElementById('canvas-container')?.dataset.compact === 'true') return;
+  target.searchParams.set('quality', 'compact');
+  target.searchParams.delete('perf');
+  compactLink.href = target.href;
+  compactLink.hidden = false;
+}
+const compactTimer = compactLink && setTimeout(offerCompact, 30000);
+
 import('./main.js')
   .then(({ initApp }) => initApp())
   .catch((error) => {
     console.error('[startup]', error);
-    document.getElementById('loading-status').textContent = 'Ede couldn’t load. Try again.';
+    const status = document.getElementById('loading-status');
+    const stage = status.textContent.replace(/…$/, '');
+    status.textContent = 'Ede couldn’t load. Last step — ' + stage + '.';
+    offerCompact();
     document.getElementById('loading-overlay').classList.add('has-error');
     const retry = document.getElementById('loading-retry');
     retry.hidden = false;
     retry.addEventListener('click', () => window.location.reload(), { once: true });
   })
-  .finally(stopPostcards);
+  .finally(() => {
+    if (compactTimer) clearTimeout(compactTimer);
+    stopPostcards?.();
+  });

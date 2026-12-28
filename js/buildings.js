@@ -276,6 +276,7 @@ function carve(r, holes, axis = 'x') {
 }
 
 // Assign by the same bounding-box centre used by the renderer, even across a cell boundary.
+const COMPACT_CELL = EDE_RENDER_CELL / 2;
 function compactBuildingCells(buildings) {
   return edeSpatialGroups(buildings, ({ ring }) => {
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -284,7 +285,7 @@ function compactBuildingCells(buildings) {
       minZ = Math.min(minZ, ring[i + 1]); maxZ = Math.max(maxZ, ring[i + 1]);
     }
     return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
-  });
+  }, COMPACT_CELL);
 }
 
 function colorEdeRoof(roof, id, fallback, aerial, tiles, profileTint) {
@@ -362,8 +363,8 @@ function addAerialBuildingTiles(group, batches, linkFallback) {
 }
 
 // `bag`: 3D BAG meshes already supply the facades and roofs, so only colliders and street-level details are built here.
-function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacades, replacementOsmIds, roofProfileData = null,
-  roofSurveyData = null, aerialLod = false, compact = false } = {}) {
+async function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacades, replacementOsmIds, roofProfileData = null,
+  roofSurveyData = null, aerialLod = false, compact = false, yieldTask } = {}) {
   const group = new THREE.Group();
   group.name = EDE_DATA ? 'EdeCityBlocks' : 'ManhattanCityBlocks';
   const colliders = [];
@@ -2114,6 +2115,7 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
     // Exact OSM rings drive the original facade shaders and detail-streaming
     // pools. Thin, oriented facade boxes preserve courtyard openings and the
     // angled street walls of Ede without Manhattan's synthetic block layouts.
+    const cellSize = compact ? COMPACT_CELL : EDE_RENDER_CELL;
     const roofs = [];
     const aerialBuildings = aerialLod ? new Map() : null;
     const roofPalette = [0x655c51, 0x857369, 0x676b68].map(c => new THREE.Color(c).toArray());
@@ -2209,7 +2211,7 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
         cornices: EMPTY, waterTowers: EMPTY, hvacUnits: EMPTY, fireEscapes: EMPTY, awnings: EMPTY, scaffoldSheds: EMPTY, yards: EMPTY,
         footprints: [{ x0: bounds.minX, x1: bounds.maxX, z0: bounds.minZ, z1: bounds.maxZ, h: height, tone, pts: source.ring, holes: source.holes?.length ? source.holes : EMPTY }],
         sourceHeight: source.h, sourceHeightKind: source.heightSource };
-      const ownerKey = `${Math.floor(cx / EDE_RENDER_CELL)}/${Math.floor(cz / EDE_RENDER_CELL)}`;
+      const ownerKey = `${Math.floor(cx / cellSize)}/${Math.floor(cz / cellSize)}`;
       let tile = edeBuildingTiles.get(ownerKey);
       if (!tile) {
         tile = { x: cx, z: cz, ...bounds };
@@ -2483,6 +2485,7 @@ function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacade
       if (compact) {
         if (roofs.length) addRoofBatch(roofs.splice(0));
         buckets.forEach(addFacadeBucket);
+        if (yieldTask) await yieldTask();
       }
     }
     if (aerialBuildings) {

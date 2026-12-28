@@ -144,8 +144,14 @@ function groundAt(feature, x, z, surveyY, height = 0) {
   const explicit = feature.profileId && gradeProfileAt(x, z, undefined, undefined, undefined, feature.profileId, ROAD_REACH);
   if (explicit && explicit.id === feature.profileId && (!kind || explicit.kind === kind)) return explicit.y;
   // A ground-level motorway object can be beside a raised road and keep its own surface.
-  const matched = (kind || localInventory) && feature.wayId && gradeWayAt(feature.wayId, x, z, ROAD_REACH);
-  if (matched && (!kind || matched.span.profile.site?.kind === kind)) return matched.y;
+  const guardrail = feature.source === '1gis' && feature.type === 'guardrail';
+  const matched = (kind || localInventory || guardrail) && feature.wayId && gradeWayAt(feature.wayId, x, z, ROAD_REACH);
+  if (matched) {
+    const surface = matched.span.profile.site?.kind;
+    // At a tunnel the motorway can still be layer zero. Its barrier
+    // follows the fitted road, even where the verge dips into the portal.
+    if (kind ? surface === kind : localInventory || surface === 'level') return matched.y;
+  }
   if (Number.isFinite(surveyY)) return surveyY - (getTerrain()?.napOrigin ?? SCENE_NAP_ORIGIN) - height;
   if (!localInventory) return kind ? undefined : coarse;
   const local = gradeProfileAt(x, z, 'foot', undefined, coarse);

@@ -1,4 +1,5 @@
 // Ede map in local metres around Oude Kerk. © OpenStreetMap contributors (ODbL).
+import { beginStartup } from './startup-profile.js';
 import { applyHouseUnits } from './ede-house-doors.js';
 import { edeCoverage } from './ede-coverage.js';
 import { EDE_ROAD_TAGS } from './ede-road-tags.js';
@@ -209,15 +210,16 @@ function applyMunicipalCoverage(data, patch) {
 }
 
 async function loadMap() {
-  const appleMobile = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-  const compactMap = appleMobile && new URLSearchParams(globalThis.location?.search ?? '').get('quality') !== 'standard';
+  if (startup.blocked) throw new Error('Startup interrupted twice');
+  const { compact: compactMap, recovery } = startup;
   // Load and apply map patches sequentially so peak decompression/parse memory stays bounded on mobile.
   const data = await readMapAsset(mapUrl);
   if (data?.meta?.city !== 'Ede' || !Array.isArray(data.roads) ||
       !Array.isArray(data.buildings) || !data.roadGraph || !data.activeGraph) {
     throw new Error('Invalid Ede map asset');
   }
+  if (compactMap) data.meta.compact = true;
+  if (recovery) data.activeGraph = null;
   const shoreline = await readMapAsset(shorelineUrl, true).catch(error => {
     console.warn('[Ede shorelines] using OSM geometry:', error);
     return null;
@@ -286,6 +288,8 @@ async function loadMap() {
       if (use) building.bagUse = use;
     }
   }
+  // The compact renderer can place doors from the footprint without the municipality-wide address join.
+  if (compactMap) return data;
   const houseUnits = await readMapAsset(houseUnitsUrl, true).catch(error => {
     console.warn('[Ede residential units] using OSM house types:', error);
     return null;
@@ -294,4 +298,5 @@ async function loadMap() {
   return data;
 }
 
+export const startup = beginStartup(globalThis);
 export const EDE_DATA = await loadMap();

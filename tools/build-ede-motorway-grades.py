@@ -173,6 +173,39 @@ class Baker:
         return result
 
 
+def spoorviaduct_cut(corridors):
+    # The expanded AHN grid follows the embankment, even between the tracks.
+    # Follow the paired rail profiles from the town seam to the eastern tie-in.
+    tracks = {row['wayId']: row['points'] for row in corridors}
+
+    def at_x(way, x):
+        points = tracks[way]
+        for (ax, az, ay), (bx, bz, by) in zip(points, points[1:]):
+            if ax != bx and min(ax, bx) <= x <= max(ax, bx):
+                t = (x - ax) / (bx - ax)
+                return az + t * (bz - az), ay + t * (by - ay)
+        raise ValueError(f'Missing rail alignment {way} at {x}')
+
+    bed = []
+    for x in [2280, 2370, 2460, 2776, 2981, 4677, 4730]:
+        south, sy = at_x('w431925036', x)
+        north, ny = at_x('w431925039', x)
+        bed.append([x, round((south + north) / 2, 3), round(min(sy, ny), 3)])
+    return dict(id='a12-rail-cut', width=10, points=bed)
+
+
+def hartogsweg_passage():
+    # OSM w6952566 beside the tracks. Interpolate the concealed floor
+    # between exposed AHN heights either side of the motorway.
+    return dict(id='a12-hartogsweg', name='Doctor Hartogsweg below A12', kind='underpass',
+                profiles=[dict(id='a12-hartogsweg-w6952566', wayIds=['w6952566'], modes=ACTIVE,
+                               width=3, surface='paving_stones', approachBlend=[12, 12],
+                               points=[[2992.6, 2931.8, 9.38], [2956.8, 2912.9, 9.32],
+                                       [2933.8, 2904.1, 9.37], [2876.3, 2887.2, 9.6], [2855.1, 2883.2, 9.32]],
+                               covered=[52, 112], clearance=4.8)],
+                cutCoveredTerrain=True, expandedTerrainCut=True)
+
+
 def build(directory):
     baker = Baker(directory)
     base = json.loads((ROOT / 'assets/ede-grade.json').read_text())
@@ -236,6 +269,9 @@ def build(directory):
         profiles = [baker.fit(source, f'{id}-{way}', ids, structure=way, floor=floor,
                               modes=ACTIVE if baker.roads[way]['kind'] == 'cycleway' else MOTOR) for way, ids, floor in pairs]
         site(id, name, 'bridge', profiles)
+        if id == 'a12-spoorviaduct':
+            sites[-1]['excavation'] = spoorviaduct_cut(base['railCorridors'])
+            sites.append(hartogsweg_passage())
 
     for source, id, name, location, pairs, lower in [
         ('a12-oud-reemst', 'renkumseweg', 'Renkumseweg', (3534, 2670),

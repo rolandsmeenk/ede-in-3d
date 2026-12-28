@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { buildingPassageSideSpans, getEdeGrade, getEdeBuildingPassages, getRailCorridors, gradeDeckAt, gradeSections, RAIL_BALLAST_TOP, RAIL_BALLAST_WIDTH } from './ede-grade.js';
-import { terrainHeightAt } from './terrain.js';
+import { buildingPassageSideSpans, getEdeGrade, getEdeBuildingPassages, getRailCorridors, gradeDeckAt, gradeSections,
+  railBedHeightAt, underpassExcavation, underpassRoofAt, RAIL_BALLAST_TOP, RAIL_BALLAST_WIDTH } from './ede-grade.js';
+import { getExpansionTerrain, getTerrain, getTerrainPatch, terrainHeightAt } from './terrain.js';
 import { sampleGroundColor } from './aerial-colors.js';
 import { addAsphaltLanes } from './ede-asphalt-lanes.js';
 import { EDE_PAVING_STYLE, gradePavement, osmRoadMaterial } from './ede-road-surfaces.js';
@@ -93,13 +94,14 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
 
   function addUnderpass(site) {
     if (site.surfacesOnly) return; // Adjacent profiles share one opening beneath the fitted deck.
-    const profiles = site.excavation ? [site.excavation] : site.profiles;
+    const excavation = underpassExcavation(site);
+    const profiles = excavation ? [excavation] : site.profiles;
     for (const profile of profiles) {
       const clearance = profile.clearance || site.clearance || 3;
       const sections = gradeSections(profile);
       for (const [i, section] of sections.entries()) {
         const { a, b, covered } = section;
-        if (site.excavation) strip(section, road, -0.02, asphaltTint);
+        if (excavation) strip(section, road, -0.02, asphaltTint);
         const top = p => {
           const roofY = covered ? p.y + clearance : Math.max(p.y + 0.28, terrainHeightAt(p.x, p.z) + 0.22);
           const deckY = gradeDeckAt(p.x, p.z);
@@ -142,23 +144,51 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
     }
   }
 
+  function addRailBank(a, b) {
+    // Trace the edges of the terrain triangles. Joining just the two
+    // endpoints leaves daylight through the steep faces of the embankment.
+    const town = getTerrain();
+    const inside = town && a.x >= town.minX && a.x <= town.maxX && a.z >= town.minZ && a.z <= town.maxZ;
+    const grid = inside ? getTerrainPatch(a.x, a.z) ?? town : getExpansionTerrain()?.field;
+    const marks = [0, 1];
+    if (grid) {
+      const { minX, minZ, step } = grid;
+      const split = (from, to) => {
+        for (let i = Math.floor(Math.min(from, to) / step) + 1; i * step < Math.max(from, to); i++) {
+          marks.push((i * step - from) / (to - from));
+        }
+      };
+      split(a.x - minX, b.x - minX);
+      split(a.z - minZ, b.z - minZ);
+      split(a.x + a.z - minX - minZ, b.x + b.z - minX - minZ);
+    }
+    let prev, prevGround, highest = -Infinity;
+    for (const t of marks.sort((u, v) => u - v)) {
+      const p = { x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z), y: a.y + t * (b.y - a.y) - 0.025 };
+      const ground = height(p, terrainHeightAt(p.x, p.z) - 0.025);
+      highest = Math.max(highest, ground.y);
+      if (prev) quad(bank, [prev, p, ground, prevGround]);
+      prev = p;
+      prevGround = ground;
+    }
+    if (highest > Math.min(a.y, b.y) + 0.25) lineCollider(a, b, Math.min(a.y, b.y) - 0.1, highest);
+  }
+
   function addRailCut(profile) {
     for (const section of gradeSections(profile)) {
       const { a, b } = section;
       strip(section, bank, -0.025);
-      for (const side of ['left', 'right']) {
-        const top = p => Math.max(p.y, terrainHeightAt(p.x, p.z));
-        sideWall(a[side], b[side], top(a[side]), top(b[side]));
-      }
+      addRailBank(a.left, b.left);
+      addRailBank(a.right, b.right);
     }
   }
 
-  function connectEdges(section, material, lift, fillOnly = false) {
+  function connectEdges(section, material, lift, groundAt = terrainHeightAt, fillOnly = false) {
     for (const side of ['left', 'right']) {
       const a = section.a[side], b = section.b[side];
       const topA = a.y + lift, topB = b.y + lift;
-      const groundA = terrainHeightAt(a.x, a.z) - 0.025;
-      const groundB = terrainHeightAt(b.x, b.z) - 0.025;
+      const groundA = groundAt(a.x, a.z) - 0.025;
+      const groundB = groundAt(b.x, b.z) - 0.025;
       const bottomA = fillOnly ? Math.min(topA, groundA) : groundA;
       const bottomB = fillOnly ? Math.min(topB, groundB) : groundB;
       if (Math.max(Math.abs(topA - bottomA), Math.abs(topB - bottomB)) < 0.04) continue;
@@ -166,9 +196,14 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
     }
   }
 
+  function roadFillHeightAt(x, z) {
+    const roof = underpassRoofAt(x, z, 3);
+    return Math.max(terrainHeightAt(x, z), (roof ?? -Infinity) + 0.15);
+  }
+
   function addBridgeSide(a, b, fill, side) {
-    const baseA = height(a, fill ? terrainHeightAt(a.x, a.z) - 0.15 : a.y - 0.62);
-    const baseB = height(b, fill ? terrainHeightAt(b.x, b.z) - 0.15 : b.y - 0.62);
+    const baseA = height(a, fill ? roadFillHeightAt(a.x, a.z) - 0.15 : a.y - 0.62);
+    const baseB = height(b, fill ? roadFillHeightAt(b.x, b.z) - 0.15 : b.y - 0.62);
     quad(bank, [baseA, baseB, height(b, b.y + 0.68), height(a, a.y + 0.68)]);
     const dx = b.x - a.x, dz = b.z - a.z;
     const length = Math.hypot(dx, dz);
@@ -183,12 +218,12 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
   const railCorridors = getRailCorridors();
   for (const { bridge, sections } of railCorridors.values()) {
     if (bridge) continue;
-    for (const section of sections) connectEdges(section, ballast, RAIL_BALLAST_TOP);
+    for (const section of sections) connectEdges(section, ballast, RAIL_BALLAST_TOP, railBedHeightAt);
   }
   for (const profile of railHeights || []) {
     if (!profile.fittedBallast || railCorridors.has(profile.wayId)) continue;
     for (const section of gradeSections({ ...profile, width: RAIL_BALLAST_WIDTH })) {
-      connectEdges(section, ballast, RAIL_BALLAST_TOP, true);
+      connectEdges(section, ballast, RAIL_BALLAST_TOP, railBedHeightAt, true);
     }
   }
 
@@ -226,10 +261,10 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
           strip(section, mat, 0.055, tint, !section.covered);
           if (gradeLayer) fallbackGradeSections++;
         }
-        if (site.kind === 'level') connectEdges(section, bank, 0.055);
+        if (site.kind === 'level') connectEdges(section, bank, 0.055, roadFillHeightAt);
         if (site.kind !== 'bridge') continue;
         const onSpan = midpoint >= profile.span?.[0] && midpoint <= profile.span?.[1];
-        if (profile.replaceGround && !onSpan) connectEdges(section, bank, 0.055);
+        if (profile.replaceGround && !onSpan) connectEdges(section, bank, 0.055, roadFillHeightAt);
         if (onSpan && !motor && bridgeFootprints && profile.wayIds?.some(id => bridgeFootprints.get(id)?.some(contains =>
           contains((a.x + b.x) / 2, (a.z + b.z) / 2)))) continue;
         if (Math.min(a.y - terrainHeightAt(a.x, a.z), b.y - terrainHeightAt(b.x, b.z)) < 0.75) continue;

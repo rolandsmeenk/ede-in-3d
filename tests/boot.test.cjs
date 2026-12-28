@@ -182,3 +182,38 @@ test('postcards pause for the loading screen and arrive decoded at three-second 
   await startupResult;
   assert.equal(nextArrival, undefined);
 });
+
+test('a stalled or failed desktop start offers Compact and keeps the original retry', async () => {
+  const vm = require('node:vm');
+  const startup = readFileSync(join(__dirname, '../js/startup.js'), 'utf8');
+  for (const compact of [false, true]) {
+    const link = { hidden: true };
+    const elements = {
+      'loading-status': { textContent: 'Preparing scene materials…' },
+      'loading-overlay': { classList: new Set() },
+      'loading-retry': { hidden: true, addEventListener() {} },
+      'loading-compact': link,
+      'canvas-container': { dataset: { compact: String(compact) } },
+    };
+    let show, fail, cleared;
+    const pending = new Promise((_, reject) => { fail = reject; });
+    const result = vm.runInNewContext(startup.replace(/\bimport\(/, 'loadModule('), {
+      URL, loadModule: () => pending, console: { error() {} },
+      document: { getElementById: id => elements[id] },
+      window: { location: { href: 'https://example.test/ede/?quality=standard&perf=1&debug=1' } },
+      setTimeout(fn, delay) { assert.equal(delay, 30000); show = fn; return 42; },
+      clearTimeout(id) { cleared = id; },
+    });
+    assert.equal(link.hidden, true);
+    show();
+    assert.equal(link.hidden, compact);
+    if (!compact) assert.equal(link.href, 'https://example.test/ede/?quality=compact&debug=1');
+    link.hidden = true;
+    fail(new Error('device lost'));
+    await result;
+    assert.equal(cleared, 42);
+    assert.equal(link.hidden, compact);
+    assert.equal(elements['loading-retry'].hidden, false);
+    assert.match(elements['loading-status'].textContent, /Preparing scene materials/);
+  }
+});

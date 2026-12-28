@@ -837,3 +837,12 @@ test('Auto lowers distant work after sustained misses and recovers more slowly',
   assert.equal(field.stats.qualityLevel, 'high');
   assert.equal(field.stats.visibleTrees, before, 'deterministic thinning restores the same inventory');
 });
+
+test('compact Auto starts with fewer distant trees but still allows High', () => {
+  const field = createTreeField({}, [{ x: 30, y: 0, z: 40, species: 2, height: 15 }],
+    [], { quality: 'auto', compact: true });
+  field.update(new Vector3(0, 2, 0), { viewportHeight: 550 });
+  assert.equal(field.stats.qualityLevel, 'low');
+  field.setQuality('high');
+  assert.equal(field.stats.qualityLevel, 'high');
+});

@@ -149,6 +149,7 @@ test('zendmasten keep their detailed models and share a filtered, tapered distan
   const civic = loadModule(source('ede-civic-landmarks'), { imports: { ...core,
     './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': terrain,
     './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-roof-surface.js': {},
   } });
   const strokes = loadModule(source('ede-mast-strokes'), { imports: { ...core, './tsl-materials.js': {}, './ede-snow.js': {} } });
   const { EDE_MAST_FACTORIES, createZendmastLod } = loadModule(source('ede-mast-models'), { imports: {

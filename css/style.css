@@ -367,6 +367,17 @@ body::after {
   animation: none;
 }
 
+#loading-compact {
+  color: var(--taxi);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+
+#loading-compact:not([hidden]) {
+  display: inline-block;
+  margin: 14px 8px 0;
+}
+
 #loading-retry {
   margin-top: 14px;
   padding: 7px 14px;
