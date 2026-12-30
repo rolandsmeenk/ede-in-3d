@@ -35,11 +35,12 @@ A border warning appears while you walk, cycle, drive or fly in the 500 m strip 
 | Mapped traffic-light locations | 314 |
 | Lamp posts | 22,902 |
 | Mapped tree records in the default inventory | 127,213 |
+| Additional tree crowns estimated from AHN6 | 1,310,397 |
 | Mapped roads and paths | 3,672 km |
 | Mapped railway tracks | 40 km |
 | Modeled parking spaces | 26,543 |
 
-Counts come from the bundled map, placement assets and landmark registry. The landmark total includes 254 registered sites, Ede-Wageningen station, the Sherman Tank monument and the two Chico and Chica sculptures. The tree inventory counts imported trunks before clearance checks and procedural woodland. Municipal play-site points can overlap mapped playground outlines. Each traffic-light location is a mapped signal point, and each waste collection site counts as one placement even if it serves several waste streams. Lengths sum the mapped ways, including separate carriageways and parallel tracks. [Municipal coverage and sources](docs/map-and-assets.md#municipal-coverage)
+Counts come from the bundled map, placement assets and landmark registry. The landmark total includes 254 registered sites, Ede-Wageningen station, the Sherman Tank monument and the two Chico and Chica sculptures. The tree inventory counts imported trunks before clearance checks. AHN6 supplies height and crown estimates for 47,018 of these records. The additional crown locations are stored separately. [Tree detection and comparison](docs/map-and-assets.md#individual-trees-from-ahn6) Municipal play-site points can overlap mapped playground outlines. Each traffic-light location is a mapped signal point, and each waste collection site counts as one placement even if it serves several waste streams. Lengths sum the mapped ways, including separate carriageways and parallel tracks. [Municipal coverage and sources](docs/map-and-assets.md#municipal-coverage)
 
 Bus-stop signs combine timetable records that share a boarding point. Shelter placements use mapped and surveyed sources. [Bus-stop models and sources](docs/map-and-assets.md#bus-stop-design-references)
 

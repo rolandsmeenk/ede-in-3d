@@ -352,7 +352,8 @@ def build_vri_intersections(map_data, signal_hardware):
                     sg_id = f'SG-{sg_num:02d}'
                     sg_num += 1
                     arrows = sorted({h['arrow'] for h in group_heads if h.get('arrow')})
-                    movement = arrows[0] if len(arrows) == 1 else 'all'
+                    # A combined group can serve both full lights and arrows.
+                    movement = arrows[0] if len(arrows) == 1 and all(h.get('arrow') for h in group_heads) else 'all'
                     signal_groups.append({
                         'signalGroupId': sg_id,
                         'axis': axis,

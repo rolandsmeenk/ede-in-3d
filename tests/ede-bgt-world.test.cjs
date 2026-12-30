@@ -92,30 +92,71 @@ test('a rail-only deck with sparse rail hits stays above its cut approaches', ()
   assert.ok(Math.abs(road(0, 7) - 26.96) < 1e-9);
 });
 
-test('electricity masts keep near steel and share a single filtered distance batch', async () => {
+async function buildStructures(structures) {
   const { loadModule } = require('./helpers/module.cjs');
   const three = await import('../vendor/three/build/three.webgpu.js');
   const tsl = await import('../vendor/three/build/three.tsl.js');
+  const surfaces = await import('../js/ede-surface-geometry.js');
   const filename = join(__dirname, '../js/ede-bgt-world.js');
   const source = readFileSync(filename, 'utf8')
     .replaceAll('import.meta.url', JSON.stringify('file://' + filename))
     .replaceAll('export async function', 'async function') + '\nexport { buildEdeBgtWorld };';
-  const structures = asset.structures.filter(item => item.kind === 'pylon').slice(0, 2)
-    .map(({ ids, tower }, index) => ({ kind: 'pylon', ids, tower: [index * 400, 0, ...tower.slice(2)], polygons: [] }));
-  const platforms = asset.structures.filter(({ ids }) => ids.some(id => authoredPlatformIds.includes(id)));
   const fetch = async url => ({ ok: true, json: async () => url.pathname.endsWith('ede-bridge-materials.json')
-    ? { version: 1, decks: {} } : { version: 1, structures: [...structures, ...platforms], source: {} } });
+    ? { version: 1, decks: {} } : { version: 1, structures, source: {} } });
+  const windmill = loadModule(readFileSync(join(__dirname, '../js/ede-windmill.js'), 'utf8'), { imports: {
+    'three/webgpu': three, 'three/tsl': tsl, './tsl-materials.js': {},
+  } });
   const strokes = loadModule(readFileSync(join(__dirname, '../js/ede-mast-strokes.js'), 'utf8'), { imports: {
     'three/webgpu': three, 'three/tsl': tsl, './tsl-materials.js': {}, './ede-snow.js': {},
   } });
   const { buildEdeBgtWorld } = loadModule(source, { filename, globals: { URL, fetch }, imports: {
     'three/webgpu': three, 'three/tsl': tsl, './tsl-materials.js': {},
     './ede-snow.js': { applySnowMaterial: material => material },
-    './ede-geometry.js': { edeBounds: () => ({}) }, './terrain.js': { terrainHeightAt: () => 0 },
-    './ede-windmill.js': {}, './ede-mast-strokes.js': strokes, './ede-geodata.js': { EDE_DATA: { roads: [], railways: [] } },
+    './ede-geometry.js': { ...surfaces, edePolygonGeometry: surfaces.polygonGeometry.bind(null, three) },
+    './terrain.js': { terrainHeightAt: () => 0 },
+    './ede-windmill.js': windmill, './ede-mast-strokes.js': strokes, './ede-geodata.js': { EDE_DATA: { roads: [], railways: [] } },
     './ede-bridge.js': await import('../js/ede-bridge.js'), './ede-scene-coordinates.js': {},
   } });
-  const model = await buildEdeBgtWorld(new three.Scene());
+  const scene = new three.Scene();
+  return { three, scene, model: await buildEdeBgtWorld(scene) };
+}
+
+test('both A30 turbines stay visible at road and flight distances while small turbines still cull', async () => {
+  const { loadModule } = require('./helpers/module.cjs');
+  const { three, scene, model } = await buildStructures(asset.structures.filter(item => item.kind === 'turbine'));
+  const { setupSceneCulling, createExpansionCulling, updateViewRange, updateSceneCulling } = loadModule(
+    readFileSync(join(__dirname, '../js/scene-culling.js'), 'utf8'), { imports: { 'three/webgpu': three } });
+  setupSceneCulling(scene, [model.group]);
+  const culling = createExpansionCulling([model.group]);
+  const camera = new three.PerspectiveCamera(60);
+  const large = model.group.getObjectsByProperty('name', 'A30 wind turbine');
+  const small = model.group.getObjectsByProperty('name', 'Small wind turbine');
+  assert.equal(large.length, 2);
+  assert.ok(small.length);
+  const parts = tower => tower.getObjectsByProperty('isMesh', true);
+  const target = large[0].position.clone().lerp(large[1].position, 0.5);
+  for (const [distance, altitude] of [[2000, 2], [6000, 320]]) {
+    camera.position.copy(target).add(new three.Vector3(distance, altitude, 0));
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    culling.update(camera, updateViewRange(camera, 900, 0));
+    updateSceneCulling(camera.position);
+    const frustum = new three.Frustum().setFromProjectionMatrix(
+      new three.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const tower of large) {
+      const meshes = parts(tower);
+      assert.equal(meshes.length, 4, 'mast, nacelle, spinner and blades');
+      assert.ok(meshes.every(mesh => mesh.visible && mesh.layers.test(camera.layers) && frustum.intersectsObject(mesh)));
+    }
+    assert.ok(small.flatMap(parts).every(mesh => !mesh.layers.isEnabled(0)));
+  }
+});
+
+test('electricity masts keep near steel and share a single filtered distance batch', async () => {
+  const structures = asset.structures.filter(item => item.kind === 'pylon').slice(0, 2)
+    .map(({ ids, tower }, index) => ({ kind: 'pylon', ids, tower: [index * 400, 0, ...tower.slice(2)], polygons: [] }));
+  const platforms = asset.structures.filter(({ ids }) => ids.some(id => authoredPlatformIds.includes(id)));
+  const { three, model } = await buildStructures([...structures, ...platforms]);
   assert.equal(model.platforms.length, 0, 'the authored station platforms own their render geometry');
   const masts = model.group.children.filter(child => child.name === 'Ede electricity mast');
   assert.equal(masts.length, 2);

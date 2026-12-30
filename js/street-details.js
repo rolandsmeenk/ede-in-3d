@@ -588,6 +588,7 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
         setMatrix(poleMatrices, lampX, poleBase + poleHeight / 2, lampZ, poleRadius, poleHeight, poleRadius);
         signSupport = { x: lampX, z: lampZ, baseY: poleBase, topY: headY - 0.25,
           layer: s.layer ?? 0, radius: poleRadius, ux, uz, kind: 'lamp' };
+        if (s.sourceLamp) signSupport.sourceLamp = s.sourceLamp;
         signSupports.push(signSupport);
       }
       const armCount = s.doubleArm ? 2 : 1;
@@ -601,7 +602,7 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
       }
       addPole(lampX, lampZ, poleRadius, s.layer);
       if (name && !mount && poleHeight >= 2.9) {
-        signCandidates.push({ name, distance, sampled: i % 4 === 0, x: lampX, y: poleBase + 2.55, z: lampZ, ux, uz, signSupport });
+        signCandidates.push({ name, distance, sampled: (s.sourceIndex ?? i) % 4 === 0, x: lampX, y: poleBase + 2.55, z: lampZ, ux, uz, signSupport });
       }
     }
     const boardWidth = name => Math.min(1.45, Math.max(0.72, 0.24 + name.length * 0.051));
@@ -767,7 +768,9 @@ function buildStreetDetails(scene, colliders = [], mappedLamps = null, gantryLam
         const { head, hy, support, points, existing, mount, beamY, pole, base, scale = 1, headRoad,
           position = head.point, backplate } = placement;
         const [hx, hz] = position;
-        headMatrix({ anchor, wayId: head.wayId, layer: head.level ?? 0 }, hx, hy, hz, head.heading, scale, isAvenue, backplate, head);
+        headMatrix({ anchor, wayId: head.wayId, layer: head.level ?? 0, mount: head.mount,
+          source: head.source, optics: head.optics, visual: head.visual, support: head.support,
+          installations: head.installations, mapLane: head.mapLane }, hx, hy, hz, head.heading, scale, isAvenue, backplate, head);
         hardwareStats[head.mount]++;
         if (support) {
           if (!supports.has(support)) {

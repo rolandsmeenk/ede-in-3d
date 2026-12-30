@@ -22,6 +22,7 @@ test('Expansion landmarks build finite meshes in the surveyed frame', async () =
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
     './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] }, './ede-geodata.js': { EDE_DATA: {} },
     './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-roof-surface.js': {},
   }, { document });
   const surveyBuilder = load('ede-survey-landmark.js', {
     './ede-civic-landmarks.js': civic, './terrain.js': terrain,

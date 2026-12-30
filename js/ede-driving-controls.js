@@ -7,7 +7,7 @@ const ROAD_MARKING_DWELL = 1.25;
 const sameLayer = (a, b) => (a.layer ?? 0) === (b.layer ?? 0);
 const eligible = (feature, match, confidence) => feature.match === 'matched' && match.confidence >= confidence;
 const isYieldingZebra = feature => feature.marked && (feature.control === 'uncontrolled' || feature.control === 'zebra');
-const completeZebra = feature => feature.match === 'matched' && isYieldingZebra(feature)
+export const completeZebra = feature => feature.match === 'matched' && isYieldingZebra(feature)
   && feature.sidewalks?.length === 2 && feature.sidewalks.every(end => end.edges.length);
 
 function add(index, key, item) {
@@ -40,7 +40,27 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
 
   for (const line of evidence.lines) add(linesByWay, line[2], line);
   const zebras = features?.crossings?.filter(isYieldingZebra) ?? EMPTY;
+  const tracks = [], reviewed = new Map(), projections = new Map();
+  if (network?.activeTravel?.foot && network.nodes?.length && zebras.length) {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const { x, z } of network.nodes) {
+      minX = Math.min(minX, x);
+      minZ = Math.min(minZ, z);
+      maxX = Math.max(maxX, x);
+      maxZ = Math.max(maxZ, z);
+    }
+    network.activeTravel.foot((minX + maxX) / 2, (minZ + maxZ) / 2, Math.hypot(maxX - minX, maxZ - minZ) / 2 + 20, tracks);
+    for (const t of tracks) {
+      if (!t.crossing?.reviewed || t.layer || t.structure) continue;
+      for (const id of t.crossing.featureIds) reviewed.set(id, t);
+    }
+  }
   for (const zebra of zebras) {
+    const track = reviewed.get(zebra.id);
+    if (track && !zebra.layer && !zebra.bridge && !zebra.tunnel && track.crossing.wayIds.includes(zebra.wayId) &&
+        !zebra.edges.some(e => e.way === zebra.wayId && e.modes & MOTOR && !e.layer && e.confidence >= 0.85)) {
+      add(projections, zebra.wayId, zebra);
+    }
     if (!completeZebra(zebra)) continue;
     for (const osmId of zebra.osmNodeIds ?? EMPTY) add(zebrasByOsmNode, String(osmId), zebra);
     for (const way of new Set(zebra.edges.filter(match => match.modes & MOTOR && eligible(zebra, match, 0.85)).map(match => match.way))) {
@@ -82,7 +102,8 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
       if (type === 'bump' && eligible(feature, match, 0.83) && feature.height > 0 && BUMP_SPEED[feature.profile]) {
         bumps.push({ id: feature.id, from, to, modes, speed: BUMP_SPEED[feature.profile] });
         boundBumps.add(feature.id);
-      } else if (type === 'crossing' && completeZebra(feature) && match.confidence >= 0.85) {
+      } else if (type === 'crossing' && match.confidence >= 0.85 && (completeZebra(feature) ||
+          isYieldingZebra(feature) && reviewed.get(feature.id)?.crossing.wayIds.includes(edge.wayId))) {
         crossings.push({ id: feature.id, from, to, modes });
         boundZebras.add(feature.id);
       } else if (type === 'sign' && junction && eligible(feature, match, 0.84) && !hasSupplement(feature)
@@ -96,6 +117,20 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
           approach ??= { id: feature.id, kind: 'yield', at: edge.len, modes };
         }
       }
+    }
+    // At inset junctions a stripe can lie on the turning connector. For
+    // reviewed arms missing a baked edge, use only the recorded motor way
+    // and its full node-to-node span. Keep the station relative to the lane.
+    if (!edge.layer && !edge.bridge && !edge.underpass) for (const zebra of projections.get(edge.wayId) ?? EMPTY) {
+      if (crossings.some(c => c.id === zebra.id)) continue;
+      const dx = zebra.x - edge.sx, dz = zebra.z - edge.sz;
+      const s = dx * edge.dx + dz * edge.dz;
+      if (s + start < 0 || s + start > edge.span || Math.abs(dx * edge.dz - dz * edge.dx) > 2 ||
+          Math.abs(edge.dx * zebra.tangent[0] + edge.dz * zebra.tangent[1]) < 0.9) continue;
+      const modes = edge.modes & MOTOR & (zebra.affectedModes ?? MOTOR);
+      if (!modes) continue;
+      crossings.push({ id: zebra.id, from: s - zebra.length / 2, to: s + zebra.length / 2, modes });
+      boundZebras.add(zebra.id);
     }
     if (approach) {
       if (approach.id.startsWith('n')) activeLines.add(approach.id);
@@ -127,6 +162,47 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
   function approach(edge, mode = MOTOR) {
     const rule = approaches.get(edge);
     return rule?.modes & mode ? rule : null;
+  }
+
+  // The links between entries can be shorter than a car's stopping
+  // distance. Look back through the previous bends on the same ring.
+  // A stopped car at the merge still has priority, regardless of wait time.
+  const ringChecks = new Map();
+  for (const [entry, incoming] of roundaboutEntries) {
+    const checks = [];
+    for (const last of incoming) {
+      let road = last, distance = 0, next;
+      while (road && !checks.some(c => c.road === road)) {
+        checks.push({ road, distance, next });
+        next = road;
+        road = next.from.in?.find(a => isRing(a) && sameLayer(a, next) && a.moves?.some(m => m.to === next));
+        if (road) distance += next.len + (network.connector?.(road, 0, next, 0).len ?? 0);
+      }
+    }
+    const closed = incoming.length === 1 && checks.length >= 3 &&
+      checks.at(-1).road.from === incoming[0].to;
+    ringChecks.set(entry, { checks, closed });
+  }
+
+  function roundaboutBusy(entry) {
+    const ring = ringChecks.get(entry);
+    if (!ring) return false;
+    let vacant = 0;
+    const { checks, closed } = ring;
+    for (const { road, distance, next } of checks) {
+      if (road.occ.every(lane => !lane.length)) vacant++;
+      if (distance > 35) continue;
+      for (const lane of road.occ) for (const { v, s } of lane) {
+        // A vehicle leaving at an earlier exit never reaches this entry.
+        // Negative stations are reservations on the way into this link.
+        if (v.edge === road && next && v.move?.to !== next) continue;
+        if (v.conn && s >= road.len) continue;
+        if (distance + road.len - s - v.half <= Math.max(5, 3 * v.speed + 2)) return true;
+      }
+    }
+    // Keep a free link on a closed ring so a queue can still advance.
+    // Vehicles already circulating never have to pass this admission test.
+    return closed && vacant < 2;
   }
 
   function stopTarget(vehicle, clock, mode = MOTOR) {
@@ -172,6 +248,9 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
     if (!directions) zebraPaths.set(track, (directions = []));
     const i = direction < 0 ? 1 : 0;
     if (directions[i]) return directions[i];
+    if (track.crossing.reviewed) {
+      return directions[i] = track.crossing.featureIds.filter(id => reviewed.get(id) === track && boundZebras.has(id));
+    }
     const { wayIds = EMPTY, osmId, x, z } = track.crossing;
     const candidates = new Set(zebrasByOsmNode.get(String(osmId)));
     for (const way of wayIds) for (const zebra of zebrasByWay.get(way) ?? EMPTY) candidates.add(zebra);
@@ -181,6 +260,7 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
       if (!boundZebras.has(zebra.id) || !sameLayer(zebra, track) ||
           (zebra.bridge != null || zebra.tunnel != null) && !!(zebra.bridge || zebra.tunnel) !== !!track.structure ||
           !zebra.edges.some(match => match.modes & MOTOR && wayIds.includes(match.way))) return false;
+      if (track.crossing.featureIds) return track.crossing.featureIds.includes(zebra.id);
       if (matched.has(zebra) || zebra.osmNodeIds?.some(id => String(id) === String(osmId))) return true;
       const tangent = zebra.tangent;
       return tangent && Math.abs(track.ux * tangent[0] + track.uz * tangent[1]) < 0.58 &&
@@ -197,16 +277,31 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
   const activeStops = new Set([...approaches.values()].filter(rule => rule.kind === 'stop').map(rule => rule.id)).size;
   const boundYieldSigns = [...handledSigns].filter(id => !signedStops.has(id)).length;
   const zebraIntents = new Set();
-  if (network?.activeTravel?.foot && network.nodes?.length && boundZebras.size) {
-    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-    for (const { x, z } of network.nodes) {
-      minX = Math.min(minX, x);
-      minZ = Math.min(minZ, z);
-      maxX = Math.max(maxX, x);
-      maxZ = Math.max(maxZ, z);
+  if (tracks.length) {
+    // A roundabout approach can have a new edge key after its junction was
+    // split. Recover a stale reference only on the same uniquely identified
+    // ground-level road through the surveyed crossing (Proosdijerveldweg).
+    for (const track of tracks) for (const id of track.crossing?.featureIds ?? EMPTY) {
+      if (boundZebras.has(id)) continue;
+      const zebra = features.byId?.(id);
+      if (!zebra || !completeZebra(zebra) || !zebra.tangent || zebra.bridge || zebra.tunnel || zebra.layer) continue;
+      const matches = [];
+      for (const edge of edges) {
+        if (edge.boundary || edge.bridge || edge.underpass || edge.layer || !track.crossing.wayIds.includes(edge.wayId)) continue;
+        const dx = zebra.x - edge.sx, dz = zebra.z - edge.sz;
+        const s = dx * edge.dx + dz * edge.dz;
+        if (s < 0 || s > edge.len || Math.abs(dx * edge.dz - dz * edge.dx) > 1.5 ||
+            Math.abs(edge.dx * zebra.tangent[0] + edge.dz * zebra.tangent[1]) < 0.9) continue;
+        const ref = zebra.edges.find(row => row.way === edge.wayId && !row.layer && row.confidence >= 0.85);
+        const modes = ref?.modes & edge.modes & MOTOR;
+        if (modes) matches.push({ edge, s, modes });
+      }
+      if (matches.length !== 1) continue;
+      const [{ edge, s, modes }] = matches;
+      if (!roads.has(edge)) roads.set(edge, { bumps: [], crossings: [] });
+      roads.get(edge).crossings.push({ id, from: s - zebra.length / 2, to: s + zebra.length / 2, modes });
+      boundZebras.add(id);
     }
-    const tracks = [];
-    network.activeTravel.foot((minX + maxX) / 2, (minZ + maxZ) / 2, Math.hypot(maxX - minX, maxZ - minZ) / 2 + 20, tracks);
     for (const track of tracks) {
       for (const id of pathCrossings(track, 1)) zebraIntents.add(id);
       for (const id of pathCrossings(track, -1)) zebraIntents.add(id);
@@ -223,7 +318,7 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
     signalizedCrossingsWithoutPlans: features?.crossings?.filter(feature => feature.control === 'signal').length ?? 0
   };
 
-  return { approach, conflicts: (edge, mode = MOTOR) => edge.modes & mode ? priority.get(edge) ?? null : null,
+  return { approach, isRing, roundaboutBusy, conflicts: (edge, mode = MOTOR) => edge.modes & mode ? priority.get(edge) ?? null : null,
     speedCap, crossings, pathCrossings, stopTarget,
     unlinkedSigns: () => (features?.signs ?? EMPTY).filter(s => /^B0?[67]$/.test(s.rvvCode) && !handledSigns.has(s.id)),
     resetVehicle: vehicle => dwells.delete(vehicle), review };

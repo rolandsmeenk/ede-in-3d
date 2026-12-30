@@ -230,9 +230,14 @@ test('all Dutch arrow directions stencil the three main lenses and a single auxi
 
 test('the asset keeps reviewed arrows and supports explicitly phased auxiliary green arrows', async () => {
   const { indexEdeSignalHardware } = await import('../js/ede-signal-hardware.js');
-  const reviewed = asset.heads.filter(head => head.arrow);
+  const reviewed = asset.heads.filter(head => head.photoArrow);
   assert.deepEqual(reviewed.map(({ source, arrow }) => [source, arrow]).sort(),
     [['1gis:13:237719', 'left'], ['1gis:13:496247', 'left']]);
+  const surveyed = asset.heads.filter(h => h.optics && h.mount === 'overhead');
+  assert.equal(surveyed.length, 22);
+  assert.equal(surveyed.filter(h => h.optics.type === 'full' && !h.arrow).length, 11);
+  assert.equal(surveyed.filter(h => h.optics.code === 'VR31-1L' && h.arrow === 'left').length, 9);
+  assert.equal(surveyed.filter(h => h.optics.code === 'VR31-1R' && h.arrow === 'right').length, 2);
   const greenArrow = { direction: 'ahead-right', side: 'right', phases: ['red', 'amber'] };
   const head = { ...reviewed[0], greenArrow };
   const check = head => indexEdeSignalHardware({ ...asset, heads: [head] });

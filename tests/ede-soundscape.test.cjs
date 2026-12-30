@@ -112,11 +112,11 @@ test('Ede soundscape event buffers and playback work for bells, wildlife, market
   assert.ok(bell.endTime > ctx.currentTime + 3.0);
   bell.dispose(true);
 
-  for (const kind of ['crossingBell', 'bird', 'skylark', 'nightjar', 'sheep', 'market', 'fountain',
+  for (const kind of ['crossingBell', 'bird', 'skylark', 'nightjar', 'sheep', 'market', 'guitar', 'fountain',
     'reeds', 'pondLap', 'trainApproach', 'trainBrake', 'trainDoors', 'trainDeparture']) {
     ctx.started.length = 0;
     const ev = playEvent(ctx, resources, kind, out, { intensity: 0.6, seed: 3 });
-    const expected = kind === 'market' || kind === 'skylark' ? 4 : 1;
+    const expected = ['market', 'guitar', 'skylark'].includes(kind) ? 4 : 1;
     assert.equal(ctx.started.length, expected, `${kind} should trigger ${expected} audio buffers`);
     assert.ok(rms(ctx.started[0].buffer.getChannelData(0)) > 0.009);
     ev.dispose(true);

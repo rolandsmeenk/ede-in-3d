@@ -71,7 +71,7 @@ function setAerialSurfaceColors(geometry, segment, asphalt, sampleGround = true)
 }
 
 async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedPitches, forestCells, northernTreeSamples = [], heath, pondLevels = new Map(),
-  { compact = false, woodlandComposition, yieldTask } = {}) {
+  { compact = false, woodlandComposition, yieldTask, streetClearance, treeTypes, treeAI } = {}) {
   const spacing = compact ? 36 : 12;
   const group = new THREE.Group();
   group.name = 'EdeCityGrid';
@@ -663,13 +663,23 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
 
   if (treeInventory) {
     for (const source of [treeInventory, EDE_DATA.northTrees ?? []]) for (const tree of source) {
-      const { x, z } = tree;
+      const manual = tree.x > -2027 && tree.x < -2013 ? WVEDE_TREE_POSITIONS.get(`${tree.x}/${tree.z}`) : undefined;
+      const verge = manual ?? streetClearance?.tree(tree);
+      if (verge === null) continue;
+      const x = verge?.[0] ?? tree.x, z = verge?.[1] ?? tree.z;
       if (!containsPlayablePoint(x, z) || waterAt(x, z)) continue;
       const block = blockAt(x, z);
       if (block && !block.park && !block.sidewalk) continue;
-      const verge = x > -2027 && x < -2013 ? WVEDE_TREE_POSITIONS.get(`${x}/${z}`) : undefined;
-      const record = source === treeInventory ? tree : { x, z, height: tree.h, species: 255 };
-      const site = edeTreeSite(record, terrainHeightAt(verge?.[0] ?? x, verge?.[1] ?? z));
+      // Seed the phenotype at the source stem, then ground the tree at the corrected position.
+      const record = source === treeInventory ? tree : { x: tree.x, z: tree.z, height: tree.h, species: 255 };
+      const site = edeTreeSite(record, terrainHeightAt(x, z));
+      const model = treeTypes?.get(`${tree.x}/${tree.z}`);
+      if (model && !site.priority) site.model = model;
+      else if (treeAI && !site.priority && record.species === 255) {
+        const prediction = treeAI.modelAt(tree.x, tree.z, woodlandComposition?.coverAt(tree.x, tree.z));
+        if (prediction) site.aiModel = prediction;
+      }
+      if (record.sources & 128) site.recordedGroup = record.seasonGroup;
       if (verge) [site.x, site.z] = verge;
       parkTreeSites.push(site);
     }
@@ -732,7 +742,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
     const h = hash(gx, gz, extra ? 7 : 3);
     const species = woodlandTreeSpecies(woodlandCover?.(x, z), x, z, h < 0.5 ? 0 : h < 0.8 ? 1 : 2);
     const tree = { x, z, y: terrainHeightAt(x, z) + 0.09, scale: 0.7 + h * 0.5,
-      species, yaw: h * Math.PI * 2 };
+      species, yaw: h * Math.PI * 2, generatedWoodland: true };
     parkTreeSites.push(tree);
     indexTree(tree);
   };
@@ -747,6 +757,9 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
     if (block && !block.park && !block.sidewalk) continue;
     const species = woodlandTreeSpecies(woodlandCover?.(x, z), x, z);
     const tree = edeTreeSite({ x, z, height, species }, terrainHeightAt(x, z));
+    tree.generatedWoodland = true;
+    const prediction = treeAI?.modelAt(x, z, woodlandCover?.(x, z));
+    if (prediction) tree.aiModel = prediction;
     parkTreeSites.push(tree);
     indexTree(tree);
   }

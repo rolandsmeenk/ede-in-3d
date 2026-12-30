@@ -331,11 +331,11 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
     const scale = hubHeight / MAANDERBROEK_HUB_HEIGHT;
     const hubY = ground + hubHeight;
     slab('footing', rings, () => ground + 0.32, () => ground - 0.25);
-    beam('turbine', [x, ground, z], [x, hubY, z], 2.35 * scale, 1.15 * scale);
     column(x, z, ground + 0.32, hubY, 2.35 * scale);
 
     const tower = new THREE.Group();
-    tower.name = scale < 1 ? 'Small wind turbine' : 'A30 wind turbine';
+    const isA30 = hubHeight === MAANDERBROEK_HUB_HEIGHT;
+    tower.name = isA30 ? 'A30 wind turbine' : 'Small wind turbine';
     tower.position.set(x, ground, z);
     tower.scale.setScalar(scale);
     group.add(tower);
@@ -344,7 +344,7 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
     sails.name = 'Wind turbine blades';
     turbineUpdates.push(cap.userData.updateWind);
     turbines.push({ x, y: hubY, z, hubHeight });
-    if (scale === 1) {
+    if (isA30) {
       const beacon = new THREE.Sprite(beaconMaterial);
       beacon.name = 'Turbine obstruction beacon';
       beacon.position.set(0, MAANDERBROEK_HUB_HEIGHT + 1.9, -2.95);
@@ -354,6 +354,9 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
       turbineBeacons.push(beacon);
     }
     const material = materialFor('turbine');
+    // Keep the mast with its rotor so the entire A30 silhouette uses the landmark view range.
+    const mast = new THREE.CylinderGeometry(1.15, 2.35, MAANDERBROEK_HUB_HEIGHT, 12)
+      .translate(0, MAANDERBROEK_HUB_HEIGHT / 2, 0);
     const nacelle = new THREE.CylinderGeometry(1.42, 1.65, 6.6, 12)
       .rotateX(Math.PI / 2).translate(0, MAANDERBROEK_HUB_HEIGHT, 0);
     const spinner = new THREE.SphereGeometry(1.05, 10, 6).scale(1, 1, 1.25);
@@ -380,8 +383,13 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
     const blades = new THREE.BufferGeometry();
     blades.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     blades.computeVertexNormals();
-    for (const [geometry, parent] of [[nacelle, cap], [spinner, sails], [blades, sails]]) {
+    for (const [geometry, parent] of [[mast, tower], [nacelle, cap], [spinner, sails], [blades, sails]]) {
       const mesh = new THREE.Mesh(geometry, material);
+      if (isA30) mesh.userData.keepInAerial = true;
+      if (geometry === mast) {
+        mesh.name = 'Ede BGT turbine';
+        mesh.userData.shadowStandIn = true;
+      }
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       parent.add(mesh);

@@ -144,6 +144,59 @@ function intersectionHarness() {
     signalAhead: trafficFunction('signalAhead', context) };
 }
 
+test('waiting at Rembrandtlaan never buys priority over the ring', async () => {
+  const { createEdeDrivingControls } = await import('../js/ede-driving-controls.js');
+  const { buildRoadNetwork } = await import('../js/road-network.js');
+  const { CAR } = await import('../js/road-access.js');
+  const graph = buildRoadNetwork([], [], [], JSON.parse(readFileSync(join(__dirname, '../assets/ede-grade.json'))));
+  const controls = createEdeDrivingControls(null, graph);
+  const { car, state, context } = intersectionHarness();
+  for (const edge of graph.edges) edge.occ = edge.lanes.map(() => []);
+  const entries = graph.edges.filter(e => !controls.isRing(e) && e.moves.some(m => controls.isRing(m.to)) &&
+    controls.conflicts(e)?.some(controls.isRing));
+  assert.equal(entries.length, controls.review.roundaboutEntries);
+  for (const approach of entries) {
+    const ring = controls.conflicts(approach).find(controls.isRing);
+    assert.equal(controls.roundaboutBusy(approach), false, approach.wayId);
+    ring.occ[0].push({ v: { ...car, edge: ring, speed: 0 }, s: ring.len - car.half });
+    assert.equal(controls.roundaboutBusy(approach), true, approach.wayId);
+    ring.occ[0].pop();
+  }
+  const entry = graph.edges.find(e => e.roadName === 'Rembrandtlaan' && e.moves.some(m => controls.isRing(m.to)));
+  const [ring] = controls.conflicts(entry, CAR);
+  const move = entry.moves.find(m => controls.isRing(m.to));
+  const onward = ring.moves.find(m => m.to === move.to);
+  const arriving = { ...car, edge: entry, move, wait: 50, speed: 0, s: entry.len - car.half };
+  const inside = { ...car, edge: ring, move: onward, speed: 0, s: ring.len - car.half };
+  car.driver.s0 = 2;
+  entry.occ[0].push({ v: arriving, s: arriving.s });
+  ring.occ[0].push({ v: inside, s: inside.s });
+  Object.assign(context, { controls, clock: 10, roadMode: () => CAR, precedence: (v, s) => v.half + s,
+    leadOf: trafficFunction('leadOf', {}), connector: graph.connector });
+  context.room = trafficFunction('room', context);
+  const enter = trafficFunction('mayEnter', context);
+  assert.equal(enter(arriving, 0), false);
+  assert.equal(enter(inside, 0), true);
+  state.pedestrians = true;
+  assert.equal(enter(inside, 0), false, 'circulating cars still yield to pedestrians');
+  state.pedestrians = false;
+  move.to.occ[0].push({ v: { ...car, edge: move.to }, s: 3 });
+  assert.equal(enter(inside, 0), false, 'a real occupied exit still blocks traffic');
+  move.to.occ[0].length = ring.occ[0].length = 0;
+  assert.equal(enter(arriving, 0), true);
+  const upstream = ring.from.in.find(controls.isRing);
+  const approaching = { ...car, edge: upstream, speed: 10, move: upstream.moves.find(m => m.to === ring) };
+  upstream.occ[0].push({ v: approaching, s: upstream.len - 2 });
+  assert.equal(enter(arriving, 0), false, 'watch for cars approaching from the previous bend');
+  approaching.move = upstream.moves.find(m => !controls.isRing(m.to));
+  assert.equal(enter(arriving, 0), true, 'an earlier exit releases the gap');
+  // Fill the rest of the circuit with reservations, leaving only the target free.
+  for (const edge of [ring, upstream.from.in.find(controls.isRing)]) {
+    edge.occ[0].push({ v: { ...inside, edge }, s: -10 });
+  }
+  assert.equal(enter(arriving, 0), false, 'keep one empty link for circulating traffic');
+});
+
 test('a closure blocks entry even for a committed vehicle', () => {
   const { car, state, mayEnter } = intersectionHarness();
   car.commit = car.edge.to;
@@ -170,6 +223,22 @@ test('a denied signal cannot be overrun at speed, even with an earlier reservati
     enter(car);
     assert.ok(car.conn && car.claimed);
   }
+});
+
+test('a surveyed stop bar controls braking without moving the connector or reclaiming a vehicle past it', () => {
+  const { car, state, mayEnter, context, signalAhead } = intersectionHarness();
+  car.edge.signalInsets = [14];
+  assert.equal(mayEnter(car, 17), false);
+  assert.equal(car.signalCap, context.signalSpeed(car, 3));
+  assert.equal(mayEnter(car, 14), false);
+  assert.equal(car.signalCap, 0);
+  assert.equal(signalAhead(car, car.edge, 14, 0), -8);
+  state.phase = 'green';
+  assert.equal(mayEnter(car, 14), true);
+  assert.equal(car.edge.len, 100);
+  state.phase = 'red';
+  assert.equal(mayEnter(car, 9), true);
+  assert.equal(car.signalCap, Infinity);
 });
 
 test('even a reserved vehicle cannot enter when its exit fills up', () => {

@@ -173,6 +173,7 @@ test('preset and map teleports share arrival resets and mark the resolved landin
     },
     getLocationLabel: (x, z) => `${x}, ${z}`,
     cityBlocks: { allBlocks: [] },
+    treeAI: null, treeTypes: null,
     trafficSystem: {},
     NYCMapSystem: class {
       constructor(options) { this.onTeleport = options.onTeleport; this.onWalkStart = options.onWalkStart; map = this; }

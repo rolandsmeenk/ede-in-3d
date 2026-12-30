@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ede · Belijning en verkeerslichten</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1330px;padding:32px 4%;background:#f4f6f5;color:#182f39;font:15px/1.5 system-ui,sans-serif}
+h1,h2,p{margin:0 0 .45em}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}h2{font-size:21px;letter-spacing:-.02em}small,p{color:#4b6067}
+header{display:flex;align-items:center;justify-content:space-between}header b{font-size:12px;letter-spacing:.13em;color:#08765e}
+input,select,button{color:inherit;background:white;font:inherit;border:1px solid #c8d3d5;border-radius:7px;padding:7px 10px;max-width:100%;cursor:pointer}
+input{cursor:text}button:hover,button[aria-pressed=true]{background:#154c50;color:white}button[aria-pressed=true]{border-color:#154c50}
+section{margin:20px 0;background:white;border:1px solid #dfe6e6;border-radius:13px;padding:20px}
+#counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#counts div{border-left:3px solid #1b947a;padding:1px 14px}strong{font-size:24px;display:block;font-variant-numeric:tabular-nums}
+.flex{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.spread{justify-content:space-between}
+article{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(255px,1fr);gap:20px;margin-top:12px}
+canvas{display:block;width:100%;height:420px;border-radius:9px}
+.legend{font-size:12px;margin:9px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:9px;border-bottom:1px solid #e8eded}th{background:#edf4f3;color:#4b6067;font-size:12px;position:sticky;top:0}
+#registry tbody tr{cursor:pointer}#registry tbody tr:is(:hover,:focus),tr.selected{background:#e8f7f0}
+.scroll{overflow:auto;max-height:430px;margin:13px 0}.scroll table{min-width:740px}
+aside .scroll{max-height:230px}aside .scroll table{min-width:0}aside td,aside th{padding:7px 5px}
+.detail{margin:14px 0;font-size:13px}a{color:#006d5c}
+@media(max-width:850px){article{grid-template-columns:1fr}#counts{grid-template-columns:repeat(2,1fr)}section{padding:12px}canvas{height:340px}}
+</style>
+<header><b>GEMEENTE EDE &nbsp; / &nbsp; WEGBEELD</b><small id="date"></small></header>
+<h1>Rijstroken en verkeerslichten</h1>
+<section id="counts"></section>
+<section id="viewer">
+<div class="flex spread"><select id="demo" aria-label="Kies wegvak"></select><div class="flex" id="mode">
+<button>Voor</button><button>Na</button><button aria-pressed="true">Vergelijk</button></div></div>
+<article><div><canvas id="map" aria-label="Bovenaanzicht van wegvak, BGT, 1GIS en rijlijnen"></canvas>
+<div class="legend" id="keys"></div></div><aside><h2 id="name"></h2><p id="subtitle"></p>
+<div class="scroll"><table><thead><tr><th>Strook</th><th>Lantaarn</th><th>Bron</th></tr></thead><tbody id="items"></tbody></table></div>
+<p id="evidence"></p>
+<p class="detail" id="context"></p><small>Rijstroken zijn vanaf links genummerd in de rijrichting. De symbolen tonen het type lantaarn, geen actuele lichtstand. Een vraagteken betekent dat het type onbekend is.</small></aside></article>
+</section>
+<section><h2>Alle bovenhangende lantaarns na controle</h2><p id="totals"></p>
+<div class="flex"><input type="search" id="find" placeholder="Weg, VRI of bron-ID" aria-label="Zoek weg, VRI of bron-ID">
+<select id="type" aria-label="Type lantaarn"><option value="">Alle typen</option><option value="known">Type bekend</option><option value="left">Linksaf</option><option value="right">Rechtsaf</option><option value="full">Vollicht</option><option value="unknown">Type onbekend</option></select>
+<select id="quality" aria-label="Koppeling"><option value="">Alle koppelingen</option><option value="yes">Strook gekoppeld</option><option value="no">Te controleren</option></select>
+<select id="proof" aria-label="Bron"><option value="">Alle bronnen</option><option value="street">Straatbeeld</option><option value="survey">1GIS-code</option><option value="drawing">Tekening</option><option value="map">iVRI MAP</option></select><b id="found"></b></div>
+<div class="scroll"><table id="registry"><thead><tr><th>Weg</th><th>VRI</th><th>Rijstrook</th><th>Type</th><th>Bewijs</th><th>Methode</th><th>Asafstand</th><th>Bron-ID</th></tr></thead><tbody id="rows"></tbody></table></div>
+<small>Open een regel om de locatie te bekijken. Bij een directe koppeling ligt het licht binnen 1,45 m van de rijstrookas. De portaalmethode gebruikt de volledige rijstrookvolgorde, lensrichtingen en een consistente onderlinge afstand. Bij een projectie is alleen de fysieke positie gekoppeld. De registerpunten identificeren het kruispunt. Ze geven geen lensvorm of regeling.</small>
+<p id="availability" class="detail"></p>
+</section>
+<section><h2>Verkeerslichten na aanvullende broncontrole</h2><table><thead><tr><th>Controle</th><th>Voor</th><th>Na</th></tr></thead><tbody id="signalCompare"></tbody></table></section>
+<section><h2>Wegbeeld voor en na 1GIS</h2><table><thead><tr><th>Controle</th><th>Voor</th><th>Na</th></tr></thead><tbody id="comparison"></tbody></table>
+<p id="notes" class="detail"></p><small>De afwijking is gemeten ten opzichte van de gebruikte strepen en pijlen. Dit is geen onafhankelijke nauwkeurigheidsmeting. De BGT-controle gebruikt de zichtbare rijstroken in het referentienetwerk. Lokale afsluitingen kunnen de toepasbare correcties wijzigen.</small></section>
+<p id="remaining" class="detail"></p>
+<p class="detail">Bronnen &nbsp; <a href="https://geo.rijkswaterstaat.nl/arcgis/rest/services/GDR/geografische_areaalregistratie/MapServer">Rijkswaterstaat 1GIS</a> · BGT via PDOK · Beeldmateriaal.nl via PDOK · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-bijdragers</a></p>
+<script>
+const {stats:s,scenes,examples,heads,marks,polygons,audit,vriEvidence,prior} = /*DATA*/;
+const $=id=>document.getElementById(id), txt=(id,v)=>$(id).textContent=v, fmt=v=>v.toLocaleString('nl-NL');
+const label={left:'Pijl links',right:'Pijl rechts',full:'Vollicht',straight:'Pijl rechtdoor','ahead-left':'Schuin links','ahead-right':'Schuin rechts',unknown:'Onbekend'};
+const colors={motor:'#61737b',foot:'#e1ccc0',island:'#eab058',bikes:'#aa6d61',access:'#95a1a1'};
+const before='#ff8a59',after='#43f6c6';
+const known=heads.filter(h=>h.type!=='unknown'), reliable=heads.filter(h=>h.reliable),both=known.filter(h=>h.reliable).length;
+const station=h=>h.stations.map(v=>v.replace(':',' VRI ')).join(' · ');
+const proof=h=>[h.code,h.photo&&'foto',...new Set((h.evidence||[]).map(r=>r.kind==='street'?'Foto':'Tekening'))].filter(Boolean).join(' + ')||'—';
+const method=h=>!h.reliable?'—':({span:'Portaal',projection:'Projectie'})[h.method]||'Direct';
+const line=(parent,fields)=>{const tr=$(parent).insertRow();for(const f of fields)tr.insertCell().textContent=f;return tr};
+txt('date',s.date.split('-').reverse().join(' · '));
+for(const [a,b] of [[fmt(Object.values(s.imported).reduce((a,b)=>a+b)),'1GIS-objecten'],[s.lanes,'bijgestuurde rijstroken'],[s.stopLanes,'gemeten rempunten'],[known.length+' / '+heads.length,'lichttypen bekend']]){
+ const node=document.createElement('div'),v=document.createElement('strong');v.textContent=a;node.append(v,b);$('counts').append(node)}
+for(const [c,l] of [[before,'Voor'],[after,'Na'],[colors.motor,'Rijbaan'],[colors.foot,'Trottoir'],[colors.island,'Vluchtheuvel'],[colors.bikes,'Fietspad'],['#c4cdce','1GIS in wit']]){
+ const el=document.createElement('span'),i=document.createElement('i');i.style.background=c;el.append(i,l);$('keys').append(el)}
+for(const [idx,name] of examples)$('demo').add(new Option(name,idx));
+const other=new Option('Gekozen lantaarn','');other.disabled=true;$('demo').add(other);
+const lane=h=>h.reliable?'Strook '+(h.lane+1):h.road?'Onzeker':'Ongekoppeld';
+let scene,chosen,view=2;
+const visibleHead=h=>view===0?h.prior:h;
+function draw(){
+ const canvas=$('map'),w=canvas.clientWidth,h=canvas.clientHeight,ratio=devicePixelRatio||1;
+ canvas.width=w*ratio;canvas.height=h*ratio;
+ const ctx=canvas.getContext('2d'),scale=Math.min(w,h)/(2*scene.radius);
+ ctx.scale(ratio,ratio);ctx.fillStyle='#ceddd2';ctx.fillRect(0,0,w,h);
+ ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-scene.x,-scene.z);
+ const line=(arr,c,width,dash=[])=>{ctx.beginPath();for(const p of arr)ctx.lineTo(...p);ctx.strokeStyle=c;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])};
+ const dot=(x,z,r,c)=>{ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()};
+ for(const i of scene.layers){const [k,rings]=polygons[i];ctx.fillStyle=colors[k];ctx.beginPath();
+ for(const r of rings){ctx.moveTo(r[0],r[1]);for(let n=2;n<r.length;n+=2)ctx.lineTo(r[n],r[n+1]);ctx.closePath()}ctx.fill('evenodd')}
+ for(const i of scene.paint){
+   const m=marks[i];if(view===0&&m.kind)continue;
+   if(m.fills)for(const r of m.fills){ctx.beginPath();for(const p of r)ctx.lineTo(...p);ctx.fillStyle='white';ctx.fill()}
+   if(m.points)line(m.points,'#fff',Math.max(m.width||.24,1/scale),m.period&&m.duty<1?[m.period*m.duty,m.period*(1-m.duty)]:[]);
+   if(m.point){ctx.save();ctx.translate(...m.point);ctx.rotate(m.angle);for(const t of m.turns){
+     const d=t==='left'?-1:t==='right'?1:0;
+     line(d?[[-2,0],[.5,0],[.5,d*1.1],[0,d*.6],[1,d*.6],[.5,d*1.1]]:[[-2,0],[2,0],[1.2,.5],[1.2,-.5],[2,0]],'white',.24)}ctx.restore()}
+ }
+ for(const v of view===2?[0,1]:[view])for(const c of scene.curves){
+   const color=v?after:before;
+   const selected=chosen&&(v?chosen:chosen.prior);
+   const focused=selected?.reliable&&selected.road===c.road&&selected.lane===c.lane;
+   line(c.points[v],color,(focused?4:v?2.1:3.1)/scale,v||!view?[]:[.9,.7]);
+   if(c.ends)dot(...c.ends[v],4/scale,color);
+ }
+ for(const a of heads)if(a.level===scene.level&&Math.hypot(a.x-scene.x,a.z-scene.z)<scene.radius*2){
+   ctx.save();ctx.translate(a.x,a.z);ctx.scale(1/scale,1/scale);
+   dot(0,0,10,a===chosen?'#f7cf4a':'#0a2737');ctx.fillStyle=a===chosen?'#0a2737':'white';
+   ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(({left:'←',right:'→',full:'●',straight:'↑','ahead-left':'↖','ahead-right':'↗',unknown:'?'})[visibleHead(a).type],0,0);ctx.restore()
+ }
+ ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#132d38';ctx.fillRect(14,h-27,10*scale,3);ctx.font='bold 12px system-ui';ctx.fillText('10 m',14,h-32);
+}
+function show(idx,head){
+ scene=scenes[idx];chosen=head;$('demo').value=examples.some(a=>a[0]===idx)?String(idx):'';
+ txt('name',scene.name);txt('subtitle',scene.label);$('items').replaceChildren();
+ const local=heads.filter(a=>a.scene===idx).sort((a,b)=>visibleHead(a).lane-visibleHead(b).lane);
+ txt('subtitle',[station(head||local[0]||{stations:[]}),scene.label,local.length?(view===0?'Voor controle':'Na controle'):''].filter(Boolean).join(' · '));
+ for(const a of local){const h=visibleHead(a);const tr=line('items',[lane(h),label[h.type]+(h.extra?' + extra pijl':''),proof(h)]);if(a===chosen)tr.className='selected'}
+ const sources=$('evidence');sources.replaceChildren();
+ const links=new Map(local.flatMap(h=>visibleHead(h).evidence||[]).map(r=>[r.url,r]));
+ for(const [url,r] of links)if(/^https:\/\//.test(url)){
+   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+   a.textContent=[r.provider,r.author,r.date,r.license,r.sheet].filter(Boolean).join(' · ');sources.append(a,document.createElement('br'));
+ }
+ $('items').closest('div').hidden=!local.length;
+ txt('context',scene.curves.some(r=>r.ends)?'De stippen tonen waar de voorbumper stopt. De rijlijn loopt verder naar het kruispunt.':local.length?'De rijlijnen horen bij de gekozen aanrijrichting. De witte wegmarkeringen komen uit 1GIS.':'De twee kleuren vergelijken de berekende rijbeweging op dezelfde BGT-ondergrond.');
+ if(local.some(h=>visibleHead(h).method==='projection'))txt('context','De foto en de rijstroken passen bij elkaar. Op deze weg ontbreekt in het verkeersnetwerk een regelpunt. De koppeling is alleen ruimtelijk.');
+ if(view!==0 && head?.map) $('context').append(' MAP '+head.map.intersection+' · strook '+head.map.lane+' · signaalgroepen '+head.map.connections.map(c=>c.group).join(', '));
+ draw()
+}
+$('demo').onchange=e=>show(+e.target.value);
+[...$('mode').children].forEach((b,i)=>b.onclick=()=>{view=i;for(const c of $('mode').children)c.setAttribute('aria-pressed',String(c===b));show(scenes.indexOf(scene),chosen)});
+function render(){
+ $('rows').replaceChildren();const text=$('find').value.toLowerCase(),type=$('type').value,quality=$('quality').value;
+ const source=$('proof').value;
+ for(const h of [...heads].sort((a,b)=>Number(!!b.evidence)-Number(!!a.evidence)||Number(!!b.code)-Number(!!a.code)||a.name.localeCompare(b.name)||a.lane-b.lane)){
+  if(!(h.name+' '+h.way+' '+h.id+' '+station(h)).toLowerCase().includes(text)||(type==='known'?h.type==='unknown':type&&type!==h.type)||quality&&(quality==='yes')!==h.reliable)continue;
+  if(source && !(source==='survey'?h.code:source==='map'?h.map:source==='street'&&h.photo||h.evidence?.some(r=>r.kind===source)))continue;
+  const tr=line('rows',[h.name,station(h)||'—',lane(h),label[h.type],proof(h),method(h),h.delta==null?'—':fmt(Math.abs(+h.delta.toFixed(2)))+' m',h.id]);
+  tr.tabIndex=0;tr.onclick=()=>{show(h.scene,h);$('viewer').scrollIntoView()};tr.onkeydown=e=>{if(e.key==='Enter')tr.click()};
+ }
+ txt('found',$('rows').rows.length+' resultaten')
+}
+for(const id of ['find','quality','type','proof'])$(id).oninput=render;
+txt('totals',reliable.length+' rijstrookkoppelingen. Bij '+both+' daarvan kennen we ook het lichttype. '+(heads.length-known.length)+' lenstypen zijn onbekend.');
+txt('availability',heads.filter(h=>h.stations.length).length+' lantaarns bij een geregistreerde installatie. Verwerkte revisietekeningen '+(vriEvidence.observations.drawing||0)+'. Gekoppelde iVRI MAP-rijstroken '+heads.filter(h=>h.map).length+'.');
+for(const source of vriEvidence.sources){const a=document.createElement('a');a.href=source.url;a.textContent='Register '+source.source;a.target='_blank';a.rel='noopener noreferrer';$('availability').append(' · ',a)}
+line('signalCompare',['Lichttype bekend',prior.known,known.length]);
+line('signalCompare',['Rijstrook gekoppeld bij een regelpunt',prior.matched,reliable.filter(h=>h.method!=='projection').length]);
+line('signalCompare',['Rijstrook gekoppeld, inclusief fysieke projecties',prior.matched,reliable.length]);
+line('signalCompare',['Lichttype én rijstrook bekend',prior.both,both]);
+line('comparison',['Gemiddelde afwijking van het gemeten midden',fmt(s.before*100)+' cm',fmt(s.after*100)+' cm']);
+line('comparison',['Rijstroken met gemeten 1GIS-stopstreep',0,s.stopLanes]);
+for(const [k,l,t] of [['beside motor pavement','Meetpunten naast de rijbaan','hits'],['beside motor pavement','Wegdelen met veel afwijkende meetpunten','flagged'],['no nearby motor pavement','Wegdelen zonder voldoende BGT-dekking','flagged']])
+ line('comparison',[l,...audit.map(a=>fmt(a[k][t]))]);
+txt('notes',fmt(s.observations)+' metingen op '+s.lanes+' gecorrigeerde rijstroken, waaronder '+s.rampLanes+' op verbindingswegen. '+s.tapers.split+' splitsingen, '+s.tapers.merge+' samenvoegingen, '+s.tapers.ramp+' overgangen op op- en afritten en '+s.bends.turn+' afslaande bewegingen zijn aangepast. '+fmt(s.usage.review)+' markeringsobjecten wachten op controle.');
+txt('remaining','Bij '+fmt(Object.values(s.remaining).reduce((a,b)=>a+b))+' mogelijke rijbewegingen kon de automatische controle een tegenbeweging of scherpe overgang niet met voldoende zekerheid oplossen. Dit zijn controlekandidaten. Een deel van de S-bochten is nodig om van rijstrook te wisselen.');
+render();show(examples[Number(location.hash.slice(1))]?.[0]??examples[0][0]);window.onresize=draw;
+</script></html>

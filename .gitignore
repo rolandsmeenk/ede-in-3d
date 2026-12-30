@@ -1,2 +1,6 @@
 .DS_Store
 tools/data/osm_ede.json
+/exports/ede-boomsoorten.zip
+/exports/ede-species.joblib
+/exports/ede-lane-ai.zip
+/exports/ede-rijstroken.html

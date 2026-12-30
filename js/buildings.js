@@ -2198,8 +2198,9 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
       const tone = rand();
 
       const kind = registeredHouse && (!source.kind || source.kind === 'yes') ? 'house' : source.kind;
-      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, kind, registeredHouse ? 'home' : source.bagUse);
-      const windowKey = shed ? 0 : windowLightKey(source, cx, cz);
+      const yardRole = !registeredHouse && EDE_DATA.yards?.byOsm.get(source.osmId ?? source.id);
+      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, kind, registeredHouse ? 'home' : source.bagUse, yardRole);
+      const windowKey = shed ? 0 : windowLightKey(source, cx, cz, yardRole);
       const facadeColour = new THREE.Color(neighbourhood.color);
       const facadeLayout = shed ? EDE_FACADE_STYLES.shed.layout : neighbourhood.layout;
       const units = renderExterior && !shed && !source.part && base < 0.5 && facadeLayout[2] > 0

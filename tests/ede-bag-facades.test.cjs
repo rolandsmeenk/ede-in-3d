@@ -101,7 +101,8 @@ test('two openings share a wall batch and each exposes its own modeled depth, ja
 test('district masonry survives inferred BAG layouts and yields to observed finishes', async () => {
   const T = await import('../vendor/three/build/three.webgpu.js');
   const { applyBagFacades } = await import('../js/ede-facades.js');
-  for (const [status, openingY, expected] of [['inferred', 0.8, 0.25], ['observed', 4.5, 0.5], ['inferred', 4.5, 0.25]]) {
+  for (const [status, openingY, expected] of [['inferred', 0.8, 0.25], ['observed', 4.5, 0.5],
+    ['automatic', 0.8, 0.5], ['inferred', 4.5, 0.25]]) {
     const openings = [{ kind: 'window', x: 1, y: openingY, width: 1, height: 1 }];
     const wall = { a: [0, 0], b: [8, 0], minY: 0, height: 6, status, openings, wallColor: '#abcdef' };
     const geometry = new T.BufferGeometry();

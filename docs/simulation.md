@@ -47,6 +47,21 @@ The [encounter rules](../js/ede-wildlife-activity.js) use broad areas, mapped ha
 
 Live and date previews use the date in Ede and the Sun’s elevation. The season presets use representative dates. On De Ginkel, look for heather and tormentil. Daisies on mapped grass close at night. The two domestic sheep flocks follow separate simulated routes at Ginkelse Heide and De Kreel and are outside the checklist. [Habitat and flowering data](map-and-assets.md#refresh-the-nature-habitat-layer) · [Edese Schaapskudden](https://edeseschaapskudden.nl/)
 
+### Street life in Ede Centrum
+
+| Oude Kerkplein and Doelenplein | Grotestraat by the tower |
+| --- | --- |
+| ![Guests under the terrace parasols in July](../assets/screenshots/ede-centrum-terras.webp) | ![July shoppers at the flower stall](../assets/screenshots/ede-centrum-bloemen.webp) |
+| ![A juggler performing for a small crowd on Doelenplein](../assets/screenshots/ede-centrum-doelenplein.webp) | ![A queue at the illuminated oliebollenkraam on a December evening](../assets/screenshots/ede-centrum-oliebollen.webp) |
+
+Choose **Teleport → Centrum**, then **Environment → Custom**. Set **Clear** and preview Saturday **11 July 2026 at 13:00**. Walk around the Oude Kerk tower to hear the guitarist with **Sound** enabled. Look for the flower stand on Grotestraat and café tables on the south side of the church. Jugglers perform on Doelenplein and Maanderplein. Follow the shopping streets south to Museumplein for a third terrace.
+
+Try **Rain** at the same time. The performers leave, the parasols fold and the tables empty. Cold days draw fewer people outdoors. Strong winds clear temporary stands and end performances. In warm weather the Museumplein terrace can stay busy past midnight.
+
+Preview **12 December 2026 at 13:00** to see a queue and steam at the oliebollenkraam by the tower. The trailer replaces the flower stand from October through January. Try **11 December at 17:55** and again at **20:05** to see the lit counter and the closed shutter.
+
+The city clock drives these scenes offline as well as in Live. The performers, sales and attendance are simulated. [Municipal locations, café hours and placement notes](../tools/data/ede-centrum.sources.md)
+
 ### Weekly markets and Marktplein fountains
 
 The market stalls and shoppers appear Monday and Saturday at Marktplein, Thursday at Stadspoort, and Friday in Bennekom. Associated parking areas follow market closures where they overlap the stalls. The Marktplein fountain has local splash audio and wet paving. It runs during the summer on eligible days. Compare a Saturday morning preview with a summer Sunday afternoon. [Weekmarket schedule](https://www.bezoek-ede.nl/plan-je-bezoek/winkelen/markten-in-ede) · [Fountain hours](https://www.edestad.nl/lokaal/recreatie/1293299/wanneer-spuiten-de-fonteintjes-op-het-marktplein-in-ede-) · [Marktplein design](https://www.hosper.nl/plein-en-centrum/ede-marktplein/)

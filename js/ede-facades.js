@@ -358,7 +358,9 @@ function* applyBagFacadeChunks(geometry, featureIds, targets, ground, atlas, pro
     // Fall back to roofline-aware procedural openings when an inferred atlas would clip a window.
     if (useProceduralColor && eaves > 0 && wall.openings.some(opening =>
       opening.kind === 'window' && base + opening.y + opening.height > eaves + 0.05)) continue;
-    const wallColor = useProceduralColor ? null : linearColor(wall.wallColor);
+    // A staged automatic survey can supply colour without acquiring the privileges
+    // of a reviewed layout (entrance overrides, landmark priority or physical recesses).
+    const wallColor = useProceduralColor && wall.status !== 'automatic' ? null : linearColor(wall.wallColor);
     const rect = atlas.rects.get(wall), newId = new Map();
     const paletteRow = atlas.rows.get(wall);
     const materialOrigin = frame.x * tx + frame.z * tz;

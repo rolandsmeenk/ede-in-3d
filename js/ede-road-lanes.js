@@ -6,19 +6,35 @@ const RESTRICTED = new Set(['no', 'private', 'destination', 'customers', 'delive
 const TURN_CLASS = { left: 'L', slight_left: 'L', sharp_left: 'L', through: 'S', merge_to_left: 'S',
   merge_to_right: 'S', right: 'R', slight_right: 'R', sharp_right: 'R', reverse: 'U' };
 const ROAD_MARKINGS = /^(motorway|trunk|primary|secondary|tertiary)(?:_link)?$/;
+const THROUGH_LANES = { A30: 2, A12: 3 };
 const UNMARKED_SURFACE = /^(unpaved|gravel|fine_gravel|dirt|earth|ground|grass|sand|mud|compacted)$/;
 const validCount = value => /^\d+$/.test(String(value)) && Number(value) <= 15 ? Number(value) : null;
 const meters = value => Number(String(value ?? '').trim().replace(',', '.').replace(/\s*m$/, '')) || 0;
-const bgtWidth = road => road.bgtWidth ?? road.bgt?.width;
+function bgtWidth(road) {
+  const width = road.bgtWidth ?? road.bgt?.width;
+  const count = validCount(road.laneTags?.lanes);
+  // Some approaches are surveyed as one polygon per lane. A single
+  // polygon cannot stand in for all the explicitly mapped turn lanes.
+  if (count > 1 && width < count * 2.2 && road.width >= count * 2.2) return;
+  return width;
+}
 
 export function edeBikeFacilities(road) {
-  const width = bgtWidth(road) || road.width;
+  const measured = bgtWidth(road);
+  const width = measured || road.width;
   const dedicated = road.cycle || [];
+  // On streets such as Eikenlaan the cycle strips have their own BGT
+  // polygons. Subtracting them twice leaves less than a single motor lane.
+  const strips = dedicated.reduce((sum, lane) => sum + (lane.kind === 'lane' ? lane.width : 0), 0);
+  const separate = measured && road.bgt?.kind === 'motor' && measured - strips < 2.35;
   const advisory = (road.cycleAdvisory || []).filter(strip => !dedicated.some(lane => lane.kind === 'lane' &&
     Math.sign(lane.offset) === Math.sign(strip.offset)));
-  return [...dedicated, ...advisory].map(lane => (lane.kind === 'lane' || lane.kind === 'advisory') && lane.width < width
-    ? { ...lane, offset: Math.sign(lane.offset) * ((width - lane.width) / 2) }
-    : lane);
+  return [...dedicated, ...advisory].map(lane => {
+    if ((lane.kind !== 'lane' && lane.kind !== 'advisory') || lane.width >= width) return lane;
+    const outside = separate && lane.kind === 'lane';
+    const offset = (width + (outside ? lane.width : -lane.width)) / 2;
+    return { ...lane, offset: Math.sign(lane.offset) * offset };
+  });
 }
 
 // Lateral offsets are measured to the right of travel, and lane indices increase from left to right.
@@ -68,8 +84,12 @@ export function resolveEdeRoadLanes(road, modes, official = []) {
       : { lanes: estimate, source: 'width', confidence: 'low' };
   }
   const totalCount = count[0].lanes + count[1].lanes + centerCount;
-  const laneWidth = Math.min(3.6, available / totalCount);
-  const band = (left + right - laneWidth * totalCount) / 2;
+  // The mapped motorway axes follow the through lanes. The block-marked
+  // entry and exit lanes lie to their right, including two-lane exits.
+  const through = road.kind === 'motorway' && !both && THROUGH_LANES[road.ref];
+  const auxiliary = through ? Math.max(0, totalCount - through) : 0;
+  const laneWidth = auxiliary === 2 ? 3.4 : Math.min(3.6, available / totalCount);
+  const band = (left + right - laneWidth * totalCount + (enabled[0] ? 1 : -1) * laneWidth * auxiliary) / 2;
   const markings = tags.lane_markings !== 'no' && !UNMARKED_SURFACE.test(road.surface || '');
   return count.map(({ lanes: n, ...evidence }, d) => {
     const sign = 1 - 2 * d;

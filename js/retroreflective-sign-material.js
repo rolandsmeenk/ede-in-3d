@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, attribute, cameraPosition, float, frontFacing, interleavedGradientNoise,
-  normalWorld, positionWorld, screenCoordinate, smoothstep, texture, uniform, uniformArray, userData, uv, vec2
+  Fn, If, Loop, attribute, cameraPosition, color, float, frontFacing, fwidth, interleavedGradientNoise,
+  mix, normalGeometry, normalWorld, positionGeometry, positionWorld, screenCoordinate, smoothstep,
+  texture, uniform, uniformArray, userData, uv, vec2
 } from 'three/tsl';
 
 const LIGHT_LIMIT = 6;
@@ -72,6 +73,29 @@ export function createSignRetroreflection() {
 function signEmission(sample, reflection, strength) {
   return sample.rgb.mul(sample.r.max(sample.g).max(sample.b).mul(0.7).add(0.3))
     .mul(reflection.response).mul(strength).mul(3.6);
+}
+
+export function createReflectorMaterial(reflection) {
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.63, alphaTest: 0.5 });
+  material.name = 'Ede verge and guardrail reflectors';
+  const dimensions = attribute('reflectorSize', 'vec2');
+  // Both the short bracket and the tall post have the same recessed lens.
+  const u = positionGeometry.x.abs();
+  const v = float(0.5).sub(positionGeometry.y).mul(dimensions.x).sub(0.112).abs();
+  const du = fwidth(positionGeometry.x).mul(0.5).max(0.005);
+  const dv = fwidth(positionGeometry.y).mul(dimensions.x).mul(0.5).max(0.001);
+  const front = normalGeometry.z.greaterThan(0.5);
+  const rear = normalGeometry.z.lessThan(-0.5).and(dimensions.y.greaterThan(0.5));
+  const inset = (x, y) => smoothstep(float(x).sub(du), du.add(x), u).oneMinus()
+    .mul(smoothstep(float(y).sub(dv), dv.add(y), v).oneMinus()).mul(float(front.or(rear)));
+  const lens = inset(0.285, 0.069);
+  const foil = front.select(color(0xd81015), color(0xfaffff));
+  const body = mix(color(0xebece5), color(0x232728), inset(0.367, 0.082));
+  const rim = inset(0.245, 0.064).mul(0.42).add(0.58);
+  material.colorNode = mix(body, foil.mul(rim), lens);
+  material.emissiveNode = signEmission(foil, reflection, SIGN_FOIL.R2).mul(lens);
+  material.opacityNode = roadFurnitureVisibility();
+  return material;
 }
 
 export function createSurveyedSignMaterial(map, reflection) {

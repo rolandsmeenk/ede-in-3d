@@ -61,7 +61,7 @@ function posterGeometry(series) {
 
 export function buildEdePosters(scene, lampSupports, date, campaign) {
   const key = ({ x, z }) => `${x}:${z}`;
-  const supports = new Map(lampSupports.filter(p => p.kind === 'lamp' && p.layer === 0).map(p => [key(p), p]));
+  const supports = new Map(lampSupports.filter(p => p.kind === 'lamp' && p.layer === 0).map(p => [key(p.sourceLamp ?? p), p]));
   const chunks = new Map(), specimens = new Map();
   for (const site of EDE_POSTER_SITES) {
     const support = supports.get(key(site));

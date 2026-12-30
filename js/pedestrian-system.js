@@ -743,7 +743,7 @@ function createPedestrianSystem(network, { player, nearEdges, nearSignals, nearF
     pedCrowd.end();
   }
 
-  return { peds, meshes: pedCrowd.meshes, update };
+  return { peds, meshes: pedCrowd.meshes, update, footGround: (route, x, z) => pedGround({ route }, x, z) };
 }
 
 export { createPedestrianSystem };

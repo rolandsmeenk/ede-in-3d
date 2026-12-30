@@ -7,12 +7,12 @@ import json
 import math
 import re
 import runpy
-import struct
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from ede_facade_ground import Ground
 from ede_map import load_scene
 from ede_scene import SceneAffine
 
@@ -30,28 +30,6 @@ def scene_frame():
 
 def project(frame, lonlat):
     return np.array(frame.lon_lat_to_scene(*lonlat))
-
-
-class Ground:
-    def __init__(self):
-        terrain = (ROOT / "assets/ede-ahn.bin").read_bytes()
-        magic, width, height, self.x, self.z, self.step, self.datum = struct.unpack_from("<4sIIffff", terrain)
-        if magic != b"AHN1":
-            raise ValueError("Unexpected AHN format")
-        self.values = np.frombuffer(terrain, dtype="<i2", offset=28).reshape(height, width)
-
-    def at(self, x, z):
-        cx, cz = (x - self.x) / self.step, (z - self.z) / self.step
-        i, j = math.floor(cz), math.floor(cx)
-        if not (0 <= i < len(self.values) - 1 and 0 <= j < self.values.shape[1] - 1):
-            raise ValueError("Camera outside the AHN raster")
-        u, v = cx - j, cz - i
-        (a, b), (c, d) = self.values[i:i+2, j:j+2].astype(float)
-        if u + v <= 1:
-            height = a + (b - a) * u + (c - a) * v
-        else:
-            height = d + (c - d) * (1 - u) + (b - d) * (1 - v)
-        return height / 100 - self.datum
 
 
 def load_metadata(files):
@@ -81,7 +59,9 @@ def rectification(image, meta, wall, frame, terrain, bounds, correction=None):
     if "corners" in correction:
         # Reviewed controls are source pixels for TL, TR, BR, BL of the metric crop.
         corners = np.asarray(correction["corners"], dtype=np.float32)
-        if corners.shape != (4, 2) or not np.isfinite(corners).all() or abs(cv2.contourArea(corners)) < 25:
+        if (corners.shape != (4, 2) or not np.isfinite(corners).all()
+                or not cv2.isContourConvex(corners) or cv2.contourArea(corners, oriented=True) < 25
+                or corners[0, 0] >= corners[1, 0] or corners[0, 1] >= corners[3, 1]):
             raise ValueError("Expected four separated source pixels around the wall crop")
     x0, y0, x1, y1 = bounds
     width, height = round((x1 - x0) * PPM), round((y1 - y0) * PPM)
@@ -94,14 +74,21 @@ def rectification(image, meta, wall, frame, terrain, bounds, correction=None):
         mask = cv2.warpPerspective(np.full(image.shape[:2], 255, dtype=np.uint8), matrix, (width, height))
         return np.dstack((rgb, mask))
 
+    x, y = np.meshgrid(x0 + (np.arange(width) + .5) / PPM, y1 - (np.arange(height) + .5) / PPM)
+    sx, sy, visible, spherical = project_pixels(image.shape, meta, wall, frame, terrain, x, y, correction)
+    rgb = cv2.remap(image, sx.astype(np.float32), sy.astype(np.float32), cv2.INTER_LINEAR,
+                    borderMode=cv2.BORDER_WRAP if spherical else cv2.BORDER_CONSTANT)
+    return np.dstack((rgb, visible.astype(np.uint8)*255))
+
+
+def project_pixels(shape, meta, wall, frame, terrain, x, y, correction):
     use_gps = correction.get("gps", False)
     geometry = meta.get("geometry") if use_gps else meta.get("computed_geometry") or meta.get("geometry")
-    camera_x, camera_z = project(frame, geometry["coordinates"])
+    camera_x, camera_z = project(frame, geometry["coordinates"][:2])
     dx, dz = correction.get("shift", (0, 0))
     camera_y = terrain.at(camera_x, camera_z) + correction.get("cameraHeight", 1.8)
     camera_x += dx
     camera_z += dz
-    x, y = np.meshgrid(x0 + (np.arange(width) + .5) / PPM, y1 - (np.arange(height) + .5) / PPM)
     a, b = np.asarray(wall["a"]), np.asarray(wall["b"])
     u = (b - a) / np.linalg.norm(b - a)
     wall_x = a[0] + x*u[0]
@@ -109,7 +96,7 @@ def rectification(image, meta, wall, frame, terrain, bounds, correction=None):
     rays = np.stack((wall_x-camera_x, camera_z-wall_z, wall["minY"] + y - camera_y), axis=-1)
     axes, _ = cv2.Rodrigues(np.asarray(meta["computed_rotation"], dtype=float))
     rx, ry, rz = np.moveaxis(rays @ axes.T, -1, 0)
-    hh, ww = image.shape[:2]
+    hh, ww = shape[:2]
     spherical = meta.get("is_pano") or meta.get("camera_type") == "spherical"
     if spherical:
         sx = (0.5 + np.arctan2(rx, rz) / (2*np.pi)) * ww - .5
@@ -125,9 +112,7 @@ def rectification(image, meta, wall, frame, terrain, bounds, correction=None):
         visible = (rz > .01) & (sx >= 0) & (sx < ww-1) & (sy >= 0) & (sy < hh-1)
     else:
         raise ValueError("Unsupported Mapillary camera model; use reviewed planar controls")
-    rgb = cv2.remap(image, sx.astype(np.float32), sy.astype(np.float32), cv2.INTER_LINEAR,
-                    borderMode=cv2.BORDER_WRAP if spherical else cv2.BORDER_CONSTANT)
-    return np.dstack((rgb, visible.astype(np.uint8)*255))
+    return sx, sy, visible, spherical
 
 
 def wall_color(patches):

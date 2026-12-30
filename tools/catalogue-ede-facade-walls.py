@@ -10,13 +10,15 @@ from itertools import product
 import json
 import math
 from pathlib import Path
-import runpy
+import tempfile
 from urllib.parse import urlencode, urlparse
 from urllib.request import urlopen
 
 import numpy as np
 from flatgeobuf import Reader
+from ede_facade_ground import Ground
 from ede_gis import Frame, source_crs
+from ede_map import load_playable_boundary, load_playable_scene, load_scene
 from shapely import transform
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
@@ -47,14 +49,16 @@ def cached(path, url, fetch, digest=None):
     return data
 
 
-def cityjson_tiles(cache, frame, bounds, fetch):
+def cityjson_tiles(cache, frame, bounds, fetch, clip=None):
     left, bottom, right, top = bounds
     axes = list(zip(*(frame.scene_to_rd(x, z) for x, z in product((left, right), (bottom, top)))))
     rd_bounds = tuple([min(values) - 20 for values in axes] + [max(values) + 20 for values in axes])
     path = cache / 'tile_index.fgb'
     cached(path, BAG_INDEX, fetch)
     with path.open('rb') as source:
-        records = [dict(feature.properties) for feature in Reader(source, bbox=rd_bounds)]
+        records = [dict(feature.properties) for feature in Reader(source, bbox=rd_bounds)
+                   if clip is None or clip.intersects(transform(shape(feature.geometry),
+                                                               frame.rd_to_scene, interleaved=False))]
     if not records:
         raise ValueError('3DBAG releases no tiles over the playable bounds')
 
@@ -123,7 +127,7 @@ def build_buildings(documents, frame, terrain, area):
             if not faces:
                 continue
             nap_base = min(p[1] for _, points in faces for p in points)
-            seat = min(terrain.at((x, z)) - terrain.nap - (y - nap_base)
+            seat = min(terrain.at(x, z) - (y - nap_base)
                        for _, points in faces for x, y, z in points if y - nap_base <= 0.25)
             buildings[bag_id] = (shape_, faces, nap_base, seat, main.get('attributes', {}))
         print(tile_name, len(buildings) - start, 'playable BAG buildings', flush=True)
@@ -140,7 +144,6 @@ def catalogue_walls(buildings, area, neighbourhoods, osm, street_tree, shops):
     for i, (shape_, *_) in enumerate(entries):
         neighbours.append({j for j in footprints.query(shape_.buffer(0.20))
                            if i != j and shape_.boundary.intersection(footprints.geometries[j].buffer(0.15)).length >= 2})
-    rows = []
     for number, (bag_id, (shape_, faces, nap_base, seat, attrs)) in enumerate(buildings.items()):
         if not area.intersects(shape_):
             continue
@@ -176,6 +179,10 @@ def catalogue_walls(buildings, area, neighbourhoods, osm, street_tree, shops):
                        minY=round_cm(min_y), baseOffset=round_cm(base_offset),
                        height=round_cm(height), width=round_cm(width), wallType=wall_type,
                        neighbourhood=neighbourhood, street=street)
+            # Keep the actual silhouette for stepped walls and gables. Never send it to the renderer.
+            if wall_type == 'street':
+                row['outline'] = [[round_cm(((x-a[0])*dx + (z-a[1])*dz) / width),
+                                   round_cm(y - bottom)] for x, y, z in points]
             if wall_id not in selected or height > selected[wall_id]['height']:
                 selected[wall_id] = row
         if not selected:
@@ -219,10 +226,8 @@ def catalogue_walls(buildings, area, neighbourhoods, osm, street_tree, shops):
         else:
             building_type = 'other'
         for wall in selected.values():
-            rows.append({**wall, 'buildingType': building_type,
-                         'storeys': known_levels,
-                         'name': meta.get('name', ''), 'osmId': meta.get('id')})
-    return rows
+            yield {**wall, 'buildingType': building_type, 'storeys': known_levels,
+                   'name': meta.get('name', ''), 'osmId': meta.get('id')}
 
 
 def round_cm(value):
@@ -277,13 +282,20 @@ def main():
     cli.add_argument('cache', type=Path)
     cli.add_argument('output', type=Path)
     cli.add_argument('--fetch', action='store_true')
+    cli.add_argument('--municipal', action='store_true', help='Use completed GM0228 scene and AHN expansion')
+    cli.add_argument('--bounds', type=float, nargs=4, action='append', metavar=('X0','Z0','X1','Z1'),
+                     help='Repeatable scene rectangle. Include a camera/occlusion margin for analysis.')
     args = cli.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
-    common = runpy.run_path(str(ROOT / 'tools' / 'build-ede-grade.py'))
-    scene = common['load_scene']()
-    terrain = common['Terrain']()
+    scene = load_playable_scene() if args.municipal else load_scene()
+    terrain = Ground()
     frame = Frame(scene['meta']['lonLatAffine'])
-    bounds = scene['meta']['bounds']
+    area = load_playable_boundary() if args.municipal else box(*scene['meta']['bounds'])
+    if args.bounds:
+        area = area.intersection(unary_union([box(*bounds) for bounds in args.bounds]))
+    if area.is_empty:
+        cli.error('Selected region outside scene')
+    bounds = area.bounds
     cbs_query = urlencode({'gemeentecode': 'GM0228', 'limit': 500})
     cbs = json.loads(cached(args.cache / 'buurten.json', f'{CBS}?{cbs_query}', args.fetch))
     if any(link.get('rel') == 'next' for link in cbs.get('links', [])):
@@ -301,14 +313,29 @@ def main():
         json.loads(line.strip().rstrip(',')) for line in (ROOT / 'js' / 'ede-shops.js').read_text().splitlines()
         if line.lstrip().startswith('["'))])
     osm = STRtree(osm_shapes), osm_data, osm_shapes
-    area = box(*bounds)
-    buildings = build_buildings(cityjson_tiles(args.cache, frame, bounds, args.fetch), frame, terrain, area.buffer(4))
+    del scene
+    halo = area.buffer(4)
+    documents = cityjson_tiles(args.cache, frame, bounds, args.fetch, halo if args.municipal else None)
+    buildings = build_buildings(documents, frame, terrain, halo)
     walls = catalogue_walls(buildings, area, neighbourhoods, osm, street_tree, shops)
-    print('Play area', len(walls), 'walls', Counter(row['buildingType'] for row in walls))
-    source = dict(bagRelease=BAG_RELEASE, bagIndex=BAG_INDEX, neighbourhoods=CBS)
+    source = dict(bagRelease=BAG_RELEASE, bagIndex=BAG_INDEX, neighbourhoods=CBS,
+                  municipal=args.municipal, bounds=bounds, regions=args.bounds)
     names = {f['properties']['buurtcode']: f['properties']['buurtnaam'] for f in cbs['features']}
-    args.output.write_text(json.dumps(dict(version=1, source=source, neighbourhoodNames=names, walls=walls),
-                                      separators=(',', ':')) + '\n')
+    # A municipal catalogue is hundreds of MB. Stream instead of materialising a second copy.
+    counts = Counter()
+    with tempfile.NamedTemporaryFile(mode='w', dir=args.output.parent, delete=False) as out:
+        try:
+            header = dict(version=1, source=source, neighbourhoodNames=names)
+            out.write(json.dumps(header, separators=(',', ':'))[:-1] + ',"walls":[')
+            for i, row in enumerate(walls):
+                counts[row['buildingType']] += 1
+                out.write((',' if i else '') + json.dumps(row, separators=(',', ':')))
+            out.write(']}\n')
+        except BaseException:
+            Path(out.name).unlink(missing_ok=True)
+            raise
+    Path(out.name).replace(args.output)
+    print('Play area', sum(counts.values()), 'walls', counts)
 
 
 

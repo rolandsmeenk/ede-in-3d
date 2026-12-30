@@ -414,6 +414,19 @@ function sheepBleat(ctx, pitch, seed) {
   }, 0.46);
 }
 
+// One plucked string. The short high partials decay faster than the body resonance.
+function guitarString(ctx) {
+  const pick = randomSource(724);
+  return makeBuffer(ctx, 1.15, t => {
+    const phase = TAU * 164.81 * t;
+    const attack = Math.min(1, t * 420);
+    return attack * (Math.sin(phase) * Math.exp(-3.7 * t) +
+      (0.65 * Math.sin(2.001 * phase) + 0.39 * Math.sin(3.003 * phase)) * Math.exp(-6 * t) +
+      (0.24 * Math.sin(5.01 * phase) + 0.15 * Math.sin(7.02 * phase)) * Math.exp(-11 * t) +
+      (pick() - 0.5) * 0.4 * Math.exp(-105 * t));
+  });
+}
+
 function fountainSplashes(ctx) {
   const random = randomSource(1923);
   const duration = 2.24;
@@ -493,6 +506,7 @@ export function createEventResources(ctx, resources) {
     },
     gusts: gustBuffer(ctx),
     fountain: fountainSplashes(ctx),
+    guitar: guitarString(ctx),
     pondLap: shoreline(ctx, 'pondLap'),
     reeds: shoreline(ctx, 'reeds'),
     signalTick: signal(ctx, false),
@@ -514,7 +528,7 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
   const levels = {
     footstep: 0.22, talk: 0.065, horn: 0.23, bell: 0.2, signal: 0.13, crash: 0.35,
     crossingBell: 0.28, churchBell: 0.68, carillon: 0.62, bird: 0.14, skylark: 0.18, nightjar: 0.15, sheep: 0.16,
-    market: 0.10, fountain: 0.19, pondLap: 0.17, reeds: 0.15,
+    market: 0.10, guitar: 0.16, fountain: 0.19, pondLap: 0.17, reeds: 0.15,
     trainApproach: 0.27, trainBrake: 0.30, trainDoors: 0.32, trainDeparture: 0.29
   };
   if (!Object.hasOwn(levels, kind) || intensity === 0) return { endTime: start, dispose() {} };
@@ -586,6 +600,12 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
       const end = play(buffer, when, pitch * (0.985 + random() * 0.03), 0.78 + random() * 0.22);
       when = end + 0.065 + random() * 0.13;
       variant = (variant + 1 + Math.floor(random() * (voice.length - 1))) % voice.length;
+    }
+  } else if (kind === 'guitar') {
+    const stroke = options.stroke ?? 0;
+    const chord = [[-5, 2, 5, 10], [-2, 5, 9, 12], [-7, 0, 3, 10], [0, 5, 7, 12]][Math.floor(stroke / 4) % 4];
+    for (const [i, fret] of chord.entries()) {
+      play(resources.guitar, start + i * 0.014, 2 ** (fret / 12), (stroke % 2 ? 0.48 : 0.75) - i * 0.06);
     }
   } else if (kind === 'market') {
     const voices = resources.syllables;

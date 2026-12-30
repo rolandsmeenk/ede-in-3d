@@ -162,7 +162,41 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     builder.strip3D(ax, HEIGHT, az, bx, HEIGHT, bz, w, col, period, duty, phase, flow, edge);
   }
 
-  for (const mark of surveyed) {
+  const measuredArrows = new Map(), longitudinal = [];
+  for (const feature of network.surveyPaint ?? []) {
+    const mark = { ...feature, type: 'marking' };
+    if (mark.kind === 'line') { longitudinal.push(mark); continue; }
+    if (mark.fills) {
+      for (const polygon of mark.fills) builder.fill(polygon, HEIGHT, WHITE, mark);
+      continue;
+    }
+    const dx = Math.cos(mark.angle), dz = Math.sin(mark.angle);
+    if (mark.kind === 'arrow') {
+      const way = baseWayId(mark.wayId);
+      if (!measuredArrows.has(way)) measuredArrows.set(way, []);
+      measuredArrows.get(way).push(mark);
+      const [x, z] = mark.point;
+      const outline = arrowOutline(mark.turns);
+      if (outline.length) builder.fill(outline.map(([s, o]) => {
+        const d = (s / 5 - .5) * mark.length;
+        return [x + dx*d - dz*o, z + dz*d + dx*o];
+      }), HEIGHT, WHITE, mark);
+      continue;
+    }
+    for (let i = 1; i < mark.points.length; i++) {
+      const [x, z] = mark.points[i-1], [u, v] = mark.points[i];
+      if (mark.kind === 'stop') strip(x, z, u, v, mark.width, WHITE, 1, 1, 0, 1, mark);
+      if (mark.kind !== 'teeth') continue;
+      const [width, depth = width] = mark.size;
+      const length = Math.hypot(u-x,v-z);
+      for (let d=width/2; d<=length-width/2; d+=width*2) {
+        const point = offset => [x+(u-x)*(d+offset)/length, z+(v-z)*(d+offset)/length];
+        const [cx,cz] = point(0);
+        builder.fill([point(-width/2), point(width/2), [cx-depth*dx,cz-depth*dz]], HEIGHT, WHITE, mark);
+      }
+    }
+  }
+  for (const mark of [...surveyed, ...longitudinal]) {
     if (!mark.wayId || mark.points?.length < 2 || !mark.points?.every(p => p.length === 2 && p.every(Number.isFinite))) continue;
     const wayId = baseWayId(mark.wayId);
     if (!surveyByWay.has(wayId)) surveyByWay.set(wayId, []);
@@ -174,7 +208,7 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
       if (length < 0.05) continue;
       strip(...a, ...b, mark.width ?? 0.16, WHITE, mark.period ?? 1, mark.duty ?? 1, phase, 1, mark);
       phase += length;
-      way.push([a, b, length]);
+      way.push([a, b, length, mark.level]);
     }
   }
 
@@ -192,9 +226,9 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
   }
 
   function surveyFor(e) {
-    if (!e.laneDefinition?.fast) return null;
     const wayId = baseWayId(e.wayId);
     const own = surveyByWay.get(wayId);
+    if (!e.laneDefinition?.fast) return own?.map(seg => [seg, true]);
     const ways = new Set(own ? [wayId] : []);
     for (const node of [e.from, e.to]) {
       for (const wid of surveyedFastAtNode.get(node.id) ?? []) ways.add(wid);
@@ -249,10 +283,13 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     }
     const project = ([px, pz]) => (px - x) * dx + (pz - z) * dz;
     const offset = ([px, pz]) => (px - x) * dz - (pz - z) * dx;
-    const maxAdjacentOffset = Math.max(e.laneDefinition.width ?? e.half * 2 ?? 14, 14);
+    const maxAdjacentOffset = Math.max(e.laneDefinition?.width ?? e.half * 2, 14);
     const covered = [];
-    for (const [[a, b], isOwn] of survey) {
+    for (const [[a, b, length, level], isOwn] of survey) {
+      if (level != null && level !== (e.layer ?? 0)) continue;
       const from = project(a), to = project(b);
+      if (!e.laneDefinition?.fast && (Math.abs(to-from) < .9*length ||
+          Math.abs(offset(a) + (offset(b)-offset(a))*Math.max(0, Math.min(1, (len/2-from)/(to-from)))) > 1.15)) continue;
       if (Math.abs(to - from) < 0.05) continue;
       if (!isOwn && Math.min(Math.abs(offset(a)), Math.abs(offset(b))) > maxAdjacentOffset) continue;
       const lo = Math.max(0, Math.min(from, to)), hi = Math.min(len, Math.max(from, to));
@@ -292,12 +329,18 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     const extra = (o - p.offset) * p.widthRatio * (rows[right === 0 ? 0 : right - 1].edge === e ? 1 : -1);
     return [p.x - p.dz * extra, p.z + p.dx * extra];
   }
-  const along = (e, o, w, col, period = 1, duty = 1, solidEnd = false) => {
+  function lanesSeparated(e, s, divider) {
+    if (!divider) return true;
+    const [x, z] = at(e, s, divider[0]), [u, v] = at(e, s, divider[1]);
+    return Math.hypot(x - u, z - v) >= 2.2;
+  }
+  const along = (e, o, w, col, period = 1, duty = 1, solidEnd = false, divider) => {
     const start = (e.sx - e.x0) * e.dx + (e.sz - e.z0) * e.dz;
     const fast = e.laneDefinition?.fast;
     const surveyedFast = fast && surveyByWay.has(baseWayId(e.wayId));
     const startAt = (fast && !surveyedFast) || e.from.shape ? -start : 0.9;
-    const endAt = (fast && !surveyedFast) || e.to.shape ? e.span - start : e.len - (solidEnd ? 10 : 0.9);
+    const endAt = e.signalInsets ? e.len - Math.max(...e.signalInsets) - .2 :
+      (fast && !surveyedFast) || e.to.shape ? e.span - start : e.len - (solidEnd ? 10 : 0.9);
     if (solidEnd && !surveyedFast) {
       const bar = e.stopBar?.ends;
       let end = at(e, e.len, o);
@@ -309,13 +352,13 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     }
     if (endAt - startAt < 0.1) return;
     const ends = [at(e, startAt, o), at(e, endAt, o)];
-    lines.push({ e, o, w, col, period, duty, ends, startAt, endAt, solidEnd, joins: [] });
+    lines.push({ e, o, w, col, period, duty, ends, startAt, endAt, solidEnd, divider, joins: [] });
   };
   const across = (e, s, o0, o1, w, col, period, duty) => strip(...at(e, s, o0), ...at(e, s, o1), w, col, period, duty, 0, 1, e);
   function turnArrows(e) {
     if (!e.turnTagsAtEnd || e.to.shape || e.len < 9) return;
     const scale = e.laneDefinition.fast ? 1.5 : 1;
-    const first = Math.max(0.9, e.len - 10 * scale);
+    const first = Math.max(0.9, e.len - (e.signalInsets ? Math.max(...e.signalInsets) : 0) - 10 * scale);
     for (const lane of e.laneDefinition.lanes) {
       if (!lane.turns) continue;
       const outline = arrowOutline(lane.turns);
@@ -324,6 +367,11 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
       for (let row = 0; row < (e.stopBar ? 3 : 1); row++) {
         const s = first - row * 25;
         if (s < 0.9) break;
+        const [x,z] = at(e, s + 2.5 * scale, lane.offset);
+        if (measuredArrows.get(baseWayId(e.wayId))?.some(m => {
+          const dx=m.point[0]-x, dz=m.point[1]-z;
+          return m.level === (e.layer ?? 0) && Math.abs(dx*e.dz-dz*e.dx)<1.65 && Math.hypot(dx,dz)<13;
+        })) continue;
         builder.fill(outline.map(([forward, across]) => at(e, s + forward * scale, lane.offset + across * acrossScale)),
           HEIGHT, WHITE, e);
       }
@@ -383,8 +431,9 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
       const mid = definition ? (p.o + p.width / 2 + q.o - q.width / 2) / 2 : (p.o + q.o) / 2;
       if (definition) {
         const busBoundary = !!p.busOnly !== !!q.busOnly;
+        const divider = p.dir === q.dir && (p.dir === 1 ? e : back)?.sharedApproach ? [p.o, q.o] : undefined;
         along(e, mid, definition.fast ? 0.16 : 0.12, WHITE,
-          busBoundary ? 1 : definition.fast ? 12 : 8, busBoundary ? 1 : 0.25, !!e.stopBar && !busBoundary);
+          busBoundary ? 1 : definition.fast ? 12 : 8, busBoundary ? 1 : 0.25, !!e.stopBar && !busBoundary, divider);
         continue;
       }
       if (q.o - p.o > 4.5 && (p.dir === q.dir || !clearCentre(e, mid))) continue;
@@ -430,7 +479,7 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     // Stop bars across the lanes arriving at each stop line, from the centre line (or median) to the curb (none where a
     // street merely bends: a shape node of the centreline streets)
     for (const f of back ? [e, back] : [e]) {
-      if (f.to.shape || f.roundabout || definition?.fast || f.boundary || f.underpass || f.busOnly) continue;
+      if (f.signalInsets || f.to.shape || f.roundabout || definition?.fast || f.boundary || f.underpass || f.busOnly) continue;
       if (f.stopBar?.ends) {
         strip(...f.stopBar.ends[0], ...f.stopBar.ends[1], 0.45, WHITE, 1, 1, 0, 1, f);
         continue;
@@ -499,7 +548,7 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
     // An unmatched marking keeps its original gap instead of extending towards a curb at a sharp bend.
     for (const end of [0, 1]) {
       if (!line.joins[end] && !line.e.laneDefinition?.fast) {
-        const endAt = line.solidEnd ? line.endAt : line.e.len - 0.9;
+        const endAt = line.solidEnd || line.e.signalInsets ? line.endAt : line.e.len - 0.9;
         const station = end ? endAt : 0.9;
         line.ends[end] = at(line.e, station, line.o);
       }
@@ -535,7 +584,10 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
         for (const s of stops) {
           const b = at(e, s, o);
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          drawUnsurveyed({ ...line, ends: [a, b], len, phase });
+          // Don't paint a divider down the middle of a shared approach.
+          if (lanesSeparated(e, s, line.divider)) {
+            drawUnsurveyed({ ...line, ends: [a, b], len, phase });
+          }
           a = b;
           phase += len * line.flow;
         }

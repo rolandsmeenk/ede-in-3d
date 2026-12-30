@@ -500,6 +500,7 @@ class CityAudioSystem {
     const sources = this.sources.collect(this.listener, elapsed, environment);
     const wildlife = environment?.wildlifeSources;
     const market = environment?.market;
+    const guitar = environment?.guitar;
     const bellPreviewTime = environment?.bellPreviewTime ?? null;
     const bellPreviewChanged = this.bellPreviewTime !== bellPreviewTime;
     this.bellPreviewTime = bellPreviewTime;
@@ -517,6 +518,7 @@ class CityAudioSystem {
           ? wildlife?.find(s => s.id === event.id)
           : event.follow && (sources.motors.find(s => s.id === event.id) || sources.people.find(s => s.id === event.id));
         if ((event.wildlife && !source) ||
+            (event.kind === 'guitar' && guitar?.id !== event.id) ||
             ((event.kind === 'market' || event.kind === 'fountain') && market?.id !== event.id)) event.voice.dispose();
         if (source) Object.assign(event.position, source);
         else if ((event.kind === 'horn' || event.kind === 'bell') && event.id.edge) {
@@ -532,6 +534,13 @@ class CityAudioSystem {
     this.updatePool(this.motors, sources.motors, this.limits.motors, now, dt);
     this.updatePool(this.sirens, sources.sirens, this.limits.sirens, now, dt, true);
     this.sources.trainSystem?.pollArrivalSounds?.(this.listener, (kind, source, options) => this.emit(kind, source, options));
+    if (guitar) {
+      const state = this.state(guitar, now);
+      if (state.stroke !== guitar.stroke) {
+        this.emit('guitar', guitar, { range: 32, ref: 5, stroke: guitar.stroke });
+        state.stroke = guitar.stroke;
+      }
+    }
     if (market) {
       const state = this.state(market, now);
       if (now >= (state.marketSound ?? 0)) {

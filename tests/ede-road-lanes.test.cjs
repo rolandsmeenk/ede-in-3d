@@ -41,3 +41,27 @@ test('shared center lanes, WEGGEG and bicycle strips preserve distinct evidence 
   assert.equal(opposite.source, 'weggeg');
   assert.equal(opposite.count, 3);
 });
+
+test('separate cycle polygons and individual turn polygons do not squeeze the motor lanes', async () => {
+  const { resolveEdeRoadLanes } = await import('../js/ede-road-lanes.js');
+  const { MOTOR } = await import('../js/road-access.js');
+  const road = { width: 7, bgt: { kind: 'motor', width: 4 }, kind: 'residential',
+    cycle: [1, -1].map(side => ({ kind: 'lane', offset: side * 2.9, width: 1.8, allowed: [side > 0, side < 0] })) };
+  for (const direction of resolveEdeRoadLanes(road, [MOTOR, MOTOR])) {
+    assert.equal(direction.lanes[0].offset, 1);
+    assert.equal(direction.bikes[0].offset, 2.9);
+  }
+  const [approach] = resolveEdeRoadLanes({ width: 9, bgtWidth: 3.2, kind: 'secondary',
+    oneway: true, laneTags: { lanes: '3' } }, [MOTOR, 0]);
+  assert.deepEqual(approach.lanes.map(lane => lane.offset), [-3, 0, 3]);
+});
+
+test('an auxiliary lane on either A30 carriageway leaves the through lanes centred on the axis', async () => {
+  const { resolveEdeRoadLanes } = await import('../js/ede-road-lanes.js');
+  const { MOTOR } = await import('../js/road-access.js');
+  for (const reverse of [false, true]) {
+    const directions = resolveEdeRoadLanes({ width: 11, kind: 'motorway', ref: 'A30', oneway: true,
+      reverse, laneTags: { lanes: '3' } }, reverse ? [0, MOTOR] : [MOTOR, 0]);
+    assert.deepEqual(directions[Number(reverse)].lanes.map(lane => Math.round(lane.offset * 10)), [-18, 18, 54]);
+  }
+});

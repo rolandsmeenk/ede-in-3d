@@ -368,6 +368,25 @@ test('surveyed motorway paint suppresses offset procedural stripes, junction sho
   assert.equal(strips.filter(s => s[12] === mark).length, 1, 'surveyed marking itself is still emitted');
 });
 
+test('municipal paint draws arrows, teeth and gore polygons and replaces the generated stop bar', () => {
+  const strips = [], fills = [];
+  const builder = { strip3D: (...args) => strips.push(args), fill: (...args) => fills.push(args), build: () => new Group() };
+  const edge = { wayId: 'w1', from: { id: 1 }, to: { id: 2, signal: true }, sx: 0, sz: 0,
+    dx: 1, dz: 0, rx: 0, rz: 1, len: 20, span: 20, half: 2, lanes: [0], signalInsets: [4],
+    laneDefinition: { lanes: [{ offset: 0, width: 3 }], centers: [], bikes: [] } };
+  const surveyPaint = [
+    { kind: 'arrow', angle: 0, turns: ['through'], point: [8,0], length: 5 },
+    { kind: 'island', fills: [[[1,2],[5,3],[2,4]]] },
+    { kind: 'teeth', angle: 0, points: [[2,2],[2,4]], size: [.5,.5] },
+    { kind: 'stop', points: [[16,-1.5],[16,1.5]], width: .3 },
+  ].map(m => ({ ...m, wayId: 'w1', level: 0 }));
+  buildRoadPaint(new Scene(), { paintEdges: [edge], surveyPaint }, builder);
+  assert.deepEqual(fills.map(a => a[3].kind), ['arrow','island','teeth','teeth']);
+  assert.equal(strips.length, 1);
+  assert.equal(strips[0][0], 16);
+  assert.equal(strips[0][12].kind, 'stop');
+});
+
 test('buildRoadPaint chunks markings into compact spatial cells with shared pipeline and padded bounds', () => {
   const makeEdge = (id0, id1, x0, z, len) => ({
     from: { id: id0, shape: false },

@@ -54,7 +54,7 @@ test('farm building factory builds finite non-empty meshes for every site', asyn
     './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] },
     './ede-geodata.js': { EDE_DATA: {} },
     './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {},
-    './ede-facade-material.js': {},
+    './ede-facade-material.js': {}, './ede-roof-surface.js': {},
   }, { document });
 
   const facadeMat = { createFacadeSurfaceTexture: () => ({ texture: new three.Texture() }) };

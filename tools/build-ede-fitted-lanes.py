@@ -316,6 +316,43 @@ def marking_fit(edge, hits, motorway):
     count = len(lanes)
     if len(hits) < 2:
         return None
+    if motorway and edge.get('kind') == 'motorway_link' and count == 1:
+        # A merge-to-right tag can precede the end of the dashed divider.
+        # Keep the continuing lane on its right until both edges are solid.
+        if edge.get('mergesRight'):
+            for a, b in pairwise(hits):
+                if (a[1] == 'divider' and abs(a[0]) < 1 and b[1] in ('solid', 'edge')
+                        and 3.0 <= b[0] - a[0] <= 4.2):
+                    return [((a[0] + b[0]) / 2, b[0] - a[0])], [a, b]
+                if (a[1] in ('solid', 'edge') and b[1] in ('solid', 'edge') and a[0] < 0 < b[0]
+                        and 3.0 <= b[0] - a[0] <= 5.0):
+                    return [((a[0] + b[0]) / 2, b[0] - a[0])], [a, b]
+        # A slip road joining the right of the main carriageway can curve
+        # several metres away from its chord. The two adjacent edge lines
+        # identify the seam. Follow the lane on its right until the merge.
+        bands = [(a, b) for seam, a, b in zip(hits, hits[1:], hits[2:])
+                 if all(row[1] in ('solid', 'edge') for row in (seam, a, b))
+                 and .1 <= a[0] - seam[0] <= .45 and 3.2 <= b[0] - a[0] <= 4.0
+                 and -2.5 <= a[0] <= 5.5]
+        if len(bands) == 1:
+            a, b = bands[0]
+            return [((a[0] + b[0]) / 2, b[0] - a[0])], [a, b]
+    through = {'A30': 2, 'A12': 3}.get(edge.get('ref'))
+    if motorway and through and count == through + 1:
+        # A narrowing entry or exit is less than a full lane wide. Anchor the
+        # through lanes to the dividers and block stripe so the generic
+        # full-width matcher cannot jump a lane towards the median.
+        for i, block in enumerate(hits):
+            if block[1] != 'block' or i < through or abs(block[0] - boundaries[through]) > 2.5:
+                continue
+            band = hits[i - through:i + 1]
+            if (band[0][1] not in ('solid', 'edge') or any(h[1] != 'divider' for h in band[1:-1])
+                    or not all(2.9 <= b[0] - a[0] <= 4.3 for a, b in pairwise(band))):
+                continue
+            right = [h for h in hits if h[1] in ('solid', 'edge') and 1.0 <= h[0] - block[0] <= 4.3]
+            if len(right) == 1:
+                band.extend(right)
+                return [((a[0] + b[0]) / 2, b[0] - a[0]) for a, b in pairwise(band)], band
     tolerance = 1.10 if motorway else 1.25
     midpoint = (boundaries[0] + boundaries[-1]) / 2
     scales = [1.]
@@ -487,13 +524,17 @@ def smooth_sections(sections, step):
 
 def prepare(edge, pavement, markings, nwb, frame):
     length = edge['inset'][2]
+    if edge.get('roundabout'):
+        # Cross sections across the island or an entry flare are ambiguous.
+        # The runtime follows the circulating way continuously through its joins.
+        return None, 'mapped roundabout'
     if edge.get('boundary') or length < MIN_EDGE or not edge.get('openLanes'):
         return None, 'short/boundary/unknown-layout'
     a, b = axis_points(edge, frame)
     axis = unit(a, b)
     right = norm(axis)
     dist = math.dist(a, b)
-    sample_stations = stations(length, 4.5)
+    sample_stations = stations(length, 2.0 if edge.get('mappedPath') else 4.5)
     step = sample_stations[1]
     motorway = edge['kind'].startswith('motorway')
     mapped = [(point['station'], *frame.scene_to_rd(point['x'], point['z']), 0)
@@ -571,6 +612,7 @@ def prepare(edge, pavement, markings, nwb, frame):
         source += '+aerial'
     return {
         'edge': edge, 'pavement': fit_pavement, 'lanes': lanes,
+        'centers': centers if mapped else None,
         'source': source, 'confidence': 'high' if markings_used and (not motorway or matches) else 'medium',
         'sourceIds': sorted(markings_used), 'nwb': sorted(matches), 'bgt': sorted(set(source_ids)),
         'fade': [[False, bool(edge.get('surveyedStop'))] for _ in lanes],
@@ -582,6 +624,15 @@ def adjusted(candidate, lane, frame, strength=1):
     length = edge['inset'][2]
     left, right = candidate['fade'][lane]
     source = candidate['lanes'][lane]
+    # A partial fit on a bend must still follow the bend. Blending towards
+    # the end-to-end chord can put one direction in the opposing lane.
+    if strength < 1 and candidate['centers']:
+        offset, nominal_width = edge['lanes'][lane], edge['offsetWidths'][lane]
+        source = []
+        for (s, x, y, width), (center, cross) in zip(candidate['lanes'][lane], candidate['centers']):
+            mx, my = move(center, cross, offset)
+            source.append((s, blend(mx, x, strength), blend(my, y, strength), blend(nominal_width, width, strength)))
+        strength = 1
     changes = []
     # At fallback junctions, retain the exact original tangent over the last metre of the approach.
     fade = min(14, length * .38)
@@ -657,6 +708,10 @@ def cubic(ctrl, t):
 def connector_rows(move_spec, edges, lane_rows, surfaces, frame):
     aid, i, bid, j, length, old, turn, bus = move_spec
     a, b = edges[aid], edges[bid]
+    if a.get('roundabout') or b.get('roundabout'):
+        # The runtime builds both ends of this join from the circulating path
+        # and the actual approach. There is no archived join to taper back to.
+        return [], (False, False)
     if a['layer'] != b['layer'] or length < .16:
         return None
     first, second = lane_rows.get((aid, i)), lane_rows.get((bid, j))
@@ -692,10 +747,10 @@ def connector_rows(move_spec, edges, lane_rows, surfaces, frame):
 
 def fit_many(graph, surfaces, markings, evidence, frame, extended_surfaces=None):
     edges = {row['id']: row for row in graph['edges']}
-    # Fit the reviewed expansion corridor with its own pavement. The existing
-    # town fits keep their original survey and clearance rules.
+    # Use the detailed expansion survey on its own roads and both motorways.
     extended_edges = {edge['id'] for edge in edges.values()
-                      if extended_surfaces and edge.get('name') in EXTENSION_FIT_ROADS}
+                      if extended_surfaces and (edge.get('extension') or edge.get('name') in EXTENSION_FIT_ROADS
+                                                or edge['kind'].startswith('motorway'))}
     counts = Counter()
     fallbacks = []
     accepted = {}

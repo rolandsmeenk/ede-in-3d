@@ -3,6 +3,9 @@ import { EDE_SHOPS } from './ede-shops.js';
 import { edeBikeFacilities } from './ede-road-lanes.js';
 import { EDE_TURN_RESTRICTIONS } from './ede-turn-restrictions.js';
 import { EDE_MTB_ROUTES } from './ede-mtb-routes.js';
+import { getEdeRoadSurfaces } from './ede-road-surfaces.js';
+import { alignPathTracks, indexPathPaving } from './ede-path-paving.js';
+import { connectRoundaboutCrossings } from './ede-roundabout-crossings.js';
 
 const CELL = 64;
 const CONNECTOR_LIMIT = 24;
@@ -79,8 +82,10 @@ function footPoint(x, z, points) {
   return closest;
 }
 
-export function buildEdeActiveTravel(data, grade, { walkable = () => true, sidewalkAt = () => null, motorNodes = [] } = {}) {
+export function buildEdeActiveTravel(data, grade, { walkable = () => true, sidewalkAt = () => null, motorNodes = [],
+  surfaces = getEdeRoadSurfaces().surfaces, streetCrossings } = {}) {
   if (!data?.activeGraph) return null;
+  const paving = surfaces.length ? indexPathPaving(surfaces) : null;
   const { nodes, links, controls = {} } = data.activeGraph;
   const profiles = new Map(), separateFootways = new Map();
   for (const site of grade?.sites || []) {
@@ -108,8 +113,8 @@ export function buildEdeActiveTravel(data, grade, { walkable = () => true, sidew
   const destinations = [];
   const surveyedCrossings = Object.values(controls).filter(control => control.osmId);
 
-  function clear(t, inside = () => true, pad = 0.35) {
-    const n = Math.ceil(t.len);
+  function clear(t, inside = () => true, pad = 0.35, step = 1) {
+    const n = Math.ceil(t.len / step);
     for (let i = 0; i <= n; i++) {
       const x = t.ax + t.ux * t.len * i / n, z = t.az + t.uz * t.len * i / n;
       if (!inside(x, z) || !walkable(x - pad, x + pad, z - pad, z + pad, t.layer)) return false;
@@ -478,6 +483,13 @@ export function buildEdeActiveTravel(data, grade, { walkable = () => true, sidew
       }
     }
 
+    if (paving && !mountain) {
+      alignPathTracks(paving, mode === FOOT ? 'foot' : 'bikes', tracks, { trackBetween, connect, clear, motorCrossings });
+    }
+    if (mode === FOOT && streetCrossings?.length) {
+      connectRoundaboutCrossings(data.roads, streetCrossings, tracks, paving,
+        { trackBetween, endPoint, clear: t => clear(t, undefined, 0.35, 0.5), motorCrossings, connect });
+    }
     return indexTracks(tracks);
   }
   const foot = build(FOOT), tracksNearShop = [];

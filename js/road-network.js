@@ -14,6 +14,7 @@ import { CAR, VAN, BUS, MOTOR, VEHICLE_CLEARANCE, fitsRoad, tractorClosedWays, t
 import { buildEdeActiveTravel } from './ede-active-travel.js';
 import { CARGO_CLEARANCE, cargoRoadAllowed } from './ede-vehicle-mix.js';
 import { resolveEdeRoadLanes, permittedTurn, shareTurn } from './ede-road-lanes.js';
+import { fittedLanePoint, isRijkswegLaneChange } from './ede-lane-geometry.js';
 import { motorwayLanesAt } from './ede-motorway-lanes.js';
 import { EDE_TURN_RESTRICTIONS } from './ede-turn-restrictions.js';
 import { EDE_SURVEYED_APPROACHES } from './ede-surveyed-approaches.js';
@@ -61,7 +62,7 @@ const HOSPITAL_APPROACHES = {
   w1055535552: { axis: 'x', sign: 1, bands: [[null, 2, 7.0, 0.2], [-1743, 3, 9.5, 1.0],
     [-1720, 4, 12.6, 1.8]], stop: [-1669.1, 2476.0] },
 };
-function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade, signs) {
+function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade, signs, streetCrossings) {
   // 1. Spatial hash of ground footprints: curbs bound the roads, everything else also blocks pedestrians
   const hash = new Map();
   const cellKey = (ix, iz) => (ix + 512) * 1024 + iz + 512;
@@ -608,6 +609,15 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
         }
         const turnTagsAtEnd = [end === pts.length - 1 && atWayEnd(l.pts.at(-1), roadShape?.length - 2),
           start === 0 && atWayEnd(l.pts[0], 0)];
+        // At Slotlaan / Proosdijerveldweg the left turn happens at the
+        // second node. Keep its lane separate across the median, up to
+        // that node only. The same ways continue beyond the junction.
+        if ((laneRoad?.id === 'w6954697' || laneRoad?.id === 'w6954714') &&
+            !from.shape && !to.shape && Math.hypot(to.x - from.x, to.z - from.z) < 20) {
+          laneRoad = { ...laneRoad, bgtWidth: 6.7,
+            laneTags: { ...laneRoad.laneTags, lanes: '2', 'turn:lanes': 'left|through' } };
+          turnTagsAtEnd[0] = true;
+        }
         const alignment = turnTagsAtEnd[0] && survey?.bar;
         if (alignment) {
           const [[lx, lz], [rx, rz]] = [alignment[0], alignment.at(-1)];
@@ -1036,6 +1046,10 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
       if (e.from.arms.some(arm => arm.in && isMotorwayContinuation(arm.in, e))) b0 = Math.max(b0, setback);
       if (e.to.arms.some(arm => isMotorwayContinuation(e, arm.out))) b1 = Math.max(b1, setback);
     }
+    if (e.motorwayLink && e.to.shape && e.turnTagsAtEnd && e.driveLanes[0].turns?.includes('merge_to_right')) {
+      // Give the closing lane room to merge before the slip road narrows.
+      b1 = Math.max(b1, Math.min(32, e.span * 0.4));
+    }
     const keep = Math.min(10, e.span * 0.5);
     e.squeezed = false;
     if (e.general && e.span - b0 - b1 < keep) {
@@ -1075,6 +1089,9 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
   const lateral = (e, i) => e.x0 * e.rx + e.z0 * e.rz + e.lanes[i];
   const ORDER = { L: 0, S: 1, R: 2 };
   function turnAllowed(e, m, i, j) {
+    if (m.keepLane && i !== j) return false;
+    if (m.entryLane != null && j !== m.entryLane + i) return false;
+    if (m.exitStart != null && i !== m.exitStart + j) return false;
     const lane = e.driveLanes?.[i];
     if (!e.turnTagsAtEnd || !lane?.turns || (e.to.shape && e.wayId === m.to.wayId)) return true;
     const next = m.to;
@@ -1173,15 +1190,107 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
       const f = m.to;
       if (m.turn === 'L' || m.turn === 'R') {
         const preferred = m.turn === 'L' ? 0 : n - 1;
-        const destination = m.turn === 'L' ? 0 : f.lanes.length - 1;
+        // A left turn across this median must leave along the through
+        // lane, or it would feed directly into a second left turn.
+        const acrossMedian = e.wayId === 'w6954697' && f.wayId === 'w6954714' ||
+          e.wayId === 'w6954714' && f.wayId === 'w6954705' ||
+          e.wayId === 'w6954709' && f.wayId === 'w6954697';
+        const destination = m.turn === 'L' ? (acrossMedian ? 1 : 0) : f.lanes.length - 1;
         link(e, m, preferred, destination);
         for (let i = 0; i < n; i++) if (e.turnTagsAtEnd && e.driveLanes[i].turns && i !== preferred) link(e, m, i, destination + i - preferred);
       }
       else {
+        // Follow the centre arrow as the single approach fans out, and
+        // leave the outside northbound lane free for the right turn.
+        if (n === 1 && f.stopBar && (f.wayId === 'w6955197' || f.wayId === 'w23298752')) {
+          link(e, m, 0, 1);
+          continue;
+        }
+        if (e.wayId === 'w6954697' && e.turnTagsAtEnd && f.wayId === e.wayId) {
+          link(e, m, 1, 0);
+          continue;
+        }
+        // The second exit lane opens to the left of the existing one.
+        if (e.roadRef === 'A12' && n === 4 && f.lanes.length === 5 &&
+            (f.wayId === 'w497268315' || f.wayId === 'w1085149039')) {
+          for (let i = 0; i < n; i++) link(e, m, i, i === 3 ? 4 : i);
+          continue;
+        }
+        // The through lanes continue in order. Only the lanes outside
+        // the block marking can take the ramp, including two-lane exits.
+        const exitStart = n - f.lanes.length;
+        if (e.motorway && (f.motorwayLink || f.motorway && f.roadRef !== e.roadRef) &&
+            exitStart > 0 && e.moves.some(o => o.to.motorway && o.to.roadRef === e.roadRef &&
+              o.to.lanes.length === exitStart && o.cross < m.cross)) {
+          m.exitStart = exitStart;
+          for (let j = 0; j < f.lanes.length; j++) link(e, m, exitStart + j, j);
+          continue;
+        }
+        // A right-hand ramp supplies the extra lane. Comparing lateral
+        // coordinates in two different headings can select the passing
+        // lane instead, even when both through lanes already continue.
+        const through = f.roadRef === 'A30' ? 2 : 3;
+        const start = f.lanes.length - n;
+        if (f.motorway && (e.motorwayLink || e.motorway && e.roadRef !== f.roadRef) && start > 0 &&
+            e.to.arms.some(({ in: main }) => main?.motorway && main.roadRef === f.roadRef &&
+              main.lanes.length === start && main.layer === e.layer &&
+              main.dx * f.dx + main.dz * f.dz > 0.95 && e.dx * main.dz > e.dz * main.dx)) {
+          m.entryLane = start;
+          for (let i = 0; i < n; i++) link(e, m, i, start + i);
+          continue;
+        }
+        // Added and dropped auxiliary lanes are on the right. Keep the
+        // through lanes aligned even where the carriageway bends.
+        if (e.motorway && f.motorway && e.roadRef === f.roadRef &&
+            n !== f.lanes.length && (Math.min(n, f.lanes.length) >= through ||
+              f.lanes.length > n && e.to.arms.some(a => a.in?.motorwayLink && a.in.lanes.length === f.lanes.length - n))) {
+          m.keepLane = e.moves.some(o => o.to.motorwayLink || o.to.motorway && o.to.roadRef !== e.roadRef) ||
+            e.to.arms.some(a => a.in?.motorwayLink || a.in?.motorway && a.in.roadRef !== f.roadRef);
+          for (let i = 0; i < n; i++) link(e, m, i, i);
+          continue;
+        }
+        // The westbound exit 24 approach follows the lane between the
+        // blocks and the dashed line. Only the two right turns connect.
+        if (e.wayId === 'w6921153' && f.wayId === 'w659395223' && n === 1 && f.lanes.length === 4) {
+          link(e, m, 0, 2);
+          continue;
+        }
+        // At Ede-Noord another left-turn lane opens on the left. At
+        // A12 exit 24 eastbound the third lane opens on the right,
+        // then one on each side.
+        if (e.motorwayLink && f.motorwayLink && e.to.shape && f.lanes.length > n &&
+            (f.wayId === 'w1223228149' || f.wayId === 'w805585481' || f.wayId === 'w1121900830')) {
+          for (let i = 0; i < n; i++) link(e, m, i, i + (f.wayId === 'w805585481' ? 0 : 1));
+          continue;
+        }
         if (e.wayId === 'w768088866' && f.wayId === 'w6954991' && e.lanes.length === 2 && f.lanes.length === 3) {
           // Carry both exit lanes into the usable lanes of the downstream Galvanistraat approach.
           for (let i = 0; i < e.lanes.length; i++) link(e, m, i, i + 1);
           continue;
+        }
+        // Keesomstraat. Both turn pockets open at the Einsteinstraat
+        // approach. Southbound the second left-turn lane opens first.
+        if (e.wayId === 'w6954990' && f.wayId === 'w768088868' ||
+            e.wayId === 'w768088865' && f.wayId === 'w1055535551') {
+          for (let i = 0; i < n; i++) link(e, m, i, i + 1);
+          continue;
+        }
+        // On the N224 the mapped axis often moves when a turn pocket
+        // opens. Match through lanes in travel order, then let the outer
+        // lanes split or merge on the corresponding side. A short link
+        // through a median can carry the turn arrows to the second stop.
+        if (isRijkswegLaneChange(e, f)) {
+          const through = lane => !lane.turns || lane.turns.includes('through');
+          const a = e.driveLanes.findIndex(through);
+          let b = f.driveLanes.findIndex(lane => through(lane) || lane.turns.includes('merge_to_right'));
+          if (n === 1) {
+            const straight = f.driveLanes.findIndex(lane => lane.turns?.length === 1 && through(lane));
+            if (straight >= 0) b = straight;
+          }
+          if (a >= 0 && b >= 0 && (e.turnTagsAtEnd || f.turnTagsAtEnd)) {
+            for (let i = 0; i < n; i++) link(e, m, i, i + b - a);
+            continue;
+          }
         }
         let best = 0;
         let bestScore = -Infinity;
@@ -1485,7 +1594,10 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
   function connector(e, i, f, j) {
     const k = ((e.id * 16 + i) * edges.length + f.id) * 16 + j;
     let c = curves.get(k);
-    if (!c) curves.set(k, (c = makeCurve(e, i, f, j)));
+    // A turn absent from the bake can still meet a fitted lane at either
+    // end. Rebuild any cached straight-axis join from the live endpoints.
+    const mapped = !!(e.fittedLanes?.[i] || f.fittedLanes?.[j]);
+    if (!c || c.mapped !== mapped) curves.set(k, (c = makeCurve(e, i, f, j, mapped)));
     return c;
   }
 
@@ -1511,7 +1623,7 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
   const isRoadClear = (x, z, clear = 0.15) => !blockedOnStreet(x, z, clear);
   return { nodes, edges, paintEdges, connector, curvePoint, alternateBusMove, walkable, onSidewalk, isRoadClear,
     turnRestrictionState: EDE_TURN_RESTRICTIONS.step,
-    activeTravel: GEO.city === 'Ede' ? buildEdeActiveTravel(GEO.ede, grade, { walkable, sidewalkAt, motorNodes: nodes }) : null };
+    activeTravel: GEO.city === 'Ede' ? buildEdeActiveTravel(GEO.ede, grade, { walkable, sidewalkAt, motorNodes: nodes, streetCrossings }) : null };
 }
 
 // A clipped motorway is a directed route from one map edge to another. Keep
@@ -1605,15 +1717,22 @@ function largestComponent(list, next) {
 // Cubic Bézier from the end of lane i on edge e to the start of lane j on edge f: a quarter-circle-like
 // arc around the corner for turns, an S-bend for straight lane shifts. Includes an arc-length table and
 // the sharpest curvature along it (1 / tightest radius).
-function makeCurve(e, i, f, j) {
-  const x0 = e.sx + e.dx * e.len + e.rx * e.lanes[i];
-  const z0 = e.sz + e.dz * e.len + e.rz * e.lanes[i];
-  const x3 = f.sx + f.rx * f.lanes[j];
-  const z3 = f.sz + f.rz * f.lanes[j];
+function makeCurve(e, i, f, j, mapped = false) {
+  const start = mapped ? fittedLanePoint(e, i, e.len, {}) : e;
+  const end = mapped ? fittedLanePoint(f, j, 0, {}) : f;
+  const x0 = mapped ? start.x : e.sx + e.dx * e.len + e.rx * e.lanes[i];
+  const z0 = mapped ? start.z : e.sz + e.dz * e.len + e.rz * e.lanes[i];
+  const x3 = mapped ? end.x : f.sx + f.rx * f.lanes[j];
+  const z3 = mapped ? end.z : f.sz + f.rz * f.lanes[j];
   const cross = e.dx * f.dz - e.dz * f.dx;
   let k0;
   let k3;
-  if (Math.abs(cross) < 0.5) {
+  if (mapped) {
+    // Circular-arc handles relative to the chord. The original graph
+    // headings can cut across the island on a short circulating link.
+    const dot = start.dx * end.dx + start.dz * end.dz;
+    k0 = k3 = Math.hypot(x3 - x0, z3 - z0) * 2 / (3 * (1 + Math.sqrt(Math.max(0, (1 + dot) / 2))));
+  } else if (Math.abs(cross) < 0.5) {
     k0 = k3 = Math.hypot(x3 - x0, z3 - z0) / 3;
   } else {
     const t = ((x3 - x0) * f.dz - (z3 - z0) * f.dx) / cross;
@@ -1626,9 +1745,9 @@ function makeCurve(e, i, f, j) {
     k3 = Math.min(k3, reach);
   }
   const c = {
-    x0, z0, x3, z3,
-    x1: x0 + e.dx * k0, z1: z0 + e.dz * k0,
-    x2: x3 - f.dx * k3, z2: z3 - f.dz * k3,
+    x0, z0, x3, z3, mapped,
+    x1: x0 + start.dx * k0, z1: z0 + start.dz * k0,
+    x2: x3 - end.dx * k3, z2: z3 - end.dz * k3,
     lut: new Float32Array(17),
     len: 0,
     curv: 0

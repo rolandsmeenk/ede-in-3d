@@ -388,6 +388,7 @@ export function buildEdeDetail(scene, features = [], { deckProfiles, mappedLamps
   group.name = 'EdeImportedDetail';
   const batches = new Map(), stopIds = new Set(), gantryLampMounts = new Map(), colliders = [];
   const gantries = [], signSupports = [], weatherCovers = [], portalPanels = new Map(), directionalPanels = [];
+  const railProfiles = [];
   const stats = { bgt: 0, '1gis': 0, nbd: 0, municipal: 0, parcel: 0, utility: 0, osm: 0, counts: {}, unresolved: [], instances: 0, chunks: 0, triangles: 0, colliders: 0, sharedLampSupports: 0 };
   const replacements = { bag: new Set(), osm: new Set() };
   group.userData.stats = stats;
@@ -553,6 +554,8 @@ export function buildEdeDetail(scene, features = [], { deckProfiles, mappedLamps
     if (!validLine(feature.points)) return false;
     const points = lineSamples(feature, height, resolveGround);
     if (!points || points.length < 2) return false;
+    // Keep the draped centreline so fittings sit on the rendered rail, including over decks.
+    if (rail) railProfiles.push({ feature, points, height });
     const edges = strokeEdges(points, width / 2);
     if (validLine(feature.deckShoulder) && feature.deckShoulder.length === feature.points.length) {
       // The surveyed bridge edge extends past the fitted travel surface here.
@@ -1140,10 +1143,10 @@ export function buildEdeDetail(scene, features = [], { deckProfiles, mappedLamps
   group.userData.stopIds = [...stopIds];
   for (const gantry of gantries) gantry.panels = portalPanels.get(gantry.id) ?? [];
   scene.add(group);
-  return { group, colliders, stopIds, gantryLampMounts, gantries, signSupports, stats, resources, weatherCovers };
+  return { group, colliders, stopIds, gantryLampMounts, gantries, signSupports, railProfiles, stats, resources, weatherCovers };
 }
 
-export function streamParcelTiles(scene, tiles, resources, webgpu) {
+export function streamParcelTiles(scene, tiles, resources, webgpu, keepHedge) {
   if (!tiles?.length || !resources) return null;
   const group = new THREE.Group();
   group.name = 'EdeParcelTiles';
@@ -1178,7 +1181,8 @@ export function streamParcelTiles(scene, tiles, resources, webgpu) {
             row.type !== 'parcelSurface' && row.status !== 'inferred')) {
         throw new Error('invalid parcel tile');
       }
-      decoded.set(tile.id, asset.features.map(row => ({ ...row, source: 'parcel' })));
+      const features = keepHedge ? asset.features.filter(keepHedge) : asset.features;
+      decoded.set(tile.id, features.map(row => ({ ...row, source: 'parcel' })));
     } catch (error) {
       if (controller.signal.aborted) return;
       failed.add(tile.id);

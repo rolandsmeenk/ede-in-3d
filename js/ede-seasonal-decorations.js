@@ -115,7 +115,10 @@ function addFlag(hardware, cloth, [x, z, y, nx, nz], theme, scale = 1) {
 function matchTuinderslaanLamps(lamps) {
   const supports = [];
   for (const [x, z] of tuinderslaan) {
-    const lamp = lamps.find(point => !point.layer && Math.hypot(point.x - x, point.z - z) < 0.55);
+    const lamp = lamps.find(point => {
+      const source = point.sourceLamp ?? point;
+      return !point.layer && Math.hypot(source.x - x, source.z - z) < 0.55;
+    });
     if (!lamp || (lamp.height ?? 8.2) < 4.2) continue;
     const base = lamp.baseY ?? terrainHeightAt(lamp.x, lamp.z);
     // The plan describes holders, with no measured bracket height. Limit use to the mapped poles.

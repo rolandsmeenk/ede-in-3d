@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
+import { regionalTreeProfiles, estimatedTreeModel } from './ede-tree-types.js';
 import { packTreeStyle } from './tree-seasons.js';
 import { createTreeMaterial } from './tsl-materials.js';
 import { polygonBoxOverlaps } from './building-collision.js';
@@ -389,7 +390,7 @@ function coverageMips(level0, size, tiles, cutoff = 128) {
 //    droop: down, growing toward the tips), leaf cards per twig (scale, droop) and the per-tree foliage tints (sRGB).
 //    Scale 1 is a mature park tree; street trees are planted smaller.
 // =====================================================================================================================
-const SPECIES = [
+const FAMILIES = [
   { // 0: London plane: tall clear trunk and leader with heavy ascending limbs, a broad rounded crown of big leaves
     name: 'plane', tile: 0, crownRatio: 0.7,
     trunk: { r: 0.3, top: 8.6, lean: 0.04, segs: 8 },
@@ -440,6 +441,16 @@ const SPECIES = [
 // =====================================================================================================================
 // 3. SKELETON
 // =====================================================================================================================
+
+const SPECIES = regionalTreeProfiles(FAMILIES);
+const modelIndex = new Map(SPECIES.map(({ name }, i) => [name, i]));
+
+function regionalModel(family, x, z, height, width, woodland, group) {
+  const cell = woodland ? 80 : 45;
+  const stand = hashPos(Math.floor(x / cell), 2.4, Math.floor(z / cell));
+  const name = estimatedTreeModel(family, height, width, woodland, stand, hashPos(x, 6.7, z), group);
+  return modelIndex.get(name) ?? family;
+}
 
 // Unit vector `angle` off `dir`, turned `azimuth` round it
 function deflect(dir, angle, azimuth) {
@@ -753,7 +764,7 @@ function placeCards(sp, branches, lod, tileMeters, rng, crown, compact = false) 
         cards.push({ at, up, face, size: sizeAt(a.p) * R(1.35, 1.6), tile: sp.tile });
       }
     }
-  } else if (sp.name === 'conifer') {
+  } else if (sp.family === 3) {
     // Crossed foliage cards in overlapping tiers keep the tapered silhouette from every azimuth.
     const yaw = R(0, Math.PI);
     for (let i = 0; i < 6; i++) {
@@ -825,8 +836,8 @@ function buildTreeGeometries(speciesIndex, variant, tileMeters) {
         addTube(gb, b, [5, 3, 3][b.level], [2, 3, 4][b.level], aoAt, swayWeight);
       } else if (lod === 1 && b.level <= 1) {
         addTube(gb, b, 3, b.level === 0 ? 4 : 8, aoAt, swayWeight);
-      } else if (lod === 2 && (b.level === 0 || (b.level === 1 && sp.name !== 'conifer'))) {
-        const stride = sp.name === 'conifer' ? 5 : b.pts.length - 1;
+      } else if (lod === 2 && (b.level === 0 || (b.level === 1 && sp.family !== 3))) {
+        const stride = sp.family === 3 ? 5 : b.pts.length - 1;
         addTube(gb, b, 3, stride, aoAt, swayWeight);
       }
     }
@@ -952,7 +963,7 @@ function createTreeClearance(colliders) {
  * Call update(camera, { deltaMs, viewportHeight, groundHeight, renderer }) from the frame loop.
  * The benchmark can also use the original update(cameraPosition) interface in legacy mode.
  */
-function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', season = false, canopyCovers, compact = false } = {}) {
+function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', season = false, canopyCovers, compact = false, lidar, regional = false } = {}) {
   const group = new THREE.Group();
   group.name = 'Trees';
   const atlas = createLeafAtlas();
@@ -963,13 +974,15 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
   let previousLod, fadeStart;
   let qualityControl = createAutoCanopy();
   const stats = {
-    trees: 0, qualityLevel: 'legacy', visibleTrees: 0, visibleByLod: [0, 0, 0],
+    trees: 0, namedStems: 0, predictedStems: 0, byModel: {}, qualityLevel: 'legacy', visibleTrees: 0, visibleByLod: [0, 0, 0],
     visibleTriangles: 0, shadowBatches: 0, transitions: 0,
     uploadBytes: 0, uploadedCells: 0, frameUploadBytes: 0, frameUploadedCells: 0, farBatches: 0
   };
 
   // Geometries: [species][variant][lod]
-  const geos = SPECIES.map((_, s) => [0, 1].map((v) => buildTreeGeometries(s, v, atlas.tileMeters)));
+  const profiles = regional ? SPECIES : SPECIES.slice(0, FAMILIES.length);
+  const geos = profiles.map((_, s) => (s < FAMILIES.length ? [0, 1] : [0])
+    .map(v => buildTreeGeometries(s, v, atlas.tileMeters)));
   const clearOfBuildings = createTreeClearance(colliders);
   const treeBounds = geos.map((variants) => variants.map((levels) => {
     const bounds = new THREE.Box3();
@@ -997,6 +1010,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
   const crownWidth = new Float32Array(capacity);
   const keep = new Float32Array(capacity);
   const priority = new Uint8Array(capacity);
+  const generated = lidar && new Uint8Array(capacity);
 
   // Shared geometry types per species, variant and level.
   const types = [];
@@ -1014,11 +1028,13 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     types.push(type);
     return type;
   };
-  const meshIndex = SPECIES.map((sp, s) => ({
-    l0: [0, 1].map((v) => makeType(geos[s][v][0], `Trees_${sp.name}_v${v}_lod0`)),
-    l1: [0, 1].map((v) => makeType(geos[s][v][1], `Trees_${sp.name}_v${v}_lod1`)),
-    l2: [0, 1].map((v) => makeType(geos[s][v][2], `Trees_${sp.name}_v${v}_lod2`))
-  }));
+  const meshIndex = [];
+  for (const [s, sp] of profiles.entries()) {
+    const level = lod => geos[s].map((levels, v) => makeType(levels[lod], `Trees_${sp.name}_v${v}_lod${lod}`));
+    // At long range all profiles use the original five silhouette families. The instance
+    // transform independently normalises each LOD to the same crown width and tree height.
+    meshIndex.push({ l0: level(0), l1: level(1), l2: meshIndex[sp.family]?.l2 ?? level(2) });
+  }
   const cells = new Map();
   const meshes = [];
   const counts = [];
@@ -1026,11 +1042,16 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
   sites.forEach((t) => {
-    const sp = Math.min(SPECIES.length - 1, Math.max(0, t.species || 0));
+    const family = Math.min(FAMILIES.length - 1, Math.max(0, t.species || 0));
+    const named = regional && !t.priority ? modelIndex.get(t.model) : undefined;
+    const estimate = regional && !t.priority && (t.generatedWoodland || hasMeasuredHeight(t));
+    const predicted = regional && !t.priority ? modelIndex.get(t.aiModel) : undefined;
+    const sp = named ?? predicted ?? (estimate ? regionalModel(family, t.x, t.z, t.height, t.crownWidth, t.generatedWoodland, t.recordedGroup) : family);
+    const profile = SPECIES[sp];
     const r1 = hashPos(t.x, 1.3, t.z);
     const r2 = hashPos(t.z, 7.1, t.x);
     const r3 = hashPos(t.x + t.z, 3.3, 0.7);
-    const variant = hashPos(t.x, 5.9, t.z) < 0.5 ? 0 : 1;
+    const variant = sp >= FAMILIES.length || hashPos(t.x, 5.9, t.z) < 0.5 ? 0 : 1;
     const groundY = t.y || 0;
     const sized = hasMeasuredHeight(t);
     const s = (t.scale ?? 1) * (0.9 + r1 * 0.2);
@@ -1058,11 +1079,15 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     plantedSites.add(t);
     dummy.matrix.toArray(mats, i * 16);
     tint.setHex(SPECIES[sp].tints[Math.floor(r3 * 2.999)]).multiplyScalar(0.82 + r1 * 0.36);
-    // The Scots pine geometry shares the existing conifer bark and evergreen shader style.
-    const styleSpecies = sp === 4 ? 3 : sp;
-    data.set([tint.r, tint.g, tint.b, season ? packTreeStyle(styleSpecies, r2, t.seasonGroup) : styleSpecies + r2 * 0.999], i * 4);
+    stats.byModel[profile.name] = (stats.byModel[profile.name] ?? 0) + 1;
+    if (named !== undefined) stats.namedStems++;
+    else if (predicted !== undefined) stats.predictedStems++;
+    const style = profile.style;
+    const seasonGroup = t.recordedGroup ?? (estimate || named !== undefined ? profile.season : t.seasonGroup);
+    data.set([tint.r, tint.g, tint.b, season ? packTreeStyle(style, r2, seasonGroup) : style + r2 * 0.999], i * 4);
     keep[i] = hashPos(t.x, 11.1, t.z);
     priority[i] = Number(Boolean(t.priority));
+    if (generated) generated[i] = Number(Boolean(t.generatedWoodland));
     px[i] = t.x;
     py[i] = groundY + (sized ? t.height * 0.5 : 6 * s);
     pz[i] = t.z;
@@ -1247,14 +1272,14 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     group.add(farGroup);
   }
 
-  function farBatchMesh({ type, name, capacity }) {
-    const mesh = batchMesh(type, name, capacity, adaptiveFarMaterial);
+  function sharedBatchMesh({ type, name, capacity }, material = adaptiveFarMaterial) {
+    const mesh = batchMesh(type, name, capacity, material);
     mesh.geometry.setAttribute('aTreeFade', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1));
     const reference = type.meshes[0];
-    if (reference.instanceMatrix.isStorageInstancedBufferAttribute) {
+    if (reference?.instanceMatrix.isStorageInstancedBufferAttribute) {
       mesh.instanceMatrix = new THREE.StorageInstancedBufferAttribute(mesh.instanceMatrix.array, 16);
     }
-    mesh.userData.sharesPipelineWith = reference.userData.sharesPipelineWith ?? reference;
+    if (reference) mesh.userData.sharesPipelineWith = reference.userData.sharesPipelineWith ?? reference;
     mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
     farGroup.add(mesh);
     return mesh;
@@ -1311,7 +1336,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
         (fadePending ? batch.capacity * Float32Array.BYTES_PER_ELEMENT : 0);
       // Leave the fine batches visible if the compacted upload must wait.
       if (stats.frameUploadBytes + bytes > uploadBudget) continue;
-      const mesh = batch.mesh ??= farBatchMesh(batch);
+      const mesh = batch.mesh ??= sharedBatchMesh(batch);
       const { aTreeData, aTreeFade } = mesh.geometry.attributes;
       let offset = 0;
       for (const mi of sources) {
@@ -1337,7 +1362,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     const count = counts[mi]++;
     const dst = mesh.instanceMatrix.array, srcOff = i * 16, dstOff = count * 16;
     for (let j = 0; j < 16; j++) dst[dstOff + j] = mats[srcOff + j];
-    if (hasHeight[i] || adaptive) {
+    if (hasHeight[i] || adaptive || regional) {
       const near = meshes[meshOf[i * 3]].type;
       const width = type.inverseWidth / (hasHeight[i] ? 1 : near.inverseWidth);
       const height = type.inverseHeight / (hasHeight[i] ? 1 : near.inverseHeight);
@@ -1412,6 +1437,11 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     }
     stats.farBatches = 0;
     if (mode !== 'legacy') {
+      for (const [type, mesh] of lidarBatches) {
+        visibleByLod[type.lod] += mesh.count;
+        triangles += mesh.count * type.triangles;
+        if (mesh.visible && mesh.castShadow) shadowBatches++;
+      }
       for (const batch of pooledBatches) {
         if (!batch.mesh?.visible) continue;
         stats.farBatches++;
@@ -1577,6 +1607,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     const dx = px[i] - x, dy = py[i] - y, dz = pz[i] - z;
     const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const pixels = focal * crownWidth[i] / Math.max(1, distance);
+    if (generated?.[i] && distance < 520 && lidar.covers(px[i], pz[i])) return 255;
     const prior = lod[i];
     const range = maxRange(tier[i], above, profile);
     // Spread the distant cutoff over a deterministic band rather than dropping an entire ring at once.
@@ -1618,6 +1649,65 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     }
   }
 
+  // A fixed set of batches for streamed crowns. Reuse the existing shapes, seasons and shadow materials.
+  const lidarBatches = new Map();
+  // Some landmark plantings (e.g. Nieuw Reemst) exist only at runtime.
+  const protectedTrees = lidar && sites.filter(tree => tree.priority);
+  let lidarRevision = -1;
+  function clearStem(x, y, z, height) {
+    for (const tree of protectedTrees) {
+      if ((tree.x - x) ** 2 + (tree.z - z) ** 2 < Math.max(3.5, (tree.crownWidth ?? 0) * 0.5) ** 2) return false;
+    }
+    worldBounds.min.set(x - 0.25, y, z - 0.25);
+    worldBounds.max.set(x + 0.25, y + height, z + 0.25);
+    return clearOfBuildings(worldBounds);
+  }
+
+  function updateLidar(position, looking, cosine, profile) {
+    for (const mesh of lidarBatches.values()) mesh.count = 0;
+    lidar.visit(position, looking ? direction : null, cosine, profile.density, clearStem,
+      (x, y, z, height, width, family, distance, model) => {
+        if (distance > 120 && canopyCovers?.(x, z)) return;
+        const level = distance < 32 * profile.reach ? 0 : distance < 105 * profile.reach ? 1 : 2;
+        const sp = regional ? modelIndex.get(model) ?? regionalModel(family, x, z, height, width, true) : family;
+        const mi = meshIndex[sp];
+        const type = (level === 0 ? mi.l0 : level === 1 ? mi.l1 : mi.l2)[0];
+        let mesh = lidarBatches.get(type);
+        if (!mesh) {
+          const capacity = [256, 1500, 10000][level];
+          mesh = sharedBatchMesh({ type, name: `AHN6_${type.name}`, capacity },
+            level === 2 ? adaptiveFarMaterial : adaptiveMaterial);
+          mesh.castShadow = level < 2;
+          lidarBatches.set(type, mesh);
+        }
+        if (mesh.count === mesh.instanceMatrix.count) return false;
+        const random = hashPos(x, 7.1, z);
+        const scaleY = height * type.inverseHeight;
+        dummy.position.set(x, y - 0.05 - type.geo.boundingBox.min.y * scaleY, z);
+        dummy.rotation.set(0, random * Math.PI * 2, 0);
+        dummy.scale.set(width * type.inverseWidth, scaleY, width * type.inverseWidth);
+        dummy.updateMatrix();
+        dummy.matrix.toArray(mesh.instanceMatrix.array, mesh.count * 16);
+        tint.setHex(SPECIES[sp].tints[Math.floor(random * 2.999)]).multiplyScalar(0.82 + hashPos(x, 1.3, z) * 0.36);
+        const style = SPECIES[sp].style;
+        const attr = mesh.geometry.attributes.aTreeData.array;
+        const offset = mesh.count++ * 4;
+        attr[offset] = tint.r;
+        attr[offset + 1] = tint.g;
+        attr[offset + 2] = tint.b;
+        attr[offset + 3] = season ? packTreeStyle(style, random, SPECIES[sp].season) : style + random * 0.999;
+        return true;
+      });
+    for (const [type, mesh] of lidarBatches) {
+      mesh.visible = mesh.count > 0;
+      if (!mesh.visible) continue;
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius += type.windPadding;
+      syncAttribute(mesh.instanceMatrix, mesh.count, false);
+      syncAttribute(mesh.geometry.attributes.aTreeData, mesh.count, false);
+    }
+  }
+
   function updateAdaptive(view, options) {
     const position = view.position ?? view;
     const deltaMs = options.deltaMs ?? 16.67;
@@ -1655,7 +1745,9 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     const aheadAbove = smooth(23, 94, agl + Math.max(0, travel.y));
     const climbing = aheadAbove - above > 0.04;
     const canopyRevision = options.canopyRevision ?? 0;
-    if (jump || clock - planAt > 0.24 && (canopyRevision !== lastCanopyRevision || position.distanceToSquared(plannedPosition) > 16 ||
+    const nextLidarRevision = lidar?.update(x, z);
+    const refreshTrees = lidar && (nextLidarRevision !== lidarRevision || looking && direction.dot(plannedDirection) < 0.9);
+    if (jump || refreshTrees || clock - planAt > 0.24 && (canopyRevision !== lastCanopyRevision || position.distanceToSquared(plannedPosition) > 16 ||
         direction.dot(plannedDirection) < 0.98 && looking || Math.abs(focal - plannedPixelScale) > 5 ||
         Math.abs(agl - plannedAgl) > 3) || lastCameraLevel !== stats.qualityLevel) {
       plan++;
@@ -1666,6 +1758,10 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
       plannedAgl = agl;
       lastCameraLevel = stats.qualityLevel;
       lastCanopyRevision = canopyRevision;
+      if (lidar) {
+        lidarRevision = nextLidarRevision;
+        updateLidar(position, looking, cosHalfAngle, profile);
+      }
     }
 
     uploadContext = options.renderer?.backend?.isWebGPUBackend && options.renderer._attributes?.update

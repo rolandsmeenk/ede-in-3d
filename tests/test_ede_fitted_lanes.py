@@ -18,6 +18,30 @@ sys.path.pop(0)
 
 
 class EdeFittedLanesTest(unittest.TestCase):
+    def test_taper_keeps_through_lanes_between_the_surveyed_stripes(self):
+        edge = {'ref': 'A30', 'laneDefinition': {'lanes': [{'offset': x, 'width': 3.6}
+                                                          for x in (-1.8, 1.8, 5.4)]}}
+        hits = [(-3.6, 'solid', 'left', '1gis'), (0, 'divider', 'middle', '1gis'),
+                (3.8, 'block', 'exit', '1gis'), (5.4, 'solid', 'right', '1gis')]
+        fitted, matched = BAKER['marking_fit'](edge, hits, True)
+        self.assertEqual(matched, hits)
+        for (center, _), expected in zip(fitted, (-1.8, 1.9, 4.6)):
+            self.assertAlmostEqual(center, expected)
+
+    def test_slip_road_stays_on_the_right_of_the_paired_edge_lines(self):
+        edge = {'kind': 'motorway_link', 'laneDefinition': {'lanes': [{'offset': 0, 'width': 3.6}]}}
+        hits = [(-2.2, 'divider', 'through', '1gis'), (1.37, 'solid', 'main', '1gis'),
+                (1.58, 'solid', 'left', '1gis'), (5.13, 'solid', 'right', '1gis')]
+        fitted, matched = BAKER['marking_fit'](edge, hits, True)
+        self.assertEqual(matched, hits[2:])
+        self.assertAlmostEqual(fitted[0][0], 3.355)
+        edge['mergesRight'] = True
+        closing = [(-3.3, 'solid', 'left', '1gis'), (0, 'divider', 'closing', '1gis'),
+                   (3.4, 'solid', 'right', '1gis')]
+        fitted, matched = BAKER['marking_fit'](edge, closing, True)
+        self.assertEqual(matched, closing[1:])
+        self.assertAlmostEqual(fitted[0][0], 1.7)
+
     def test_aerial_boundaries_can_widen_a_four_lane_approach(self):
         edge = {'laneDefinition': {'lanes': [{'offset': offset, 'width': 2.45}
                                              for offset in (-3.675, -1.225, 1.225, 3.675)]}}

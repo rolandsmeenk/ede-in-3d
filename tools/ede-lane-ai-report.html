@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="nl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ede · Controle rijstroken</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui;color:#162e35;background:#f2f5f4;margin:0}
+main{max-width:1320px;margin:auto;padding:2.5vw}h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.03em}
+header{color:#165c55;font-weight:650;letter-spacing:2px;font-size:12px}article,aside{background:white;border:1px solid #d5dfdf;border-radius:12px;overflow:hidden}
+section{display:grid;grid-template-columns: minmax(320px, .75fr) 1.4fr;gap:18px;margin:18px 0}
+#rows{overflow:auto;max-height:68vh}nav,aside{padding:16px}nav{display:flex;flex-wrap:wrap;gap:8px}input,select{padding:8px;min-width:0;font:inherit;border:1px solid #adbcbd;border-radius:6px;max-width:100%;flex:auto;background:white;color:inherit}
+button{color:inherit;border:0;border-top:1px solid #dfebea;font:inherit;background:white;width:100%;padding:10px 16px;text-align:left;cursor:pointer}
+button[aria-current=true],button:hover{background:#e2f4ef}button[aria-current=true]{box-shadow:inset 4px 0 #087767}
+small{display:block;color:#546a71;font-size:13px;overflow-wrap:anywhere}b{float:right;color:#096a5c;font-variant-numeric:tabular-nums}
+#map{display:block;background:#16252a;border-radius:8px;margin:10px 0;width:100%;height:min(50vh,490px)}
+#legend{display:flex;gap:20px;flex-wrap:wrap}label{cursor:pointer}i{display:inline-block;width:25px;border:2px solid #ff804f;vertical-align:middle;margin:0 .4em}i.new{border-color:#00bda8}
+footer,a{color:#455d63}footer{font-size:14px}#summary{font-size:17px;font-weight:500}
+@media(max-width:800px){section{display:flex;flex-direction:column}#rows{max-height:24vh}main{padding:14px}#map{height:42vh}}
+</style>
+<main>
+<header>GEMEENTE EDE &nbsp; / &nbsp; PDOK 2026</header>
+<h1>Rijstroken voor en na correctie</h1>
+<p id="summary"></p>
+<p id="compare"></p>
+<section><article>
+<nav><input id="find" type="search" placeholder="Zoek op straat of wegnr." aria-label="Zoek op straat of wegnummer">
+<select id="filter" aria-label="Selectie"><option value="all">Alle rijstrookdelen</option><option value="changed">Aangepast</option>
+<option value="unchanged">Ongewijzigd</option><option value="clear">Melding opgelost door AI</option><option value="open">Nog een BGT-melding</option></select></nav>
+<div id="rows"></div>
+</article><aside>
+<h2 id="title"></h2>
+<p id="reason"></p>
+<div id="legend"><label><input id="old" type="checkbox" checked><i></i>Voor</label>
+<label><input id="new" type="checkbox" checked><i class="new"></i>Na</label></div>
+<div id="view"></div>
+<p id="detail"></p>
+<small id="id"></small>
+</aside></section>
+<footer>
+<p>De score schat hoe waarschijnlijk het is dat minimaal 90% van de meetpunten op een BGT-rijbaan valt. De schatting is gekalibreerd op wegen met bekende BGT-dekking en zijdelings verschoven proeflijnen. Bij ontbrekende BGT is de score een indicatie. Ook na een lokale verbetering kan de hele lijn een lage score houden.</p>
+<p id="validation"></p>
+<p>De luchtfoto’s zijn alleen bij de gewijzigde delen opgenomen. De lijnen tonen het midden van de gesimuleerde rijstrook. De BGT-controle meet het wegvlak en kan meldingen blijven geven waar gegevens ontbreken.</p>
+<a href="https://www.pdok.nl/-/hoge-resolutie-luchtfoto-2026-nu-beschikbaar-bij-pdok">Luchtfoto’s © Beeldmateriaal Nederland via PDOK, 2026</a> ·
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · BGT via PDOK · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>
+</footer></main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const fmt=x=>(100*x).toFixed(1).replace('.',',')+'%';
+const {review,audit,corrected,metadata}=data;
+const changed=r=>r.reason==='corrected', cleared=r=>changed(r)&&r.before.flags.length&&!r.after.flags.length;
+const name=r=>r.road||'Weg zonder naam';
+const labels={'protected-or-complex':'Beschermde of complexe geometrie',bend:'Te scherpe bocht','opposing-lane':'Te weinig ruimte voor de tegenligger',short:'Te kort voor een vloeiende overgang','no-stable-profile':'Geen stabiel dwarsprofiel','no-gain':'Geen aantoonbare verbetering','low-confidence':'Onvoldoende aanwijzingen voor verplaatsing','non-motor':'Conflict met ander weggebruik','outside-range':'Te grote verplaatsing','short-change':'Te weinig meetpunten','poor-visibility':'Onvoldoende zicht','lost-motor':'Verlies van bestaande BGT-dekking',divider:'Gescheiden rijbanen','photo+bgt':'Luchtfoto en BGT','photo+osm':'Luchtfoto en OSM-weg','photo':'Luchtfoto met hoge score'};
+const reason=r=>changed(r)?labels[r.after.evidence]:labels[r.reason]||r.reason;
+$('summary').textContent=review.length+' beoordeeld · '+data.counts.corrected+' aangepast · '+review.filter(cleared).length+' unieke BGT-meldingen opgelost door de correctie';
+$('compare').textContent='Gemiddelde score op de aangepaste delen '+fmt(corrected.before.meanScore)+' → '+fmt(corrected.after.meanScore)+'. Unieke BGT-meldingen vóór en na de AI-stap '+audit.before.unique+' → '+audit.after.unique+'.';
+const group=metadata.test.bands.find(b=>b.min===.9);
+$('validation').textContent='Op '+metadata.test.controlSections+' aparte controletrajecten zijn '+metadata.test.probes+' proeflijnen getoetst. Van de '+group.count+' met een score vanaf 90% voldeed '+fmt(group.actual)+' aan de dekkingseis. De proeflijnen op één traject hangen onderling samen.';
+const sorted=review.slice().sort((a,b)=>changed(b)-changed(a)||Number(cleared(b))-Number(cleared(a))||b.after.score-a.after.score||name(a).localeCompare(name(b),'nl'));
+let active;
+function draw(r) {
+  const line=changed(r)&&data.map.lines[r.key];
+  $('legend').style.display=line?'flex':'none';
+  $('view').replaceChildren();
+  if(!line)return;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.id='map';
+  svg.setAttribute('viewBox',[0,0,line.width,line.height].join(' '));
+  function element(tag,attrs){
+    const el=document.createElementNS(svg.namespaceURI,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    svg.append(el);
+  }
+  for(const [tile,x,y] of line.tiles)element('image',{x,y,width:data.map.side,height:data.map.side,href:'data:image/jpeg;base64,'+data.map.images[tile]});
+  for(const [id,points,color] of [['old',line.before,'#ff804f'],['new',line.after,'#15ffe0']]){
+    if(!$(id).checked)continue;
+    const attrs={points:points.map(p=>p.join(',')).join(' '),fill:'none','stroke-linejoin':'round','stroke-linecap':'round','vector-effect':'non-scaling-stroke'};
+    for(const [stroke,w] of [['#10222b',5],[color,3]])element('polyline',{...attrs,stroke,'stroke-width':w});
+  }
+  $('view').append(svg);
+}
+function pick(r,button){
+  active=r;
+  document.querySelectorAll('button[aria-current]').forEach(b=>b.removeAttribute('aria-current'));
+  button.setAttribute('aria-current','true');
+  $('title').textContent=name(r)+' · '+fmt(r.before.score)+' → '+fmt(r.after.score);
+  $('reason').textContent=(changed(r)?'Aangepast · ':'Ongewijzigd · ')+reason(r);
+  $('detail').textContent='Meetpunten op BGT-rijbaan '+r.before.motor+' → '+r.after.motor+' van '+r.after.samples+'. '+(changed(r)?'Grootste verplaatsing '+r.after.maxShift.toFixed(2).replace('.',',')+' m. ':'')+(r.after.flags.length?r.after.flags.map(f=>f.startsWith('no ')?'Geen BGT-rijbaan in de buurt':'Naast BGT-rijbaan').join(' · '):r.before.flags.length?'BGT-melding opgelost.':'Al opgelost vóór de AI-stap.');
+  $('id').textContent=r.key+' · rijstrook '+(r.lane+1);
+  draw(r);
+}
+function list(){
+  const q=$('find').value.toLowerCase(), f=$('filter').value;
+  const result=sorted.filter(r=>(name(r)+' '+r.key).toLowerCase().includes(q)&&
+    (f==='all'||f==='changed'&&changed(r)||f==='unchanged'&&!changed(r)||f==='clear'&&cleared(r)||f==='open'&&r.after.flags.length));
+  $('rows').replaceChildren();
+  $('rows').scrollTop=0;
+  document.querySelector('aside').hidden=!result.length;
+  if(!result.length){$('rows').textContent='Geen resultaten';return}
+  for(const r of result){
+    const b=document.createElement('button'), score=document.createElement('b'), tag=document.createElement('small');
+    score.textContent=fmt(r.after.score);tag.textContent=(changed(r)?'Aangepast · ':'')+reason(r);
+    b.append(score,name(r),tag); b.onclick=()=>pick(r,b);$('rows').append(b);
+  }
+  pick(result[0],$('rows').firstChild);
+}
+$('find').oninput=list;$('filter').onchange=list;
+$('old').onchange=$('new').onchange=()=>draw(active);
+list();
+</script></html>

@@ -44,6 +44,32 @@ export function decodeEdeTrees(buffer) {
   return trees;
 }
 
+// Coordinates use the same 20 cm grid as EDT4. Look up before a visual verge correction.
+export function decodeEdeTreeTypes(asset) {
+  const invalid = () => new Error('Invalid Ede tree type inventory');
+  if (asset?.version !== 1 || !asset.groups || Array.isArray(asset.groups)) throw invalid();
+  const names = new Map();
+  for (const [name, values] of Object.entries(asset.groups)) {
+    if (!Array.isArray(values) || values.length % 2 || !values.every(Number.isSafeInteger)) throw invalid();
+    for (let i = 0; i < values.length; i += 2) {
+      const key = `${values[i] / 5}/${values[i + 1] / 5}`;
+      if (names.has(key)) throw invalid();
+      names.set(key, name);
+    }
+  }
+  return names;
+}
+
+export async function loadEdeTreeTypes() {
+  const response = await fetch(new URL('../assets/ede-tree-types.json.gz?v=1', import.meta.url));
+  if (!response.ok) throw new Error(`Ede tree types request failed: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const body = new Response(bytes);
+  const json = bytes[0] === 31 && bytes[1] === 139
+    ? new Response(body.body.pipeThrough(new DecompressionStream('gzip'))) : body;
+  return decodeEdeTreeTypes(await json.json());
+}
+
 export async function loadEdeTrees(inventory = 'expanded') {
   async function read(asset) {
     const response = await fetch(new URL(asset, import.meta.url));

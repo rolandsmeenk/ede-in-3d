@@ -571,7 +571,7 @@ export function bakeTile(...args) {
 }
 
 function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, yearTables, roofProfileData,
-  project, limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables) {
+  project, limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables) {
   const geometries = [];
   const useAerial = getAerialColors();
   mappedRoofs ??= mappedRoofIndex();
@@ -585,6 +585,7 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
     for (const o of meshes) {
       const facadeFeatures = tables && meshBagFacadeFeatures(gltf, o, tables);
       const houseUnits = houseUnitTables && meshBagFacadeFeatures(gltf, o, houseUnitTables);
+      const yardRoles = yardTables && meshBagFacadeFeatures(gltf, o, yardTables);
       const roofSurveys = roofSurveyTables && meshBagFacadeFeatures(gltf, o, roofSurveyTables);
       const years = yearTables?.length ? meshBagFacadeFeatures(gltf, o, yearTables) : null;
       const meshBases = bases?.byMesh.get(o);
@@ -636,11 +637,12 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         const sharedAccess = registered && (!registered.length || !source && height > 12);
         const units = sharedAccess ? [{ x, z, shared: true }] : privateUnits;
         const kind = registered && (!source?.kind || source.kind === 'yes') ? 'residential' : source?.kind;
-        const style = edeFacadeAt(x, z, height, year, kind, source?.bagUse ?? (registered ? 'home' : undefined));
+        const yardRole = !registered && yardRoles?.get(seed);
+        const style = edeFacadeAt(x, z, height, year, kind, source?.bagUse ?? (registered ? 'home' : undefined), yardRole);
         if (style?.layout) facades.set(seed, { x, z, layout: style.layout, pattern: style.pattern ?? 0,
           units, upperVertices: units?.length ? [] : null, surveys: facadeFeatures?.get(seed), footprint,
           road: !units?.length && style.pattern && footprint ? nearestEdeRoad(x, z, 35, undefined, 0) : null,
-          windowKey: windowLightKey(footprint?.source, x, z),
+          windowKey: windowLightKey(footprint?.source, x, z, yardRole),
           rgb: c.setHex(style.color).toArray(), planes: new Map() });
         if (style?.roofColor) roofColors.set(seed, c.setHex(style.roofColor).toArray());
         const roofProfile = edeRoofProfileAt(roofProfileData, {
@@ -921,12 +923,13 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
       throw new Error('Surveyed BAG building identifiers are missing. Keep the corrected OSM fallback.');
     }
     const exclusions = excluded.size ? await readBagFacadeFeatures(gltf, excluded) : null;
-    const [years, houseUnitTables] = await Promise.all([
+    const [years, houseUnitTables, yardTables] = await Promise.all([
       readBagBuildYears(gltf).catch(() => []),
       GEO.ede.houseUnitsByPand?.size ? readBagFacadeFeatures(gltf, GEO.ede.houseUnitsByPand).catch(error => {
         console.warn('[house doors] BAG residential identifiers unavailable:', error.message);
         return null;
       }) : null,
+      GEO.ede.yards?.byBag.size ? readBagFacadeFeatures(gltf, GEO.ede.yards.byBag).catch(() => null) : null,
     ]);
     const matrix = gltfToEcefMatrix(tile.transform);
     const { min, max } = tile.bounds;
@@ -964,7 +967,7 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
     }
     const work = bakeTileChunks(gltf, matrix, atlas ? features : null, atlas, bases, exclusions, years, roofProfileData,
       projectBagVertex,
-      limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables);
+      limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables);
     const geometries = pacing ? await finishBagWorkIncrementally(work, stillWanted, pacing) : finishBagWork(work);
     if (!geometries) {
       disposeFacadeAtlas(atlas);

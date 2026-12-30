@@ -77,14 +77,14 @@ const HOME_KINDS = new Set(['house', 'apartments', 'detached', 'semidetached_hou
   'residential', 'bungalow', 'dormitory', 'farm']);
 const FLAT_STYLES = { veldhuizen: 'veldhuizenFlats', edeZuid: 'edeZuidFlats', rietkampen: 'rietkampenFlats' };
 
-export function edeFacadeAt(x, z, height, year, kind, bagUse) {
+export function edeFacadeAt(x, z, height, year, kind, bagUse, yardRole) {
   const region = regions.find(({ bounds: [minX, minZ, maxX, maxZ], polygon }) =>
     x >= minX && z >= minZ && x <= maxX && z <= maxZ && pointInPoly(polygon, x, z));
   const district = region?.district;
   const alternate = region?.alternate ?? streetPaletteIndex(x, z);
   const knownUse = bagUse && bagUse !== 'unknown';
   const housing = knownUse ? bagUse === 'home' || bagUse === 'mixed' : !kind || kind === 'yes' || HOME_KINDS.has(kind);
-  const plain = PLAIN_WALL_KINDS.has(kind) || height < 4 && (!kind || kind === 'yes');
+  const plain = yardRole === 'stal' || PLAIN_WALL_KINDS.has(kind) || height < 4 && (!kind || kind === 'yes');
   const apartments = height >= 14 && (!kind || ['yes', 'apartments', 'residential'].includes(kind));
   const family = apartments && FLAT_STYLES[district] || district;
   // The Stationsweg prototype represents older villas. Later apartments in the same wijk use period materials.

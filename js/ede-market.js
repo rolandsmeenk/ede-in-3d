@@ -25,7 +25,7 @@ const spacing = 4.55;
 const turn = 2 * Math.PI;
 const ground = (_, x, z) => terrainHeightAt(x, z) + 0.035;
 
-function frame(x, z, yaw) {
+export function frame(x, z, yaw) {
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   return {
     toWorld: (u, v) => [x + cs * u + sn * v, z - sn * u + cs * v],
@@ -33,11 +33,11 @@ function frame(x, z, yaw) {
   };
 }
 
-function block(batch, w, h, d, x, y, z, color) {
+export function block(batch, w, h, d, x, y, z, color) {
   batch.solid(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 }
 
-function collider(frame, u, v, hx, hz, minY, maxY, isRoofVisible) {
+export function collider(frame, u, v, hx, hz, minY, maxY, isRoofVisible) {
   const [cx, cz] = frame.toWorld(u, v), { cs, sn } = frame;
   const dx = Math.abs(cs) * hx + Math.abs(sn) * hz;
   const dz = Math.abs(sn) * hx + Math.abs(cs) * hz;
@@ -45,7 +45,7 @@ function collider(frame, u, v, hx, hz, minY, maxY, isRoofVisible) {
     kind: 'market', obb: { cx, cz, cs, sn, hx, hz }, isRoofVisible };
 }
 
-function stallModel({ canvas, boards, items, round, flowers }) {
+export function stallModel({ canvas, boards, items, round, flowers }) {
   const b = new CivicBatch();
   const steel = 0x716d64, pale = 0xe2dbca;
   for (const x of [-1.81, 1.81]) {

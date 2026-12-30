@@ -21,6 +21,8 @@ from ede_gis import Frame, SCENE_NAP_ORIGIN, source_crs
 from ede_map import ROOT, load_playable_boundary, load_playable_scene
 from ede_motorway_infrastructure import points, project, read_json, segments, snap, write_json
 from ede_traffic_geometry import Segment, SegmentIndex
+from ede_signal_optics import apply_optics, OPTICS
+from ede_vri import apply_vri
 
 BGT = 'https://api.pdok.nl/lv/bgt/ogc/v1/collections/paal/items'
 RWS = 'https://geo.rijkswaterstaat.nl/arcgis/rest/services/GDR/geografische_areaalregistratie/MapServer'
@@ -489,6 +491,7 @@ def bake(documents, scene, boundary, frame, day):
             head['support'] = index
             if head['source'] in LEFT_ARROW_HEADS:
                 head['arrow'] = 'left'
+                head['photoArrow'] = 'left'
             heads.append(head)
         if len(selected) < len(candidates):
             rejected['headDoesNotMeetBeam'] += len(candidates) - len(selected)
@@ -536,7 +539,8 @@ def bake(documents, scene, boundary, frame, day):
                    'years': [2025, 2026], 'licence': 'CC BY',
                    'attribution': 'Beeldmateriaal.nl via PDOK'},
     }
-    return {'version': 1, 'date': day, 'sources': sources, 'heads': heads, 'supports': supports, 'counts': counts}
+    apply_optics(heads, read_json(OPTICS))
+    return apply_vri({'version': 1, 'date': day, 'sources': sources, 'heads': heads, 'supports': supports, 'counts': counts})
 
 
 def main():

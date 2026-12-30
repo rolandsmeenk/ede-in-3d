@@ -53,9 +53,25 @@ At street level the camera draws up to 650 m in the compact profile, increasing 
 
 Append `?debug=1` and choose **Debug → Traffic lanes** to see the motor traffic graph near the camera. `?laneDebug=on` opens the game with the overlay enabled. Arrows show the travel direction, thin lines show junction connections, cyan marks fitted paths, amber marks fallback paths, and purple marks paths used only by scheduled buses.
 
+Amber includes lane centres inferred from BGT road boundaries. Multiple arrows can share a lane until a turn pocket opens. Use `?laneDebug=on&laneFits=on` to include the full fitted lane data and BGT corrections even in compact graphics mode.
+
+Amber paths can follow mapped bends and roundabouts even when the offline fit lacks enough evidence for vehicle clearance. Run `node tools/audit-ede-lane-alignment.mjs --debug-only` to check the overlay lanes against the shipped pavement and stripes. Omit `--debug-only` to include unused lanes. Add `--all` for every flagged section, including its road key and lane index.
+
+Use `--report lane-review.json` to save the flags and the main surface found at the affected samples. Add `--before-repairs` to compare with the first BGT fitting pass. A missing motor surface can coincide with a rendered OpenStreetMap road or a mapped driveway.
+
+The **Debug** menu also has three independent route overlays. **Walking paths** are turquoise (`?walkDebug=on`), **Cycling paths** are blue (`?bikeDebug=on`), and **Mountain bike routes** are lime (`?mtbDebug=on`). To show all three alongside traffic lanes, use `?laneDebug=on&walkDebug=on&bikeDebug=on&mtbDebug=on`. Start the query with one `?` and separate options with `&`. The layers draw the route graph near the camera. Mountain bike routes only appear near signed trails and their connections.
+
+Arrows show permitted directions on longer segments. Gold marks crossings and violet marks connections between paths. A red diamond marks a reachable endpoint with no onward route in that network. It can indicate a genuine dead end or a gap in the map. Toggle layers individually to check which network stops at a shared crossing.
+
+Choose **Debug → BGT paving** to compare paths with the ground-level survey. Green shows footpaths, blue shows cycle paths, brown shows carriageways, yellow shows islands and purple shows parking and driveways. Pink highlights walking or cycling segments on another mapped surface. Some are shared paths. Crossings, connectors and on-road bike lanes on carriageways keep their usual colors.
+
+**View Rembrandtlaan** opens an overhead view of the Frans Halslaan roundabout with BGT, walking and cycling enabled. To compare all three layers at your current position, use `?bgtDebug=on&walkDebug=on&bikeDebug=on`. The overlay uses the paving available in your graphics profile.
+
 Open [traffic controls on localhost](http://localhost:8000/?trafficDebug=on) or choose **Debug → Traffic controls** with `?debug=1`. Choose **View Keesomstraat signals** for a fixed overhead camera at Einsteinstraat. This leaves your player in place. Choose **3rd-Person Chase** from the camera menu to return to your player. Select a moving or waiting vehicle to inspect its speed, road limit, intended turn, signal source, distance to the line and current decision. Tap an empty spot to clear the selection.
 
 Green marks a green signal. Red marks red lights or mandatory stops. Orange marks amber or give-way approaches, including flashing and inactive lights. White bars show stopping points. Red shading follows occupied junction paths. Magenta dashes flag inferred approaches and unlinked lights or B6/B7 signs for review. Combine both overlays with `?laneDebug=on&trafficDebug=on`.
+
+At mapped roundabouts, select an approaching car to see **Yielding to roundabout** while it waits for circulating traffic. Waiting longer does not give it priority. Vehicles on the roundabout still stop at occupied crossings or when the next lane is blocked.
 
 Append `?perf=1` to collect a rolling frame history. Open the browser console and run `await __slopwaw.perf.report()` for median and p95 frame time, subsystem CPU time, and render pass statistics. Pass `{frames: true}` for individual samples. GPU times are available on WebGPU devices with timestamp queries. `__slopwaw.perf.reset()` starts a fresh sample.
 

@@ -1,0 +1,54 @@
+[
+  {
+    "kind": "street",
+    "url": "https://panoramax.openstreetmap.fr/images/ea/a1/3b/19/8860-4b92-90a1-2c4fd5e8845f.jpg",
+    "date": "2025-09-03",
+    "author": "kOSMofant",
+    "license": "CC BY-SA 4.0",
+    "provider": "Panoramax",
+    "installation": "Ede:59",
+    "wayId": "w1117906775",
+    "anchor": [
+      -1463.7,
+      -517.2
+    ],
+    "level": 0,
+    "heads": [
+      "pdok:aerial:ede-junction-3:e:4",
+      "pdok:aerial:ede-junction-3:e:3",
+      "pdok:aerial:ede-junction-3:e:2",
+      "pdok:aerial:ede-junction-3:e:1"
+    ],
+    "types": [
+      "left",
+      "full",
+      "full",
+      "right"
+    ],
+    "note": "Westwaarts. De rode buitenste lenzen tonen pijlen en beide groene middenlenzen zijn rond."
+  },
+  {
+    "kind": "street",
+    "url": "https://panoramax.openstreetmap.fr/images/7c/52/a8/d4/9566-4f14-94af-ed21f5edd390.jpg",
+    "date": "2025-09-03",
+    "author": "kOSMofant",
+    "license": "CC BY-SA 4.0",
+    "provider": "Panoramax",
+    "installation": "Ede:11",
+    "wayId": "w1117906773",
+    "anchor": [
+      -1762.2,
+      -507.2
+    ],
+    "level": 0,
+    "heads": [
+      "pdok:aerial:ede-vri-11:westbound:1",
+      "pdok:aerial:ede-vri-11:westbound:2"
+    ],
+    "types": [
+      "full",
+      "full"
+    ],
+    "note": "Westwaarts. Twee ronde groene lenzen boven de doorgaande stroken. De aparte rechterpijl staat naast de rijbaan."
+  }
+]

@@ -1,10 +1,97 @@
 # Ede carriageway fitting
 
+The [PDOK aerial lane pass](ede-lane-ai.md) follows the BGT profiles. Use `--before-ai` in the alignment audit to isolate its contribution. The [lane review](ede-lane-ai.review.json) includes a score and decision for each of the 516 original targets.
+
 The 2026-11-19 1GIS marking snapshot, 2026-11-18 BGT road surfaces and selected 2026 PDOK aerial traces feed an offline RD New bake. OSM supplies the direction, junctions, turn restrictions and lane access. NWB and WEGGEG corroborate motorway sections, counts and offsets. The existing NAP road and deck profiles still provide height, and the 12 m AHN grid still provides background terrain.
 
 The compact asset stores each polyline against its original logical edge or junction station, with cumulative physical distance and local width. Traffic, generated paint, bus positioning and parking approaches sample the same geometry. Posted limits, crossings, signs, stop lines and other station-indexed references use their original keys and stations. The renderer retains the original surveyed 1GIS paint.
 
-## Source alignment and fallback
+## Lane overlay recheck on the expanded map
+
+The expanded graph has 19,089 directed edges. The offline asset contains 5,547 fitted lanes on 4,719 edges and 4,696 fitted junction paths. The current graph keeps 4,542 of those junction paths and replaces 154 where the lane assignments or endpoints have changed. The offline check rejected no records. Amber indicates mapped geometry, which has no offline vehicle clearance guarantee.
+
+The live graph can differ because scene obstacles remove streets and change junction insets. Binding checks the original connector stations, isolates invalid records and rejoins affected turns using the active lane endpoints. In a WebGPU run with fast graphics, 5,478 fitted lanes on 4,650 edges and 4,481 fitted junction paths bound to the 18,665-edge live graph. All 28,088 lane connections met their endpoints within 8 cm.
+
+### Weerdesteinflat, Merlijnflat and motorway connections
+
+The 2026 PDOK orthophoto at junction 12 shows separate left, through and right arrows on the northbound Proosdijerveldweg and westbound Molenstraat. The stop bars span about 10 m each. The 3.5 m BGT width samples covered only part of each approach. The left and through paths stay separate across the median until the second junction node. The ten connections on these approaches and their median links stayed on BGT motor pavement at 101 points per curve in the live check.
+
+On Keesomstraat at the Merlijnflat, the northbound approach follows the median and curb to the surveyed Galvanistraat stop bar. Southbound, the two through lanes retain their order as the turn lanes open. The reviewed cross sections supersede two automatically generated profiles. The regression test checks the lateral step at five short joins in both directions.
+
+At 11 A30 and eight A12 entries a single ramp supplies an extra right-hand lane. Nine previously targeted a through lane. The test checks the lane assignments with and without the fitted asset. At Ede-West the ramp follows the solid edge lines into the rightmost lane. At Maanderbroek the second westbound exit lane opens on the left of the existing exit lane. Both follow the 1GIS divider into the bend with no leftward reversal.
+
+### All motorway entrances and exits
+
+The expanded graph has 20 ramp entries, 20 ramp exits and two direct A12–A30 connections. The latter count as one additional entry and one additional exit. Each through lane keeps its index. The outer lanes continue in order onto a right exit or from a ramp into the added lanes. The first ramp section departs along the tangent of the actual exit lane. Using the shared node at the carriageway axis previously pulled the lane left at both Ede-West and Ede-Noord.
+
+The WebGPU check followed 45 lane paths across the 42 connections. All 4,545 sampled centres on the connectors and adjoining ramp sections were on BGT motor pavement. The largest leftward excursion from an exit tangent was below 1 mm. The graph exposed 35 connections to ambient cars. The check sampled the geometry of the other seven as well. On the ramps themselves, 16 short transitions now open or close along the wider section. All 1,761 sampled centres on those sections were on BGT motor pavement. Three signed merges already had long setbacks.
+
+### Lagewoud
+
+From the northern bend to Ermerzand the two directions follow parallel lines across the side streets. Across 24 directed edges and 22 joins the maximum deviation from those lines was below 1 mm. This measures straightness in the simulation. The reference line comes from the aerial image and the surrounding BGT road edges.
+
+### Rijksweg turn lanes
+
+On the N224, the road axis changes when a turn lane opens or a median starts. Straight movements match through lanes in travel order, including short links between two stop lines. On approaches with a changing lane count, the turn path starts on the adjoining through lane and opens over up to 36 m. Both paths reserve the shared space until they separate. West of Meikade the left pocket opens beyond the raised median.
+
+The live check covered 19 splits and five merges. Across their 45 lane connections the largest lateral displacement from the incoming tangent was 1.63 cm. All 6,207 lane-centre samples taken at intervals of at most 1 m along the wider sections were on BGT motor pavement. Another 16 joins at dividers and along the Meikade approach had less than 3 cm of lateral displacement. The regression checks in `tests/ede-fitted-lanes.test.cjs` exercise both the full and compact geometry.
+
+### BGT cross sections and bends
+
+Run `node tools/build-ede-lane-fallbacks.mjs` after rebuilding the road graph or pavement packs. It writes `assets/ede-lane-fallbacks.json.gz`. The loader requests it alongside the main asset when lane fitting is enabled. The first pass checks both directions together against the five local BGT packs. It skips marked ways, bridges, tunnels, roundabouts, competing carriageways and roads with pinned connections. It requires improved lateral clearance, ordered opposing paths and motor pavement at every sampled centre. After interpolation it builds the graph again and rejects corrections introducing a sharp kink at a neighbouring join.
+
+The first pass covers 2,326 directed sections across 518 distinct street names and unnamed roads. All 229,866 centre samples at intervals of at most 1 m were on motor pavement. The overlay had 1,106 flagged sections beside motor pavement without the asset and 938 after this pass.
+
+The second pass in `tools/ede-lane-repairs.mjs` measures narrow streets at 2 m intervals and checks both directions at 1 m intervals. It preserves surveyed joins and tries the original junction insets and headings when extending to a merged node would introduce a kink. It rejects new centre misses at the sampled stations, opposing paths closer than 1.82 m and persistent off-road runs. Short interruptions such as cycle crossings are allowed. Of 184,805 samples on the 1,304 adjusted directions, 183,480 were on motor pavement. This includes both directions and lanes outside the traffic overlay.
+
+For comparison use `--without-fallbacks` to skip all generated passes, `--before-repairs` for the first pass only or `--before-profiles` for the first two. Use `--report lane-review.json` for the individual flags, including road keys, sample counts and surface evidence.
+
+### Local BGT profiles
+
+The third pass in [ede-lane-profiles.mjs](../ede-lane-profiles.mjs) follows the bends of eligible streets across all five pavement packs. It uses the [Zwolle cross-section approach](https://fietsendoorzwolle.nl/src/life.js) with exact BGT intersections. Each station is at most 3 m from the next. Left and right probes stop at the edge of the continuous motor surface in 25 cm steps up to 5 m. The 40th percentile on each side over up to seven stations limits the influence of side streets. At short flares the estimator needs reliable cuts on both sides. A gap in motor pavement provides no width measurement.
+
+The bake checked 5,566 additional directions and accepted 1,893 lane paths on 1,812 directions across 571 street names plus unnamed roads. It preserves primary fits, reviewed sections, the two earlier passes, dedicated cycle lanes, structures and surveyed markings. The compact profiles store lateral shifts in centimetres. The loader applies a pair only when both baseline geometries still match their anchors. A cubic spline fades the displacement at each end and retains the original connector tangents. The traffic and paint systems use the same path.
+
+![BGT comparison on Van Hardevelderf, Lorentzstraat and Meentweg](ede-lane-profiles.png)
+
+The [municipal regression test](../../tests/ede-lane-profiles.test.cjs) samples the adjusted lanes at intervals of at most 1 m. Centre misses fell from 26,303 to 8,212 out of 222,493 samples. No previously supported centre was lost at these stations. Side misses at ±0.8 m fell from 105,365 to 36,532 out of 444,986 probes. These tests cover points along the path. Long vehicles can still overhang the pavement on turns.
+
+| Audit scope | Centre samples beside motor pavement before → after | Flagged sections before → after | Sections without nearby motor pavement |
+| --- | ---: | ---: | ---: |
+| Traffic overlay | 10,358 → 6,684 | 280 → 235 | 287 → 287 |
+| All lanes | 14,167 → 9,577 | 369 → 310 | 506 → 506 |
+
+The lateral search rotates with the lane tangent, so individual samples can change category. Including the samples without nearby pavement, all-lane misses fell from 24,383 to 19,822 out of 442,982. The offline comparison uses the same graph with `--before-profiles` and `--before-ai` to isolate the third pass. The live checks below predate that pass.
+
+The 129 reviewed sections in `js/ede-lane-sections.js` include turn pockets, asymmetric roads and parking strips. The guides at Lagewoud and Ermerzand route turns through the entrance between two junctions collapsed into one graph node. At tight bends, extra room on either side keeps the inside lane from curling backwards. Traffic and generated road paint share the geometry. Multiple turn lanes can share space before a pocket opens.
+
+In the live run, samples outside BGT motor pavement dropped from 764 to 58 of 22,280 after the loader fix and subsequent road adjustments. The baseline already includes the loader fix. The comparison covers ambient, van and refuse lanes on Lagewoud, Doctor W. Dreeslaan, Jan Th. Tooroplaan, Van der Hagenstraat, Dick Ketstraat, Apolstraat, Rembrandtlaan, Veenderweg, Raadhuisstraat and Molenstraat. All 975 Lagewoud samples were on motor pavement. A cycle path crossing can interrupt the motor surface. A centre inside the road polygon alone does not establish exact alignment with the paint.
+
+![Before and after lane paths on Rembrandtlaan, the Frans Halslaan roundabout, the A30 and the A12](ede-lane-alignment.png)
+
+The following earlier comparison predates the aerial and ramp changes. It uses the debug mesh viewed from above, with BGT pavement and 1GIS stripe positions. Dash spacing is illustrative. Run `node tools/audit-ede-lane-alignment.mjs --debug-only` for the lanes included in the overlay. A section is flagged if at least three samples and at least half the comparable samples meet the condition.
+
+| Overlay check | Flagged before | Flagged after | Affected samples after |
+| --- | ---: | ---: | ---: |
+| Opposing lane centres less than 1 m apart | 35 | 0 | 15 / 31,920 |
+| A30 lane centre within 0.6 m of a longitudinal stripe | 49 | 0 | 5 / 7,675 |
+| A12 lane centre within 0.6 m of a longitudinal stripe | 31 | 0 | 23 / 13,224 |
+| Other striped roads, including ramps | 2 | 0 | 34 / 857 |
+| Circulating roundabout paths beside motor pavement | 13 | 0 | 0 / 2,178 |
+| Other ground-level lane centres beside motor pavement | 2,716 | 236 | 6,727 / 342,031 |
+| No mapped motor pavement detected within 6 m laterally | 349 | 287 | 5,407 / 349,616 |
+
+The stripe check compares same-way, same-level dashed and block markings. The opposing check samples five stations per pair. The pavement check samples lane centres at intervals of up to 4 m, or 1 m on circulating lanes and their connecting turns. It excludes bridges and tunnels. The offline vehicle footprint check remains separate. The subsequent ramp check cleared the three unused A12 lanes on ways w659395223 and w712374669. After the changes both the overlay and all-lane runs flag zero sections for longitudinal stripes. In the overlay, 0 of 7,674 A30 samples and 16 of 13,466 A12 samples were within 0.6 m of a stripe.
+
+### Remaining overlay flags
+
+With the Rijksweg changes, the second pass clears 657 of the 938 sections beside motor pavement. Local profiles clear another 45. The same 287 sections still lack nearby BGT motor pavement. Seven are flagged in both categories, leaving 516 distinct sections out of 1,218.
+
+For a surface label at least 80% of a section’s failing samples must have the same evidence. Of the 287 sections without nearby motor pavement, 173 follow an uncovered OSM strip on the same road, 26 follow BGT entrances, 31 footpaths, 23 cycle paths, four parking areas and one a pedestrian area. Another 26 have mixed evidence and three are unverified. The OSM check uses the game’s road width and covered-segment mask. Neither a fallback strip nor an entrance counts as BGT motor pavement. Three reviewed directions on Seringstraat and the gravel access off Mosselseweg now follow their entrances. Long sections of Laarweg, Maanderdijk and Dijkgraaf still have narrow or conflicting surfaces.
+
+## Original town survey and fallback
+
+The following measurements and in-game captures describe the earlier 9,203-edge map.
 
 | Check | Result |
 | --- | --- |

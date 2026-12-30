@@ -667,8 +667,10 @@ function getEdeMapRoute(x0,z0,x1,z1){
 const overlaps = (boxes, b) => boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
 
 class NYCMapSystem {
-  constructor({ controllerManager, cameraSystem, trafficSystem, allBlocks = [], onTeleport, onLandmark, onToggle, onWalkStart }) {
+  constructor({ controllerManager, cameraSystem, trafficSystem, treeAI, treeTypes, allBlocks = [], onTeleport, onLandmark, onToggle, onWalkStart }) {
     this.controllerManager = controllerManager;
+    this.treeAI = treeAI;
+    this.treeTypes = treeTypes;
     this.cameraSystem = cameraSystem;
     this.trafficSystem = trafficSystem;
     this.allBlocks = allBlocks;
@@ -743,6 +745,78 @@ class NYCMapSystem {
     const fullIslandBtn = document.getElementById('map-view-all');
     const routeSelect = document.getElementById('fullmap-route-mode');
     const walkStart = document.getElementById('fullmap-walk-start');
+    const yardToggle = document.getElementById('yard-toggle');
+    const treeToggle = document.getElementById('tree-toggle');
+    if (treeToggle && this.treeAI) {
+      treeToggle.hidden = false;
+      const panel = document.getElementById('tree-panel');
+      treeToggle.addEventListener('click', async () => {
+        const opening = panel.hidden;
+        if (opening && this.inspectYards) yardToggle.click();
+        this.inspectTrees = opening;
+        panel.hidden = !opening;
+        treeToggle.setAttribute('aria-pressed', String(opening));
+        this.fullStaticKey = '';
+        this.elHoverInfo.textContent = opening ? 'Klik op een boom' : 'Click to teleport · Drag to pan · Scroll to zoom';
+        if (!opening) {
+          this.treeInspector?.release();
+          return;
+        }
+        this.viewZoom = Math.max(this.viewZoom, 2.5);
+        try {
+          const { createTreeInspector } = await import('./ede-tree-inspector.js');
+          if (!this.inspectTrees) return;
+          this.treeInspector ??= createTreeInspector(this, this.treeAI, this.treeTypes);
+          this.treeInspector.load();
+          this.fullStaticKey = '';
+        } catch {
+          document.getElementById('tree-status').textContent = 'Boomgegevens niet beschikbaar.';
+        }
+      });
+      document.getElementById('tree-example').addEventListener('click', () => {
+        if (!this.treeInspector) return;
+        this.viewCenterX = 115.6;
+        this.viewCenterZ = -25;
+        this.viewZoom = 3;
+        this.fullStaticKey = '';
+        this.renderFullMap();
+        this.treeInspector.select({ x: this.viewCenterX, z: this.viewCenterZ });
+      });
+    }
+    if (yardToggle && GEO.ede?.meta.fullMunicipality) {
+      yardToggle.hidden = false;
+      const panel = document.getElementById('yard-panel');
+      yardToggle.addEventListener('click', async () => {
+        const opening = panel.hidden;
+        panel.hidden = !opening;
+        if (opening && this.inspectTrees) treeToggle.click();
+        yardToggle.setAttribute('aria-pressed', String(opening));
+        this.inspectYards = opening;
+        if (opening && !this.yardInspector) {
+          yardToggle.disabled = true;
+          const detail = document.getElementById('yard-detail');
+          detail.textContent = 'Erfgegevens laden…';
+          try {
+            const { createYardInspector } = await import('./ede-yard-inspector.js');
+            this.yardInspector = await createYardInspector(GEO.ede.yards);
+          } catch {
+            detail.textContent = 'Erfgegevens niet beschikbaar. Sluit Erven en probeer opnieuw.';
+          } finally {
+            yardToggle.disabled = false;
+          }
+        }
+        if (this.inspectTrees) return;
+        this.elHoverInfo.textContent = opening ? 'Klik op een erf of gebouw' : 'Click to teleport · Drag to pan · Scroll to zoom';
+        this.yardInspector?.select(null, this);
+      });
+      document.getElementById('yard-example').addEventListener('click', () => {
+        if (!this.yardInspector) return;
+        this.viewCenterX = -5627;
+        this.viewCenterZ = -4367;
+        this.viewZoom = 2.4;
+        this.yardInspector.select({ x: -5627, z: -4367 }, this);
+      });
+    }
     if (routeSelect && walkStart) {
       routeSelect.options[1].textContent = `Doesburgermolenpad · ${(DOESBURGERMOLENPAD_LENGTH / 1000).toFixed(1)} km`;
       routeSelect.value = this.recreationMode;
@@ -857,6 +931,10 @@ class NYCMapSystem {
         if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
           const wPos = this.screenToWorld(mx, my, rect.width, rect.height);
           if (this.elHoverInfo) {
+            if (this.inspectTrees || this.inspectYards) {
+              this.elHoverInfo.textContent = this.inspectTrees ? 'Klik op een boom' : 'Klik op een erf of gebouw';
+              return;
+            }
             if (containsNavigationPoint && !containsNavigationPoint(wPos.x, wPos.z)) {
               this.elHoverInfo.textContent = 'Outside the travel area';
               return;
@@ -883,6 +961,14 @@ class NYCMapSystem {
           const my = e.clientY - rect.top;
           if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
             const point = this.screenToWorld(mx, my, rect.width, rect.height);
+            if (this.inspectTrees) {
+              this.treeInspector?.select(point);
+              return;
+            }
+            if (this.inspectYards) {
+              this.yardInspector?.select(point, this);
+              return;
+            }
             if (containsNavigationPoint && !containsNavigationPoint(point.x, point.z)) return;
             const landmark = this.scenicLandmarkAt(point, rect);
             if (landmark) {
@@ -980,7 +1066,11 @@ class NYCMapSystem {
 
   toggleFullMap(open) {
     this.isFullMapOpen = Boolean(open);
-    if (!this.isFullMapOpen) this.cancelPan();
+    if (!this.isFullMapOpen) {
+      this.cancelPan();
+      this.treeInspector?.release();
+      if (this.inspectTrees) this.fullStaticKey = '';
+    }
     if (this.onToggle) this.onToggle(this.isFullMapOpen);
     if (!this.modal) return;
     this.modal.classList.toggle('hidden', !this.isFullMapOpen);
@@ -1736,6 +1826,8 @@ class NYCMapSystem {
       }
     }
 
+    if (this.inspectYards) this.yardInspector?.draw(ctx, v);
+    if (this.inspectTrees) this.treeInspector?.draw(ctx, v);
     // 6. Scale bar (true metres); the true-north compass sits with the map controls (index.html)
     this.drawScaleBar(ctx, v);
     ctx.restore();

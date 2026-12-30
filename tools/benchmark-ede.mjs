@@ -45,7 +45,12 @@ const newLandmarks = suite === 'expansion-landmarks' ? (await Promise.all([
     import('../js/ede-lunteren-school-sites.js').then(mod => mod.EDE_LUNTEREN_SCHOOL_LANDMARKS),
     import('../js/ede-lunteren-church-sites.js').then(mod => mod.LUNTEREN_CHURCH_SITES),
   ])).flat() : null;
-const shots = newLandmarks ? newLandmarks.flatMap(site => {
+const shots = suite === 'yards' ? [
+  { name: 'Yard street', from: [-5567, 1.7, -4350], to: [-5567, 1.7, -4350], look: [-5610, 3, -4367], stream: false },
+  { name: 'Yard aerial', from: [-5530, 99, -4285], to: [-5530, 99, -4285], look: [-5630, 2, -4367], stream: false },
+  { name: 'Yard 3DBAG', from: [-5530, 99, -4285], to: [-5530, 99, -4285], look: [-5630, 2, -4367], stream: true, facade: true, waitForBag: true },
+  { name: 'Yard 3DBAG street', from: [-5567, 1.7, -4350], to: [-5567, 1.7, -4350], look: [-5610, 3, -4367], facade: true },
+] : newLandmarks ? newLandmarks.flatMap(site => {
   const { id, name, x, z, height, focusHeight, approach } = site;
   const dx = approach.x - x, dz = approach.z - z;
   const distance = Math.hypot(dx, dz);
@@ -124,7 +129,14 @@ const shots = newLandmarks ? newLandmarks.flatMap(site => {
   { name: 'Technova', from: [-662, 1.7, 2748], to: [-685, 1.7, 2743], look: [-640, 5, 2701] },
   { name: 'Gasfabriek', from: [-448, 1.7, 705], to: [-427, 1.7, 699], look: [-431, 5, 668] },
   { name: 'Tesqua courts', from: [-2056, 55, 1346], to: [-2025, 47, 1360], look: [-1903, 5, 1344] },
-] : suite === 'facades' ? [
+] : suite === 'facade-ai' ? [
+  facadeWalk('Marktplein corner', [-102.97, -29.73], [-109.22, -26.17], 12, 4),
+  facadeWalk('Kolkakkerweg', [-490.72, 688.79], [-488.51, 693.72], 9, 2.8),
+  facadeWalk('Bennekom Dorpsstraat', [302.90, 5172.10], [302.15, 5165.77], 10, 3.2),
+  facadeWalk('Torenstraat', [-44.66, -5.50], [-55.49, -10.00], 8, 2.7),
+].flatMap(shot => ['midday', 'twilight'].flatMap(time => [false, true].map(stream => ({
+  ...shot, time, stream, name: [shot.name, time, stream ? 'BAG' : 'OSM'].join(' '),
+})))) : suite === 'facades' ? [
   facadeWalk('Kolkakkerweg terraced houses', [-495.26, 678.68], [-492.83, 684.06], 7, 2.6),
   facadeWalk('Kolkakkerweg apartments', [-468.49, 777.45], [-488.63, 787.81], 13, 3.6),
   facadeWalk('Torenstraat storefront', [-44.66, -5.50], [-55.49, -10.00], 7, 2.4),
@@ -292,6 +304,7 @@ function sampleShot(shot, frames) {
     const from = shot.from && ground(shot.from), to = shot.to && ground(shot.to), look = shot.look && ground(shot.look);
     const lookTo = shot.lookTo && ground(shot.lookTo);
     app.time(shot.time || 'midday');
+    if (shot.stream !== undefined) app.perf.setBuildingDetail(shot.stream);
     if (shot.changeSeason) app.perf?.setTreeSeason?.('summer');
     let arrival;
     if (shot.arrival) {
@@ -323,7 +336,7 @@ function sampleShot(shot, frames) {
           && look[2] >= box.min.z - 1 && look[2] <= box.max.z + 1;
       })
     ));
-    if (shot.facade) {
+    if (shot.facade && shot.stream !== false) {
       const deadline = performance.now() + 5500;
       while (!bagCoversLook() && performance.now() < deadline) await frame();
     }
@@ -495,7 +508,7 @@ async function run(search, cache, trial) {
     if (!startupOnly && (cache === 'warm' || expansionOnly || municipalCoverage)) {
       for (const shot of shots) {
         samples.push({ name: shot.name, ...await sampleShot(shot, frameCount) });
-        if (screenshots && ['surfaces', 'facades', 'trees', 'municipal', 'municipality-coverage', 'expansion', 'parcels', 'parcel-map', 'expansion-landmarks', 'lunteren', 'lunteren-landmarks', 'curb-pilot'].includes(suite)) {
+        if (screenshots && ['yards', 'surfaces', 'facades', 'facade-ai', 'trees', 'municipal', 'municipality-coverage', 'expansion', 'parcels', 'parcel-map', 'expansion-landmarks', 'lunteren', 'lunteren-landmarks', 'curb-pilot'].includes(suite)) {
           const label = shot.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
           const variant = suite === 'trees'
@@ -527,7 +540,7 @@ try {
     if (!location.protocol.startsWith('http')) return;
     if (${forceWebGL}) Object.defineProperty(navigator, 'gpu', { value: undefined });
     localStorage.removeItem('slop-ede-player-state');
-    if (${municipalCoverage} || ${JSON.stringify(suite)} === 'facades') performance.setResourceTimingBufferSize(3000);
+    if (${municipalCoverage || suite.startsWith('facade')}) performance.setResourceTimingBufferSize(3000);
     const delay = ${tileDelay};
     if (delay > 0) {
       const request = window.fetch.bind(window);

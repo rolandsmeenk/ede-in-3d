@@ -1,0 +1,384 @@
+{
+  "snapshot": "2026-12-29",
+  "crs": "EPSG:28992",
+  "sources": [
+    {
+      "source": "Ede",
+      "url": "https://geo.ede.nl/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=Ede%3Amor_verkeersinstallaties&outputFormat=application%2Fjson",
+      "records": [
+        {
+          "id": 1,
+          "point": [
+            172997.151,
+            448039.63
+          ]
+        },
+        {
+          "id": 6,
+          "point": [
+            172610.141,
+            450312.168
+          ]
+        },
+        {
+          "id": 3,
+          "point": [
+            172683.152,
+            450006.519
+          ]
+        },
+        {
+          "id": 61,
+          "point": [
+            170469.559,
+            449080.928
+          ]
+        },
+        {
+          "id": 29,
+          "point": [
+            174816.901,
+            451439.842
+          ]
+        },
+        {
+          "id": 11,
+          "point": [
+            172714.382,
+            451383.509
+          ]
+        },
+        {
+          "id": 9,
+          "point": [
+            173145.046,
+            450875.835
+          ]
+        },
+        {
+          "id": 12,
+          "point": [
+            172256.402,
+            451195.28
+          ]
+        },
+        {
+          "id": 41,
+          "point": [
+            167838.48,
+            451119.84
+          ]
+        },
+        {
+          "id": 7,
+          "point": [
+            172491.179,
+            450597.575
+          ]
+        },
+        {
+          "id": 2,
+          "point": [
+            172884.656,
+            448432.086
+          ]
+        },
+        {
+          "id": 24,
+          "point": [
+            174618.119,
+            449103.824
+          ]
+        },
+        {
+          "id": 4,
+          "point": [
+            172845.683,
+            448735.194
+          ]
+        },
+        {
+          "id": 5,
+          "point": [
+            172814.368,
+            448996.264
+          ]
+        },
+        {
+          "id": 30,
+          "point": [
+            183353.256,
+            448424.428
+          ]
+        },
+        {
+          "id": 13,
+          "point": [
+            171600.493,
+            450984.926
+          ]
+        },
+        {
+          "id": 31,
+          "point": [
+            183507.788,
+            448255.26
+          ]
+        },
+        {
+          "id": 42,
+          "point": [
+            167714.16,
+            451124.88
+          ]
+        },
+        {
+          "id": 28,
+          "point": [
+            169571.836,
+            455510.26
+          ]
+        },
+        {
+          "id": 14,
+          "point": [
+            171362.908,
+            450924.679
+          ]
+        },
+        {
+          "id": 20,
+          "point": [
+            174612.844,
+            450592.129
+          ]
+        },
+        {
+          "id": 23,
+          "point": [
+            174594.293,
+            449268.907
+          ]
+        },
+        {
+          "id": 54,
+          "point": [
+            173034.72,
+            448458.72
+          ]
+        },
+        {
+          "id": 18,
+          "point": [
+            167710.135,
+            450826.65
+          ]
+        },
+        {
+          "id": 19,
+          "point": [
+            167764.085,
+            450923.488
+          ]
+        },
+        {
+          "id": 15,
+          "point": [
+            171257.902,
+            450875.665
+          ]
+        },
+        {
+          "id": 55,
+          "point": [
+            173280,
+            448482.24
+          ]
+        },
+        {
+          "id": 53,
+          "point": [
+            171180,
+            449527.2
+          ]
+        },
+        {
+          "id": 59,
+          "point": [
+            173004.627,
+            451403.246
+          ]
+        },
+        {
+          "id": 49,
+          "point": [
+            174018.57,
+            445095.255
+          ]
+        },
+        {
+          "id": 27,
+          "point": [
+            174576.849,
+            445354.213
+          ]
+        },
+        {
+          "id": 25,
+          "point": [
+            174583.741,
+            448619.805
+          ]
+        },
+        {
+          "id": 56,
+          "point": [
+            173021.28,
+            447635.52
+          ]
+        },
+        {
+          "id": 66,
+          "point": [
+            174609.469,
+            447363.408
+          ]
+        },
+        {
+          "id": 64,
+          "point": [
+            173277.838,
+            447284.5
+          ]
+        },
+        {
+          "id": 65,
+          "point": [
+            174529.932,
+            448415.813
+          ]
+        },
+        {
+          "id": 67,
+          "point": [
+            174485.766,
+            449870.759
+          ]
+        },
+        {
+          "id": 68,
+          "point": [
+            169227.717,
+            449466.389
+          ]
+        }
+      ]
+    },
+    {
+      "source": "Gelderland",
+      "url": "https://geoportaal.gelderland.nl/gisserver/rest/services/Infra/Infra/MapServer/38",
+      "records": [
+        {
+          "id": 103,
+          "objectId": 9,
+          "point": [
+            167717.443,
+            451124.122
+          ],
+          "manager": "Provincie Gelderland",
+          "name": "N224 Renswoudseweg / Klompersteeg"
+        },
+        {
+          "id": 103,
+          "objectId": 10,
+          "point": [
+            167828.351,
+            451119.15
+          ],
+          "manager": "Provincie Gelderland",
+          "name": "Hoofdweg / Stationsweg"
+        },
+        {
+          "id": 104,
+          "objectId": 14,
+          "point": [
+            170544.53,
+            450819.406
+          ],
+          "manager": "Provincie Gelderland",
+          "name": "Argonstraat / Heremeijesteeg"
+        },
+        {
+          "id": 732,
+          "objectId": 15,
+          "point": [
+            170792.133,
+            450802.745
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A30 West / N224"
+        },
+        {
+          "id": 733,
+          "objectId": 16,
+          "point": [
+            171072.212,
+            450852.119
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A30 Oost / Rijksweg"
+        },
+        {
+          "id": 111,
+          "objectId": 19,
+          "point": [
+            174816.947,
+            451439.786
+          ],
+          "manager": "Provincie Gelderland",
+          "name": "N304 Apeldoornseweg / Raadhuistraat"
+        },
+        {
+          "id": 702,
+          "objectId": 1197,
+          "point": [
+            173130.463,
+            447222.139
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A12 / Maanderdijk / Parklaan"
+        },
+        {
+          "id": 701,
+          "objectId": 1198,
+          "point": [
+            173089.087,
+            447493.512
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A12 Noord / Dr. W. Dreeslaan"
+        },
+        {
+          "id": 703,
+          "objectId": 32,
+          "point": [
+            183351.258,
+            448419.581
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A12 Noord / Verlengde Arnhemseweg"
+        },
+        {
+          "id": 704,
+          "objectId": 33,
+          "point": [
+            183512.026,
+            448258.976
+          ],
+          "manager": "Rijkswaterstaat",
+          "name": "Op-Afrit A12 Zuid / Verlengde Arnhemseweg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1636 @@
+{
+  "corrections": "e9bfb8088b7e4034d9c3e168328e0c96191adf509a0a6b503e580af30d5a0027",
+  "coverage": {
+    "Binnenveld": {
+      "active": 4,
+      "ahn": 68,
+      "ambiguous": 30,
+      "bag": 946,
+      "counts": {
+        "gemengd": 1,
+        "hoeve": 3,
+        "kas": 2,
+        "klein": 68,
+        "loods": 118,
+        "onbekend": 494,
+        "overig": 213,
+        "stal": 75,
+        "woning": 54
+      },
+      "objects": {
+        "bassin": 4,
+        "voedersilo": 17
+      },
+      "onYard": 349,
+      "onYardCounts": {
+        "gemengd": 1,
+        "hoeve": 3,
+        "kas": 2,
+        "klein": 68,
+        "loods": 118,
+        "onbekend": 18,
+        "overig": 10,
+        "stal": 75,
+        "woning": 54
+      },
+      "osm": 1005,
+      "pands": 1028,
+      "photo": 868,
+      "roof": 939,
+      "yards": 56
+    },
+    "Ederveen": {
+      "active": 58,
+      "ahn": 0,
+      "ambiguous": 165,
+      "bag": 3122,
+      "counts": {
+        "gemengd": 3,
+        "hoeve": 7,
+        "kas": 3,
+        "klein": 127,
+        "loods": 218,
+        "onbekend": 1651,
+        "overig": 1119,
+        "stal": 143,
+        "woning": 113
+      },
+      "objects": {
+        "bassin": 4,
+        "opslagtank": 6,
+        "voedersilo": 353
+      },
+      "onYard": 672,
+      "onYardCounts": {
+        "gemengd": 3,
+        "hoeve": 7,
+        "kas": 3,
+        "klein": 127,
+        "loods": 218,
+        "onbekend": 46,
+        "overig": 12,
+        "stal": 143,
+        "woning": 113
+      },
+      "osm": 3309,
+      "pands": 3384,
+      "photo": 2705,
+      "roof": 3104,
+      "yards": 127
+    },
+    "Frankeneng": {
+      "active": 0,
+      "ahn": 0,
+      "ambiguous": 6,
+      "bag": 395,
+      "counts": {
+        "klein": 2,
+        "onbekend": 142,
+        "overig": 285
+      },
+      "objects": {},
+      "onYard": 2,
+      "onYardCounts": {
+        "klein": 2
+      },
+      "osm": 427,
+      "pands": 429,
+      "photo": 364,
+      "roof": 394,
+      "yards": 1
+    },
+    "Noord": {
+      "active": 143,
+      "ahn": 0,
+      "ambiguous": 258,
+      "bag": 7314,
+      "counts": {
+        "hoeve": 13,
+        "kas": 3,
+        "klein": 297,
+        "loods": 485,
+        "onbekend": 4755,
+        "overig": 2505,
+        "stal": 246,
+        "woning": 249
+      },
+      "objects": {
+        "bassin": 11,
+        "opslagtank": 3,
+        "voedersilo": 657
+      },
+      "onYard": 1406,
+      "onYardCounts": {
+        "hoeve": 13,
+        "kas": 3,
+        "klein": 297,
+        "loods": 485,
+        "onbekend": 97,
+        "overig": 16,
+        "stal": 246,
+        "woning": 249
+      },
+      "osm": 8344,
+      "pands": 8553,
+      "photo": 6577,
+      "roof": 7204,
+      "yards": 244
+    },
+    "Overig": {
+      "active": 142,
+      "ahn": 76,
+      "ambiguous": 1284,
+      "bag": 54708,
+      "counts": {
+        "gemengd": 4,
+        "hoeve": 28,
+        "kas": 10,
+        "klein": 419,
+        "loods": 737,
+        "onbekend": 29655,
+        "overig": 28761,
+        "stal": 382,
+        "woning": 337
+      },
+      "objects": {
+        "bassin": 19,
+        "opslagtank": 3,
+        "voedersilo": 815
+      },
+      "onYard": 2139,
+      "onYardCounts": {
+        "gemengd": 4,
+        "hoeve": 28,
+        "kas": 10,
+        "klein": 419,
+        "loods": 737,
+        "onbekend": 168,
+        "overig": 54,
+        "stal": 382,
+        "woning": 337
+      },
+      "osm": 59781,
+      "pands": 60333,
+      "photo": 40687,
+      "roof": 53960,
+      "yards": 367
+    },
+    "Woonwijken": {
+      "active": 0,
+      "ahn": 3035,
+      "ambiguous": 444,
+      "bag": 11370,
+      "counts": {
+        "klein": 1,
+        "onbekend": 5942,
+        "overig": 6564
+      },
+      "objects": {},
+      "onYard": 1,
+      "onYardCounts": {
+        "klein": 1
+      },
+      "osm": 12422,
+      "pands": 12507,
+      "photo": 8014,
+      "roof": 11254,
+      "yards": 1
+    }
+  },
+  "inputs": "9e9fc8c14957b04cd24522f4e96b874b00b10f940dd5355cf1b05821717bdd8f",
+  "reference": "643251e1386b8d69d4c16778686cb7575607cbe8613fd7b2271c281b88550268",
+  "sources": {
+    "aerial": "2025_ortho25",
+    "ahn6": 2025,
+    "bag": "2026-11-08",
+    "bgt": [
+      "2026-12-28T21:47:05Z",
+      "2026-12-28T21:49:31Z"
+    ],
+    "brp": "2025-05-15",
+    "city": "v20250903",
+    "contours": 85394,
+    "counts": {
+      "apartments": 1294,
+      "barn": 11,
+      "barracks": 2,
+      "bungalow": 11,
+      "bunker": 1,
+      "caravan": 1,
+      "carport": 10,
+      "chimney": 1,
+      "church": 35,
+      "cinema": 1,
+      "civic": 1,
+      "college": 4,
+      "commercial": 325,
+      "construction": 797,
+      "data_center": 1,
+      "detached": 46,
+      "farm": 4,
+      "farm_auxiliary": 146,
+      "fire_station": 3,
+      "garage": 1015,
+      "garages": 17,
+      "greenhouse": 6,
+      "healthcare": 1,
+      "hospital": 1,
+      "hotel": 6,
+      "house": 35798,
+      "industrial": 828,
+      "mosque": 2,
+      "office": 39,
+      "parking": 4,
+      "part": 68,
+      "pavilion": 2,
+      "residential": 4,
+      "retail": 261,
+      "school": 59,
+      "semidetached_house": 22,
+      "service": 40,
+      "shed": 5773,
+      "shelter": 1,
+      "sports_centre": 3,
+      "sports_hall": 5,
+      "stable": 1,
+      "static_caravan": 450,
+      "storage_tank": 1,
+      "sty": 1,
+      "supermarket": 2,
+      "tent": 2,
+      "terrace": 1,
+      "toilets": 1,
+      "tower": 1,
+      "university": 2,
+      "warehouse": 12,
+      "windmill": 1,
+      "yes": 38270
+    },
+    "gm": {
+      "edition": "2026",
+      "id": "GM0228",
+      "licence": "CC0-1.0",
+      "name": "Gemeente Ede",
+      "url": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/gemeentegebied/items/a5a11eb2-8a84-5824-8a84-038aaf21e511?f=json&crs=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F28992"
+    },
+    "osm": "2026-11-22T21:20:48Z"
+  },
+  "total": {
+    "active": 347,
+    "ahn": 3179,
+    "ambiguous": 2187,
+    "bag": 77855,
+    "counts": {
+      "gemengd": 8,
+      "hoeve": 51,
+      "kas": 18,
+      "klein": 914,
+      "loods": 1558,
+      "onbekend": 42639,
+      "overig": 39447,
+      "stal": 846,
+      "woning": 753
+    },
+    "objects": {
+      "bassin": 38,
+      "opslagtank": 12,
+      "voedersilo": 1842
+    },
+    "onYard": 4569,
+    "onYardCounts": {
+      "gemengd": 8,
+      "hoeve": 51,
+      "kas": 18,
+      "klein": 914,
+      "loods": 1558,
+      "onbekend": 329,
+      "overig": 92,
+      "stal": 846,
+      "woning": 753
+    },
+    "osm": 85288,
+    "pands": 86234,
+    "photo": 59215,
+    "roof": 76855,
+    "yards": 796
+  },
+  "validation": {
+    "calibration": {
+      "gemengd": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "hoeve": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "kas": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "klein": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "loods": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "onbekend": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "overig": {
+        "75": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "80": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "85": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "90": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      },
+      "stal": {
+        "75": {
+          "errors": 0,
+          "groups": 5,
+          "n": 9
+        },
+        "80": {
+          "errors": 0,
+          "groups": 5,
+          "n": 9
+        },
+        "85": {
+          "errors": 0,
+          "groups": 5,
+          "n": 9
+        },
+        "90": {
+          "errors": 0,
+          "groups": 5,
+          "n": 9
+        },
+        "95": {
+          "errors": 0,
+          "groups": 3,
+          "n": 5
+        }
+      },
+      "woning": {
+        "75": {
+          "errors": 1,
+          "groups": 6,
+          "n": 6
+        },
+        "80": {
+          "errors": 1,
+          "groups": 6,
+          "n": 6
+        },
+        "85": {
+          "errors": 1,
+          "groups": 6,
+          "n": 6
+        },
+        "90": {
+          "errors": 1,
+          "groups": 6,
+          "n": 6
+        },
+        "95": {
+          "errors": 0,
+          "groups": 0,
+          "n": 0
+        }
+      }
+    },
+    "classes": [
+      "woning",
+      "hoeve",
+      "stal",
+      "loods",
+      "kas",
+      "klein",
+      "gemengd",
+      "overig",
+      "onbekend"
+    ],
+    "enabled": {
+      "stal": 75
+    },
+    "limits": {
+      "stal": {
+        "test": {
+          "errors": 0,
+          "groups": 11,
+          "n": 16
+        },
+        "threshold": 75,
+        "val": {
+          "errors": 0,
+          "groups": 5,
+          "n": 9
+        }
+      }
+    },
+    "skipped": [],
+    "test": {
+      "model": {
+        "matrix": [
+          [
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            24,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            7,
+            1,
+            0,
+            0,
+            0,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": 0.0,
+            "n": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "klein": {
+            "f1": 1.0,
+            "n": 1,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 1.0
+          },
+          "loods": {
+            "f1": 0.923,
+            "n": 6,
+            "precision": 0.857,
+            "predicted": 7,
+            "recall": 1.0
+          },
+          "onbekend": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.5,
+            "n": 12,
+            "precision": 1.0,
+            "predicted": 4,
+            "recall": 0.333
+          },
+          "stal": {
+            "f1": 0.857,
+            "n": 24,
+            "precision": 0.75,
+            "predicted": 32,
+            "recall": 1.0
+          },
+          "woning": {
+            "f1": 0.947,
+            "n": 9,
+            "precision": 0.9,
+            "predicted": 10,
+            "recall": 1.0
+          }
+        }
+      },
+      "n": 54,
+      "rule": {
+        "matrix": [
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            19,
+            5,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            1,
+            0,
+            0,
+            0,
+            4,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": 1.0,
+            "n": 1,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 1.0
+          },
+          "klein": {
+            "f1": 1.0,
+            "n": 1,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 1.0
+          },
+          "loods": {
+            "f1": 0.588,
+            "n": 6,
+            "precision": 0.455,
+            "predicted": 11,
+            "recall": 0.833
+          },
+          "onbekend": {
+            "f1": 0.0,
+            "n": 0,
+            "precision": 0.0,
+            "predicted": 5,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.381,
+            "n": 12,
+            "precision": 0.444,
+            "predicted": 9,
+            "recall": 0.333
+          },
+          "stal": {
+            "f1": 0.844,
+            "n": 24,
+            "precision": 0.905,
+            "predicted": 21,
+            "recall": 0.792
+          },
+          "woning": {
+            "f1": 0.8,
+            "n": 9,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.667
+          }
+        }
+      },
+      "source": {
+        "matrix": [
+          [
+            7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            0,
+            2,
+            0,
+            0,
+            21
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            8
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": 1.0,
+            "n": 1,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 1.0
+          },
+          "klein": {
+            "f1": 0.0,
+            "n": 1,
+            "precision": 0.0,
+            "predicted": 2,
+            "recall": 0.0
+          },
+          "loods": {
+            "f1": 0.0,
+            "n": 6,
+            "precision": 0.0,
+            "predicted": 1,
+            "recall": 0.0
+          },
+          "onbekend": {
+            "f1": 0.0,
+            "n": 0,
+            "precision": 0.0,
+            "predicted": 36,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.353,
+            "n": 12,
+            "precision": 0.6,
+            "predicted": 5,
+            "recall": 0.25
+          },
+          "stal": {
+            "f1": 0.0,
+            "n": 24,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "woning": {
+            "f1": 0.778,
+            "n": 9,
+            "precision": 0.778,
+            "predicted": 9,
+            "recall": 0.778
+          }
+        }
+      },
+      "yards": {
+        "falsePositive": [
+          21,
+          36,
+          51
+        ],
+        "merged": [],
+        "missed": [
+          31
+        ],
+        "n": 17,
+        "split": []
+      }
+    },
+    "train": 36,
+    "val": {
+      "model": {
+        "matrix": [
+          [
+            5,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            20,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            2,
+            0,
+            0,
+            0,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 2,
+            "precision": 0.0,
+            "predicted": 1,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "klein": {
+            "f1": 1.0,
+            "n": 2,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0
+          },
+          "loods": {
+            "f1": 0.667,
+            "n": 3,
+            "precision": 0.5,
+            "predicted": 6,
+            "recall": 1.0
+          },
+          "onbekend": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.667,
+            "n": 8,
+            "precision": 1.0,
+            "predicted": 4,
+            "recall": 0.5
+          },
+          "stal": {
+            "f1": 0.952,
+            "n": 20,
+            "precision": 0.909,
+            "predicted": 22,
+            "recall": 1.0
+          },
+          "woning": {
+            "f1": 0.833,
+            "n": 6,
+            "precision": 0.833,
+            "predicted": 6,
+            "recall": 0.833
+          }
+        }
+      },
+      "n": 41,
+      "rule": {
+        "matrix": [
+          [
+            5,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            16,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            4,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "klein": {
+            "f1": 1.0,
+            "n": 2,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0
+          },
+          "loods": {
+            "f1": 0.4,
+            "n": 3,
+            "precision": 0.286,
+            "predicted": 7,
+            "recall": 0.667
+          },
+          "onbekend": {
+            "f1": 0.0,
+            "n": 0,
+            "precision": 0.0,
+            "predicted": 3,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.571,
+            "n": 8,
+            "precision": 0.667,
+            "predicted": 6,
+            "recall": 0.5
+          },
+          "stal": {
+            "f1": 0.865,
+            "n": 20,
+            "precision": 0.941,
+            "predicted": 17,
+            "recall": 0.8
+          },
+          "woning": {
+            "f1": 0.833,
+            "n": 6,
+            "precision": 0.833,
+            "predicted": 6,
+            "recall": 0.833
+          }
+        }
+      },
+      "source": {
+        "matrix": [
+          [
+            5,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            20
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            2,
+            3
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "scores": {
+          "gemengd": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "hoeve": {
+            "f1": 0.0,
+            "n": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "kas": {
+            "f1": null,
+            "n": 0,
+            "precision": null,
+            "predicted": 0,
+            "recall": null
+          },
+          "klein": {
+            "f1": 0.0,
+            "n": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "loods": {
+            "f1": 0.0,
+            "n": 3,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0
+          },
+          "onbekend": {
+            "f1": 0.0,
+            "n": 0,
+            "precision": 0.0,
+            "predicted": 28,
+            "recall": null
+          },
+          "overig": {
+            "f1": 0.333,
+            "n": 8,
+            "precision": 0.5,
+            "predicted": 4,
+            "recall": 0.25
+          },
+          "stal": {
+            "f1": 0.0,
+            "n": 20,
+            "precision": 0.0,
+            "predicted": 1,
+            "recall": 0.0
+          },
+          "woning": {
+            "f1": 0.714,
+            "n": 6,
+            "precision": 0.625,
+            "predicted": 8,
+            "recall": 0.833
+          }
+        }
+      },
+      "yards": {
+        "falsePositive": [
+          26,
+          37
+        ],
+        "merged": [],
+        "missed": [
+          56
+        ],
+        "n": 12,
+        "split": [
+          8
+        ]
+      }
+    }
+  }
+}

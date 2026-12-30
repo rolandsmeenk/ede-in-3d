@@ -1,0 +1,32 @@
+# Implementatieprompt voor automatische herkenning van agrarische bebouwing
+
+Werk in de bestaande repository van **Ede in 3D**. Bouw een reproduceerbare verwerking die voor de hele gemeente Ede agrarische erven herkent, de gebouwen op elk erf afzonderlijk classificeert en betrouwbare resultaten zichtbaar maakt in de bestaande Three.js-kaart. Voer een proef uit, vergelijk die met de huidige kaart en lever code, compacte gegevens, tests en een kort rapport. Laat de gebruiker op de kaart kunnen controleren waarom een gebouw een bepaalde klasse kreeg.
+
+## Begin bij de bestaande kaart
+
+- Lees `docs/map-and-assets.md`, `tools/ede_map.py` en `tools/ede_gis.py`. Gebruik `load_playable_scene()`, de officiële gemeentegrens `playableBoundary` van GM0228 en de bestaande RD-transformatie naar het lokale assenstelsel rond de Oude Kerk. Gebruik de buitenstrook alleen als ruimtelijke context. Documenteer hoe je grensgevallen toewijst.
+- Herhaal de nulmeting. In de huidige kaart vallen bij selectie op een binnenpunt van de contour 85.394 gebouwcontouren binnen de gemeente. Daarvan hebben 38.270 de algemene aanduiding `yes`, 5.773 `shed`, 146 `farm_auxiliary`, 11 `barn` en 4 `farm`. Dit zijn bronlabels. Onderzoek ook gebouwen zonder agrarisch label en voorkom dat gebouwonderdelen als losse panden meetellen.
+- Bestudeer `js/ede-farm-building-survey.js`, `js/ede-farm-building.js`, `js/landmarks.js` en `tests/ede-farm-building.test.cjs`. Behoud de negen uitgewerkte boerderijlocaties en andere handgemaakte modellen, waaronder Hoekelum, De Lange Weide en Nieuw Reemst. Gebruik deze als regressiegevallen. Het bestaande hallehuis is alleen geschikt voor een deel van de historische boerderijen.
+
+## Herken eerst het erf en daarna de gebouwen
+
+1. **Koppel de bronnen.** Combineer BAG en 3DBAG met OSM, BGT, de BRP-gewaspercelen uit `tools/build-ede-fields.py`, gedateerde PDOK-luchtfoto’s en waar beschikbaar AHN6. Koppel op betrouwbare BAG-ID’s en anders op contourverlap, afstand en oriëntatie. Houd rekening met meerdere panden per OSM-contour en andersom. Bewaar bronversies, opnamedatum en twijfelgevallen. Gebruik voor dakhoogten de gebouwpunten en het lokale maaiveld of de 3DBAG-dakvlakken. De gereduceerde AHN-boomrasters bevatten onvoldoende dakgeometrie.
+2. **Groepeer gebouwen tot erven.** Gebruik onderlinge afstand, gedeelde erfverharding, inritten, ligging ten opzichte van de weg, parallelle nokken en omliggende landbouwpercelen. Laat openbare wegen, sloten en afzonderlijke toegangen meewegen als scheiding. Verwerk overlappende tegelranden en voeg hetzelfde erf slechts één keer toe. Een woning naast een akker is op zichzelf onvoldoende bewijs.
+3. **Classificeer per pand.** Onderscheid een woonhuis op een erf, een historische boerderij met woon- en bedrijfsdeel, een langgerekte stal, een agrarische schuur of werktuigenloods, een kas, een klein bijgebouw, overige bebouwing en onbekend. Markeer een samengesteld gebouw zo nodig als gemengd. Registreer silo’s, voeropslag en mestbassins als afzonderlijke erfobjecten wanneer de bronnen dit ondersteunen. Leid uit de bouwvorm geen actuele bedrijfsactiviteit, veestapel of eigenaar af.
+4. **Vergelijk regels met lokale AI.** Maak eerst een uitlegbare classificatie op basis van oppervlakte, verhouding lengte en breedte, goot- en nokhoogte, dakhelling, herhaling van dakvlakken, materiaal en erfcontext. Vergelijk die met een model op gecontroleerde voorbeelden, eventueel aangevuld met beeldkenmerken uit luchtfoto’s. Gebruik alleen toegestane beelden en modelgewichten. Neem industriële hallen, maneges, sporthallen, tuinhuizen en recreatieparken op als lastige vergelijkingsgevallen. Registreer ontbrekende kenmerken als onbekend.
+5. **Leg de onzekerheid vast.** Bewaar per pand een stabiele sleutel, `bagId` en `osmId` indien bekend, `yardId`, klasse, betrouwbaarheid, ondersteunende en tegenstrijdige aanwijzingen, bronverwijzingen en beoordelingsstatus. Kalibreer de acceptatiegrens per klasse. Bewaar handmatige correcties apart en geef ze voorrang bij elke herbouw.
+
+## Integreer in de 3D-kaart
+
+Gebruik één compacte classificatielaag voor `js/buildings.js` en `js/bag3d.js`. Controleer `isEdeShed()` in `js/ede-neighbourhood-facades.js`, de dakprofielen, gevelwaarnemingen en `js/ede-window-lights.js`. Voorkom dat een stal woonkamerramen krijgt of dat een woonhuis op hetzelfde erf zijn ramen verliest. Behoud gemeten contouren, dakvlakken, materialen, toegangen en botsingsgeometrie. Pas alleen ontbrekende details aan. Voorkom dubbele modellen bij het laden van 3DBAG. Laat onzekere gebouwen hun huidige weergave behouden.
+
+Voeg een optionele inspectiemodus toe met gekleurde erfgrenzen, legenda en aanklikbare gebouwinformatie. Toon de reden voor de classificatie en de eventuele terugval. Houd beeldanalyse en modelverwerking buiten de browser. Maak de verwerking hervatbaar per gebied en ondersteun een proefrun zonder overschrijven en een herbouw vanuit de lokale cache.
+
+## Toets de resultaten
+
+- Begin in het Binnenveld, rond Ederveen en tussen Lunteren, Wekerom en Harskamp. Gebruik industrieterrein Frankeneng en woonwijken als tegenproef. Controleer enkele erven met moderne stallen, een verbouwde woonboerderij, twee aangrenzende erven en een erf dat over een tegelgrens loopt.
+- Stel vooraf een onafhankelijke toetsset samen. Houd alle gebouwen en foto’s van hetzelfde erf in dezelfde groep en reserveer een volledig deelgebied voor de eindtoets. Gebruik bronlabels die het model als invoer krijgt nooit als enige referentie.
+- Rapporteer gemiste, gesplitste en samengevoegde erven. Toon per gebouwklasse de aantallen, precisie, recall, F1 en een verwarringsmatrix. Rapporteer ook hoeveel gebouwen onbekend blijven. Vergelijk bronlabels, beslisregels en AI op dezelfde toetsset.
+- Maak beelden vóór en na vanuit identieke camera’s op straatniveau en vanuit de lucht. Test de overgang naar 3DBAG, behoud van handwerk, ontbrekende bronnen, reproduceerbaarheid, laadtijd en geheugengebruik. Laat de bestaande tests meelopen en rapporteer apart welke fouten al vooraf bestonden.
+
+Verwerk vervolgens de hele gemeente en publiceer een lokaal dekkingsrapport per deelgebied. Activeer alleen klassen waarvoor de toetsresultaten de gekozen grens rechtvaardigen. Laat overige uitkomsten in de inspectiemodus. Documenteer uitvoercommando’s, licenties, ontbrekende gegevens en beperkingen. Laat bestaande wijzigingen van anderen intact.

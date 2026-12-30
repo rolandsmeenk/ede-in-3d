@@ -360,10 +360,11 @@ countedMath.sqrt = (x) => {
   return realSqrt(x);
 };
 
-const { createTreeField } = loadModule(treesSource, {
+const { createTreeField, TREE_SPECIES } = loadModule(treesSource, {
   imports: {
     'three/webgpu': threeStub,
     'three/tsl': { uniform: (value) => ({ value }) },
+    './ede-tree-types.js': loadModule(readFileSync(join(__dirname, '../js/ede-tree-types.js'), 'utf8')),
     './tree-seasons.js': { packTreeStyle: (species, random) => species + random },
     './tsl-materials.js': { createTreeMaterial: (texture, options) => ({ name: 'TreeMat', texture, ...options }) },
     './building-collision.js': buildingCollision
@@ -845,4 +846,89 @@ test('compact Auto starts with fewer distant trees but still allows High', () =>
   assert.equal(field.stats.qualityLevel, 'low');
   field.setQuality('high');
   assert.equal(field.stats.qualityLevel, 'high');
+});
+
+test('regional models keep the measured footprint, compatible shaders and five distant families', async () => {
+  const { estimatedTreeModel } = await import('../js/ede-tree-types.js');
+  const { decodeEdeTreeTypes } = await import('../js/ede-tree-data.js');
+  const { gunzipSync } = require('node:zlib');
+  const asset = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../assets/ede-tree-types.json.gz'))));
+  const names = new Set(TREE_SPECIES.map(s => s.name));
+  assert.equal(names.size, TREE_SPECIES.length);
+  assert.ok(names.size >= 25);
+  for (const name of new Set(decodeEdeTreeTypes(asset).values())) assert.ok(names.has(name), name);
+  for (const model of TREE_SPECIES) {
+    assert.ok(model.style >= 0 && model.style < 4);
+    assert.ok(model.season >= 0 && model.season < 8);
+  }
+  assert.equal(TREE_SPECIES.find(p => p.name === 'larch').season, 2);
+  assert.equal(estimatedTreeModel(4, 17, 7, true, .5, .8), 'scots-pine');
+  assert.equal(estimatedTreeModel(2, 19, 4, false, .6, .9), 'columnar-poplar');
+  assert.equal(estimatedTreeModel(0, 14, 8, false, .6, .9, 3), 'maple');
+  const sites = TREE_SPECIES.map((m, i) => ({ x: 2 * i, z: 140, y: 3, height: 12, crownWidth: 7,
+    species: 0, yaw: 0, model: m.name }));
+  const field = createTreeField({}, sites, [], { regional: true, season: true });
+  assert.equal(field.stats.namedStems, sites.length);
+  for (const [level, z] of [140, -50, -450].entries()) {
+    field.update(new Vector3(24, 10, z));
+    const visible = field.meshes.filter(m => m.visible);
+    assert.equal(visible.length, level === 2 ? 5 : sites.length);
+    assert.equal(visible.reduce((n, m) => n + m.count, 0), sites.length);
+    for (const mesh of visible) {
+      assert.match(mesh.name, new RegExp(`_lod${level}_`));
+      assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+      for (let i = 0; i < mesh.count; i++) {
+        const matrix = new Matrix4();
+        matrix.elements.set(mesh.instanceMatrix.array.subarray(i * 16, i * 16 + 16));
+        const box = new Box3().copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
+        const size = box.getSize(new Vector3());
+        assert.ok(Math.abs(box.min.y - 3) < 1e-5);
+        assert.ok(Math.abs(size.y - 12) < 1e-5);
+        assert.ok(Math.abs(Math.max(size.x, size.z) - 7) < 1e-5);
+      }
+    }
+  }
+});
+
+test('streamed trees replace only procedural woodland and retain measured dimensions at every distance', () => {
+  let ready = false;
+  const lidar = {
+    update: () => Number(ready),
+    covers: () => ready,
+    visit(position, direction, cosine, density, clear, draw) {
+      if (!ready) return;
+      assert.equal(clear(9, 2, 0, 20), false);
+      assert.equal(clear(10, 2, 0, 20), true);
+      draw(10, 2, 0, 20, 7, 1, Math.abs(position.x - 10));
+    }
+  };
+  const sites = [
+    { x: 8, y: 2, z: 0, height: 12, species: 0, generatedWoodland: true },
+    { x: 17, y: 2, z: 0, height: 14, species: 1, priority: true }
+  ];
+  const field = createTreeField({}, sites, [{ minX: 8.8, minZ: -1, maxX: 9.2, maxZ: 1, maxY: 15 }],
+    { quality: 'high', lidar, regional: true });
+  const settle = x => {
+    for (let i = 0; i < 30; i++) field.update(new Vector3(x, 2, 0), { deltaMs: 40 });
+  };
+  settle(0);
+  assert.equal(field.stats.visibleTrees, 2);
+  ready = true;
+  for (const [level, x] of [0, 75, 235].entries()) {
+    settle(x);
+    const meshes = field.group.children.flatMap(g => g.children.filter(m => m.visible && m.name.startsWith('AHN6_')));
+    assert.equal(meshes.length, 1);
+    const mesh = meshes[0];
+    assert.ok(mesh.name.endsWith('lod' + level));
+    assert.equal(mesh.count, 1);
+    const matrix = new Matrix4();
+    matrix.elements.set(mesh.instanceMatrix.array.subarray(0, 16));
+    const box = new Box3().copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
+    assert.ok(Math.abs(box.min.y - 1.95) < 1e-5);
+    assert.ok(Math.abs(box.max.y - 21.95) < 1e-5);
+    assert.equal(field.stats.visibleTrees, 2);
+  }
+  ready = false;
+  settle(235);
+  assert.equal(field.stats.visibleTrees, 2);
 });

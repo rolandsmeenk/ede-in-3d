@@ -1,5 +1,9 @@
 // PDOK 2025/2026 stop bars, measured from the driver's left to right.
 export const EDE_SURVEYED_APPROACHES = {
+  // Proosdijerveldweg / Molenstraat / Slotlaan, PDOK 2026 junction 12.
+  w6955197: { bar: [[-1338.78, 40.83], [-1329.29, 37.37]], turns: 'left|through|right' },
+  w23298752: { bar: [[-1328.65, -2.65], [-1332.35, -12.17]], turns: 'left|through|right' },
+
   // Einsteinstraat / Keesomstraat / Ingenieur Lelystraat
   w768088867: { bar: [[-1697.16, 1867.15], [-1707.47, 1868.56]], turns: 'left|through|through;right' },
   w768088868: { bar: [[-1690.13, 1917.2], [-1677.93, 1916.02]], turns: 'left|through|through|right' },

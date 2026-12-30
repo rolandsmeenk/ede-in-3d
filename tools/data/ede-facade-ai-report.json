@@ -1,0 +1,278 @@
+{
+  "areas": {
+    "Bennekom": {
+      "buildings": {
+        "found": 41,
+        "rejected": 41
+      },
+      "reasons": {
+        "no-image": 182
+      },
+      "walls": {
+        "found": 182,
+        "rejected": 182
+      }
+    },
+    "Grotestraat": {
+      "buildings": {
+        "found": 66,
+        "rejected": 66
+      },
+      "reasons": {
+        "no-image": 254
+      },
+      "walls": {
+        "found": 254,
+        "rejected": 254
+      }
+    },
+    "Kolkakkerweg": {
+      "buildings": {
+        "found": 43,
+        "rejected": 43
+      },
+      "reasons": {
+        "no-image": 89
+      },
+      "walls": {
+        "found": 89,
+        "rejected": 89
+      }
+    },
+    "Marktplein": {
+      "buildings": {
+        "found": 3,
+        "rejected": 3
+      },
+      "reasons": {
+        "no-image": 18
+      },
+      "walls": {
+        "found": 18,
+        "rejected": 18
+      }
+    },
+    "Oude Kerk": {
+      "buildings": {
+        "found": 1,
+        "review": 1,
+        "visible": 1
+      },
+      "reasons": {
+        "occluded-or-incomplete": 1,
+        "one-camera": 1,
+        "partial-archive": 1,
+        "single-view-opening": 1,
+        "storey-height": 1,
+        "unverified-projection": 1
+      },
+      "walls": {
+        "found": 1,
+        "review": 1,
+        "visible": 1
+      }
+    },
+    "Torenstraat": {
+      "buildings": {
+        "found": 2,
+        "rejected": 2,
+        "review": 1,
+        "visible": 1
+      },
+      "reasons": {
+        "no-image": 3,
+        "no-openings": 1,
+        "occluded-or-incomplete": 1,
+        "one-camera": 1,
+        "partial-archive": 1,
+        "unverified-projection": 1
+      },
+      "walls": {
+        "found": 4,
+        "rejected": 3,
+        "review": 1,
+        "visible": 1
+      }
+    },
+    "Veldhuizen": {
+      "buildings": {
+        "found": 73,
+        "rejected": 73
+      },
+      "reasons": {
+        "no-image": 548
+      },
+      "walls": {
+        "found": 548,
+        "rejected": 548
+      }
+    }
+  },
+  "calibration": null,
+  "cameras": 0,
+  "catalogue": "83808168fa0f760b6e2b47da335519aaf1ce485a6b2a111d5f43d7d90a1ea394",
+  "controls": "19dfc2b592ae2d305f5bb1909dd3ddf84bd2320460263d3a51370862894e5bdf",
+  "invalid": {},
+  "metrics": {
+    "calibration": {
+      "imageWalls": 1,
+      "orthofacade": null,
+      "pairedOrthofacadeWalls": 0,
+      "pairedWithOrthofacade": null,
+      "proposals": {
+        "door": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": 0,
+          "tp": 0,
+          "truth": 1,
+          "walls": 1
+        },
+        "storefront": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": 0,
+          "tp": 0,
+          "truth": 1,
+          "walls": 1
+        },
+        "storeys": {
+          "meanAbsoluteError": null,
+          "walls": 0
+        },
+        "visibleRows": {
+          "meanAbsoluteError": null,
+          "walls": 0
+        },
+        "window": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": null,
+          "tp": 0,
+          "truth": 0,
+          "walls": 0
+        }
+      }
+    },
+    "test": {
+      "imageWalls": 1,
+      "orthofacade": null,
+      "pairedOrthofacadeWalls": 0,
+      "pairedProfile": null,
+      "pairedProfileWalls": 0,
+      "pairedWithOrthofacade": null,
+      "pairedWithProfile": null,
+      "profile": {
+        "door": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": 0,
+          "predictions": 1,
+          "recall": 0,
+          "tp": 0,
+          "truth": 1,
+          "walls": 1
+        },
+        "storefront": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": null,
+          "tp": 0,
+          "truth": 0,
+          "walls": 0
+        },
+        "storeys": {
+          "meanAbsoluteError": null,
+          "walls": 0
+        },
+        "visibleRows": {
+          "meanAbsoluteError": 0,
+          "walls": 1
+        },
+        "window": {
+          "matchedWalls": 1,
+          "medianErrorM": {
+            "centre": 0.08,
+            "height": 0.04,
+            "width": 0.138
+          },
+          "precision": 0.6667,
+          "predictions": 3,
+          "recall": 0.6667,
+          "tp": 2,
+          "truth": 3,
+          "walls": 1
+        }
+      },
+      "profileWalls": 1,
+      "proposals": {
+        "door": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": 0,
+          "tp": 0,
+          "truth": 1,
+          "walls": 1
+        },
+        "storefront": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": null,
+          "predictions": 0,
+          "recall": null,
+          "tp": 0,
+          "truth": 0,
+          "walls": 0
+        },
+        "storeys": {
+          "meanAbsoluteError": null,
+          "walls": 0
+        },
+        "visibleRows": {
+          "meanAbsoluteError": null,
+          "walls": 0
+        },
+        "window": {
+          "matchedWalls": 0,
+          "medianErrorM": {},
+          "precision": 0,
+          "predictions": 3,
+          "recall": 0,
+          "tp": 0,
+          "truth": 1,
+          "walls": 1
+        }
+      }
+    }
+  },
+  "model": [
+    {
+      "ade": [
+        "nvidia/segformer-b0-finetuned-ade-512-512",
+        "489d5cd81a0b59fab9b7ea758d3548ebe99677da",
+        "209caa9091e4632f7c8883c11170cd08ad29af68b23c09590aa4a5befb1a2a7f",
+        "6ae39addd01de6b1b8bde2cf677d43a5cd733424b8d186de3f95d1c51fee23f9"
+      ]
+    },
+    "mps",
+    "2.15.0",
+    "4.57.6",
+    "5.1.0",
+    "2.5.5",
+    {
+      "cmp-base-v1.safetensors": "cc7031005a39e42a4e4b6a2cd2d833eb7b4d1f74d792033bdfcaa8d895ec5ede"
+    }
+  ],
+  "split": "08bf4c747ee9b6e1cb7640987c6f041ca45a33818f2d07b44d1b9e8025fb301d",
+  "version": 1
+}

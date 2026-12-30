@@ -3,13 +3,16 @@ import { userData } from 'three/tsl';
 import { addMemberStroke, createMemberStrokes, memberStrokeMaterial, memberStrokeMesh } from './ede-mast-strokes.js';
 import { createRoadFurnitureAtlases } from './road-furniture-atlas.js';
 import {
-  SIGN_FOIL, createSignRetroreflection, createRetroreflectiveSignMaterial, createSurveyedSignMaterial, roadFurnitureVisibility
+  SIGN_FOIL, createReflectorMaterial, createSignRetroreflection, createRetroreflectiveSignMaterial,
+  createSurveyedSignMaterial, roadFurnitureVisibility
 } from './retroreflective-sign-material.js';
 import {
   ROAD_FURNITURE_CELL, ROAD_FURNITURE_PAD, advanceRoadFurnitureFade, indexRoadFurniture,
-  roadFurnitureCellBounds, roadFurnitureCellVisible
+  roadFurnitureCellBounds, roadFurnitureCellKey, roadFurnitureCellVisible
 } from './ede-road-furniture-cells.js';
 import { createRoadFurniturePlacement, isA12Hectometer } from './ede-road-furniture-placement.js';
+import { placeReflectors, reflectorApproach, reflectorStations } from './ede-reflectors.js';
+import { containsPlayablePoint, waterAtExact } from './city-config.js';
 import { edeRoadCells, nearestEdeRoad, overlapsEdeTravelPavement } from './ede-geometry.js';
 import { gradeProfileAt, gradeWayAt } from './ede-grade.js';
 import { getTerrain, terrainHeightAt } from './terrain.js';
@@ -37,22 +40,35 @@ export function roadFurnitureReplacementIds(cells, detail = []) {
     for (const record of records) {
       if (record.type === 'rvv') ndw.add(record.id.replace(/^ndw:/, ''));
       if (record.type !== 'hecto') continue;
-      const key = `${record.wegnummer}/${record.hectometer}`;
+      const key = record.hectometer;
       if (!hectometers.has(key)) hectometers.set(key, []);
       hectometers.get(key).push(record);
     }
   }
   for (const feature of detail) {
     if (feature.type !== 'hectometre' || !feature.position) continue;
-    const key = `${feature.route}/${String(feature.label).replace('.', ',')}`;
-    if (hectometers.get(key)?.some(record =>
-      Math.hypot(record.x - feature.position[0], record.z - feature.position[1]) <
-        (isA12Hectometer(record) && record.roadSectionId != null && record.roadSectionId === feature.nwbId ? 30 : 16) &&
-      (!Number.isFinite(record.yaw) || !Number.isFinite(feature.angle) || Math.cos(record.yaw - feature.angle) > 0.5))) {
+    const key = String(feature.label).replace('.', ',');
+    if (hectometers.get(key)?.some(record => {
+      const distance = Math.hypot(record.x - feature.position[0], record.z - feature.position[1]);
+      const alignment = Number.isFinite(record.yaw) && Number.isFinite(feature.angle)
+        ? Math.cos(record.yaw - feature.angle) : undefined;
+      // Some 1GIS motorway signs lack a route. Match only mainline signs with
+      // the same label, facing the same traffic across the shoulder.
+      if (feature.route && feature.route !== record.wegnummer) return false;
+      if (feature.source === '1gis' && /^A(12|30)$/.test(record.wegnummer) &&
+          !record.hecto_lttr && !record.weglet && distance < 22 && alignment > 0.9) return true;
+      const sameSection = isA12Hectometer(record) && record.roadSectionId != null && record.roadSectionId === feature.nwbId;
+      return Boolean(feature.route) && distance < (sameSection ? 30 : 16) && (alignment == null || alignment > 0.5);
+    })) {
       replaced.add(feature.id);
     }
   }
   return { ndw, hectometers: replaced };
+}
+
+function reflectorBlocked(x, z, layer, rail) {
+  return !containsPlayablePoint(x, z) || overlapsEdeTravelPavement(x, z, layer, rail ? 0.06 : 0.22) ||
+    !rail && waterAtExact(x, z);
 }
 
 function matchRoad(feature) {
@@ -107,15 +123,30 @@ function nearbyGantry(x, z, yaw, gantries) {
   return found;
 }
 
-export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries = [], surveyedGroup, nbdTexture, webgpu = false } = {}) {
+export function buildEdeRoadFurniture(scene, cells, {
+  surfaces, detail, gantries = [], surveyedGroup, nbdTexture, webgpu = false, reflectors = true, railProfiles,
+} = {}) {
   if (!cells?.size) return null;
   const records = [...cells.values()].flatMap(cell => cell.records);
   const { faces } = createRoadFurnitureAtlases(records);
   const surveyedBoards = surveyedGroup && nbdTexture ? (detail ?? []).filter(f => f.type === 'directionalSign') : [];
   const group = new THREE.Group();
   group.name = 'Ede road furniture';
-  const snap = createRoadFurniturePlacement(surfaces, detail);
+  const snap = createRoadFurniturePlacement(surfaces, detail, reflectors ? railProfiles : []);
   const retro = createSignRetroreflection();
+  const reflectorMaterial = reflectors && createReflectorMaterial(retro);
+  if (reflectors) {
+    // A run can cross a cell containing no signs. Only fit its cross-sections
+    // when the camera actually visits the cell.
+    for (const station of reflectorStations(records)) {
+      const key = roadFurnitureCellKey(station.x, station.z);
+      if (!cells.has(key)) {
+        const [ix, iz] = key.split('/').map(Number);
+        cells.set(key, { ix, iz, records: [], spawnAlpha: 0 });
+      }
+      (cells.get(key).stations ??= []).push(station);
+    }
+  }
   if (surveyedBoards.length) {
     const material = createSurveyedSignMaterial(nbdTexture, retro);
     for (const mesh of surveyedGroup.children) {
@@ -124,6 +155,13 @@ export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries
   }
   const pole = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
   const tube = new THREE.BoxGeometry();
+  const postShape = new THREE.BoxGeometry(1, 1, 1, 8);
+  const vertices = postShape.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    // Clip the two top corners of the moulded cap.
+    if (vertices.getY(i) > 0 && Math.abs(vertices.getX(i)) === 0.5) vertices.setY(i, 0.484);
+  }
+  postShape.computeVertexNormals();
   const panel = new THREE.PlaneGeometry();
   const steel = new THREE.MeshStandardNodeMaterial({ color: 0x919da2, roughness: 0.66, metalness: 0.42, alphaTest: 0.5 });
   steel.opacityNode = roadFurnitureVisibility();
@@ -132,13 +170,14 @@ export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries
   const object = new THREE.Object3D();
   const axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const active = new Set();
-  const stats = { records: records.length, cells: cells.size, builtCells: 0, activeCells: 0, activeBatches: 0, activeInstances: 0 };
+  const stats = { records: records.length, cells: cells.size, builtCells: 0, activeCells: 0, activeBatches: 0, activeInstances: 0,
+    reflectorPosts: 0, railReflectors: 0, sharedHectometers: 0 };
   const surveyedIds = new Set(surveyedBoards.map(board => board.id));
   const roadFor = new Map();
   const clusters = new Map();
   for (const cell of cells.values()) {
     let minY = Infinity, maxY = -Infinity;
-    for (const record of cell.records) {
+    for (const record of cell.stations ? cell.records.concat(cell.stations) : cell.records) {
       const ground = terrainHeightAt(record.x, record.z);
       minY = Math.min(minY, ground);
       maxY = Math.max(maxY, ground + 12);
@@ -180,6 +219,24 @@ export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries
 
   function buildCell(cell) {
     const support = [], truss = [], panels = new Map(), braces = createMemberStrokes();
+    const markers = [], shared = new Map();
+    for (const station of cell.stations ?? []) {
+      const { x, z } = station;
+      const nearby = edeRoadCells({ minX: x, maxX: x, minZ: z, maxZ: z }, 12);
+      const road = reflectorApproach(station, new Set([...nearby.values()].flat()));
+      if (!road) continue;
+      for (const marker of placeReflectors(station, road, snap, reflectorBlocked)) {
+        const { x, z, guardrail, railTop, hecto } = marker;
+        const base = guardrail ? railTop - 0.02 : terrainHeightAt(x, z) - 0.08;
+        const height = guardrail ? 0.25 : 1.03;
+        if (!Number.isFinite(base)) continue;
+        markers.push({ ...marker, base, height });
+        if (hecto) shared.set(hecto, { x, z, top: base + height, yaw: marker.yaw });
+        if (guardrail) stats.railReflectors++;
+        else stats.reflectorPosts++;
+      }
+    }
+    stats.sharedHectometers += shared.size;
     const addFace = (feature, x, y, z, yaw) => {
       const face = faces.get(feature.id);
       if (!face) return;
@@ -229,6 +286,12 @@ export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries
       if (surveyedIds.has(f.surveyedId) || f.pole && f.pole.owner !== f) continue;
       const face = faces.get(f.id);
       if (!face) continue;
+      const post = shared.get(f);
+      if (post) {
+        const { x, z, top } = post;
+        addFace(f, x, top + face.height / 2 - 0.015, z, post.yaw);
+        continue;
+      }
       const { road, yaw } = approach(f);
       if (!Number.isFinite(yaw) || (isA12Hectometer(f) && !road)) continue;
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -325,6 +388,21 @@ export function buildEdeRoadFurniture(scene, cells, { surfaces, detail, gantries
       if (!transforms.length) continue;
       const mesh = addMesh(geometry, steel, transforms.length);
       transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    }
+    if (markers.length) {
+      const geometry = postShape.clone();
+      const dimensions = new THREE.InstancedBufferAttribute(new Float32Array(markers.length * 2), 2);
+      geometry.setAttribute('reflectorSize', dimensions);
+      const mesh = addMesh(geometry, reflectorMaterial, markers.length);
+      mesh.name = 'Ede roadside reflectors';
+      markers.forEach(({ x, z, base, height, twoWay, yaw }, i) => {
+        object.position.set(x, base + height / 2, z);
+        object.rotation.set(0, yaw, 0);
+        object.scale.set(0.125, height, 0.055);
+        object.updateMatrix();
+        mesh.setMatrixAt(i, object.matrix);
+        dimensions.setXY(i, height, twoWay ? 1 : 0);
+      });
     }
     for (const [texture, signs] of panels) {
       if (!materials.has(texture)) materials.set(texture, createRetroreflectiveSignMaterial(texture, retro));

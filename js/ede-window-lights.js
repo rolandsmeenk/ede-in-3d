@@ -42,7 +42,8 @@ const osmUses = {
 };
 
 // Integer part selects the schedule. The fraction keeps the same building pattern across views.
-export function windowLightKey(building, x, z) {
+export function windowLightKey(building, x, z, yardRole) {
+  if (yardRole === 'stal') return 0;
   const use = building?.bagUse ?? osmUses[building?.kind] ?? 'unknown';
   if (use === 'unlit') return 0;
   const id = building?.id ?? `${Math.round(x)}/${Math.round(z)}`;

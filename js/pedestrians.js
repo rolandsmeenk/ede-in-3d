@@ -1775,8 +1775,19 @@ class PersonRig {
     this.solve(null, { skate: true, blades });
   }
 
-  // Bones of the whole body from the feet, pelvis and gait state (world space)
-  solve(kite = null, sport = null) {
+  // Keep the feet under the knees and the hips on a fixed-height chair.
+  sit(seatY) {
+    this.pelvisY = seatY + 0.122 * this.s;
+    this.pelvisTilt = 0.10;
+    for (const foot of this.feet) {
+      foot.ax = foot.px + Math.sin(this.yaw) * 0.38 * this.s;
+      foot.az = foot.pz + Math.cos(this.yaw) * 0.38 * this.s;
+    }
+  }
+
+  // Bones of the whole body from the feet, pelvis and gait state (world space).
+  // Optional grip targets are in local metres relative to the pelvis, left first.
+  solve(kite = null, sport = null, hands = null) {
     const s = this.s;
     const g = this.gait;
     const run = this.run;
@@ -1801,12 +1812,20 @@ class PersonRig {
 
     // Arms swing against the legs, a little behind them (elbows bend more on the forward swing, ~90 degrees running)
     const swingAmp = 0.42 * this.armSwing * g * (1 + run * 0.3);
-    if (kite || sport) qY(_qRoot, yaw);
+    if (kite || sport || hands) qY(_qRoot, yaw);
     for (let i = 0; i < 2; i++) {
       const side = SIDES[i];
       const flex = 0.06 - side * this.arm * swingAmp + idle * 0.02;
       const abduction = 0.1 + (this.girth - 1) * 0.35 + run * 0.08 + (sport?.skate ? 0.42 : 0);
       this.jointFrom(BONE.CHEST, LIMB.upperArm[i], _qChest, _chest, _shoulder);
+      if (hands) {
+        _front.set(0, 0, 1).applyQuaternion(_qRoot);
+        _pole.set(side * 0.72, -1, -0.3).applyQuaternion(_qRoot);
+        _target.copy(hands[i]).applyQuaternion(_qRoot).add(_pelvis);
+        this.limb(LIMB.upperArm[i], LIMB.forearm[i], _shoulder, _target,
+          UPPER_ARM * s, (FOREARM + 0.07) * s, _pole, _front, side * ARM_BIND_ABDUCTION);
+        continue;
+      }
       if (kite) {
         const right = side < 0;
         _front.set(0, 0, 1).applyQuaternion(_qRoot);

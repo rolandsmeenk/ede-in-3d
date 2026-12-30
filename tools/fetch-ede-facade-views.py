@@ -19,8 +19,8 @@ FIELDS = ("id,geometry,computed_geometry,camera_type,camera_parameters,computed_
 def fetch(token, output, view):
     image_id, resolution = view
     query = urllib.parse.urlencode({"fields": FIELDS})
-    req = urllib.request.Request(f"https://graph.mapillary.com/{image_id}?{query}",
-                                 headers={"Authorization": f"OAuth {token}"})
+    req = urllib.request.Request(f"https://graph.mapillary.com/{image_id}?{query}")
+    req.add_unredirected_header("Authorization", f"OAuth {token}")
     try:
         with urllib.request.urlopen(req, timeout=45) as response:
             record = json.load(response)

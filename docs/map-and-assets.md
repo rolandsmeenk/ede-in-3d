@@ -10,6 +10,7 @@ Most map layers are built offline and bundled with the game. Nearby 3DBAG tiles 
 | --- | --- | --- |
 | Base map and routing | Street and path connections, parks, waterways, tracks and fallback building footprints | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | Terrain and surface colours | Ground elevations, local height checks and colour samples for roofs, roads and land cover | [AHN via PDOK](https://www.ahn.nl/dataroom) · [2025 aerial imagery via PDOK](https://nationaalgeoregister.nl/geonetwork/srv/metadata/7b424340-25c5-4c95-8dbf-bf1d87888566) |
+| Individual trees | Additional crown locations, estimated heights and widths from laser returns | [AHN6 point clouds and build](#individual-trees-from-ahn6) |
 | Forest canopies | Distant woodland crowns and their measured relief | [Friedenau Society](https://www.friedenau.eu/praktijkvoorbeelden/boomkroonbedekkingskaart-voor-nederland) · [Klimaateffectatlas, CC BY 4.0](https://www.klimaateffectatlas.nl/nl/boomkroonbedekking) |
 | Wildlife and habitat | An 8 m land cover grid for De Ginkel and Planken Wambuis, plus mapped ponds, paths, sand and heath for 20 binocular encounters | [Gelderland management areas](#refresh-the-nature-habitat-layer) · [Wildlife sources by animal](../tools/data/ede-wildlife.sources.md) |
 | Buildings and façades | LoD 2.2 building shapes, offline façade measurements and neighbourhood profiles | [3DBAG](https://docs.3dbag.nl/en/) · [Façade evidence credits](../assets/ede-facades.SOURCES.md) · [CBS neighbourhood boundaries](https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart-2025) |
@@ -140,7 +141,7 @@ The sports generator fits markings and equipment to 169 mapped outdoor playing a
 
 ### Reusable farm buildings (Hallehuis and barn)
 
-The reusable farm building generator creates traditional Veluwe farm complexes consisting of a farmhouse (*voorhuis* / *woonhuis*) and barn (*achterhuis* / *schuur*), applied to the rural buildings marked `kind: "farm"` across Ede.
+The reusable farm building generator creates traditional Veluwe farm complexes consisting of a farmhouse (*voorhuis* / *woonhuis*) and barn (*achterhuis* / *schuur*) at the nine surveyed sites below. The separate [municipal farmyard layer](erven.md) classifies individual footprints and only suppresses generated residential openings on validated stables. Open **Map → Erven** to inspect the evidence.
 
 | Site | Footprint and architectural reference |
 | --- | --- |
@@ -359,6 +360,24 @@ uv run --with pyproj==3.8.0 --with 'shapely>=2.1' python -B \
   tools/build-ede-terrain-paving.py /tmp/ede-paved-terrain-20261126 --fetch --date 2026-11-26
 ```
 
+## Walking and cycling alignment
+
+The simulation fits existing ground-level paths to the loaded BGT paving during graph construction. Perpendicular sections find the centers of nearby `voetpad`, `voetgangersgebied` and `fietspad` polygons. Consecutive sections must agree before the path moves. Shared vertices stay connected, and approaches taper into existing crossings. The fitter checks clearance, road intersections and surface coverage before accepting a change. Bridges, tunnels, signed mountain bike routes and ambiguous sections retain their mapped geometry.
+
+OpenStreetMap and the access rules determine permitted directions. Turning off the BGT overlay leaves the fitted simulation paths in place.
+
+Run `node tools/audit-ede-path-alignment.mjs` to compare the paths before and after alignment across all five paving packs and within 50 m of the Rembrandtlaan roundabout. It samples eligible ground-level paths at one-metre intervals, excluding crossings. The sample count varies slightly with path length and subdivision. The comparison omits scene obstacles and includes shared routes and places without surveyed paving, so the percentages measure surface overlap only.
+
+### Roundabout crossings
+
+The walking graph reads marked zebras from the street inventory within 30 m of an audited roundabout. The automatic match needs a motor road and pedestrian paths on both sides. Adjacent or overlapping markings across a divided approach can form one traversal. Both carriageways keep their vehicle yielding rules.
+
+Where the walking graph stops short, `js/ede-reviewed-zebras.js` lists approaches traced on BGT paving and keyed to specific NDW and OSM records. The graph checks the current markings, positions, ground level, curb paving, road intersections and scene clearance before adding each walk. The two park roundabouts on Laan der Verenigde Naties share a sidewalk. The Ericalaan approach ends before the service road. A reviewed stripe missing a vehicle edge reference can bind to the recorded road within its full junction span. The source inventory keeps its original match ratings.
+
+Run `node tools/audit-ede-roundabout-crossings.mjs --all` for the inventory and unresolved records. The offline check uses the five paving packs without scene obstacles. It verifies both walking directions and their vehicle control references. The current inventory has 24 roundabouts, 16 with nearby zebra records. All 81 records are linked. Four already had walking links and 77 form 48 additional paths at 15 roundabouts. The manual review resolved 35 records across 11 roundabouts, adding 20 paths and completing the Hakselseweg crossing.
+
+In **Debug → View Rembrandtlaan**, follow the four gold walking links over Rembrandtlaan, Rubensstraat and both arms of Frans Halslaan. Toggle **Cycling paths** off to inspect the walking circuit on its own.
+
 ## Refresh road materials and lanes
 
 PDOK BGT polygons supply physical material boundaries and surveyed carriageway widths. Detailed BGT classes take precedence. Compatible OpenStreetMap surface tags refine broad classes. The materials use the local PDOK aerial vertex colours as tint and respond to the existing wetness controls. Roads and paths use their mapped level and the fitted bridge and tunnel profiles.
@@ -386,7 +405,13 @@ The offline bake fits A12 and A30 lanes to 1GIS markings, cross-checks available
 
 ```sh
 uv run --python 3.12 --with pyproj==3.8.0 --with 'shapely>=2.1' python tools/build-ede-fitted-lanes.py
+node tools/build-ede-lane-fallbacks.mjs
+node tools/audit-ede-lane-alignment.mjs --debug-only --before-profiles
+node tools/audit-ede-lane-alignment.mjs --debug-only
+node --test tests/ede-lane-profiles.test.cjs tests/ede-fitted-lanes.test.cjs
 ```
+
+The second command regenerates the BGT corrections for the municipal graph. Run it on its own when only the fallback algorithm changes. The two audits compare the same traffic overlay without and with the local cross sections. Omit `--debug-only` to include unused lanes. The viewer loads the corrections together with the fitted lanes. Use `?laneFits=on` to enable them in compact mode.
 
 The bake reads the checked-in 1GIS and motorway snapshots, the BGT road asset, and the [aerial trace manifest](../tools/data/ede-lane-aerial-traces.json). The [GIS frame and controls](../tools/data/ede-gis-v1.md) document the pinned PROJ release, RDNAPTRANS2018 grid, axis order, and Oude Kerk export. The [verification report](../tools/data/ede-fitted-lanes-verification.md) records the reviewed sites, fallback reasons, and paired browser checks.
 
@@ -480,6 +505,14 @@ uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.1.2 --with ijson \
 ```
 
 Omit `--fetch` to use the cached sources. The bundled build used the Geofabrik Gelderland extract because Overpass was unavailable. To rebuild from an extract, add `--with osmium` to `uv run` and `--osm-pbf /path/to/gelderland-latest.osm.pbf` to the script. Compare against the original furniture with `?perf=1&roadFurniture=off`. In profiling mode, `__slopwaw.roadFurniture` reports active cells, batches and instances.
+
+### Roadside reflectors
+
+The road furniture layer estimates reflector positions on the A12, A30, N224, N304, N310 and N781. It uses consecutive mainline NWB hectometer points, matches the carriageway and uses a mapped speed limit of at least 80 km/h as a proxy for rural sections. Straight stretches get roughly 50 m spacing. Bends get shorter intervals based on the change in road heading, following the [CROW guidance on bends](https://kennisbank.crow.nl/public/gastgebruiker/FVV/Richtlijnen_voor_de_bebakening_en_markering_van_wegen_2024/1.2_Bebakening_van_horizontale_en_verticale_bogen/11022). These positions are inferred from the bundled data and require no separate download.
+
+The renderer fits posts to BGT road edges, checks clearance and uses short mounts on the rendered guardrails. Hectometer signs share the support where possible. Headlights pick up red lenses on the right and white backs on the left on two-way roads. Divided carriageways get red reflectors along the right shoulder.
+
+Run `node --test tests/ede-reflectors.test.cjs` to check the bundled map. Compare with `?perf=1&reflectors=off`. The counters `reflectorPosts`, `railReflectors` and `sharedHectometers` in `__slopwaw.roadFurniture` accumulate as the camera visits new cells.
 
 ### Refresh parcel details and electricity houses
 
@@ -577,6 +610,8 @@ uv run --with pyproj==3.8.0 --with numpy --with pillow \
 
 ## Refresh Ede’s façade layouts
 
+The [local AI façade pilot and measurements](ai-gevelanalyse.md) cover the municipal wall catalogue, offline image analysis and an optional staging build. Automatic application remains disabled.
+
 The offline bake matches reviewed Mapillary views to individual LoD 2.2 walls. It uses CBS neighbourhoods, building types and wall roles to choose layouts for unobserved walls. Each distinct BAG building contributes one vote to a profile. The game uses an individual measurement first, then a supported neighbourhood profile, an Ede-wide profile for the same building type, or procedural shading. Mapped shared walls stay blank.
 
 The game reads façade parameters near the camera alongside the existing BAG tiles. Shared tileable surfaces and material masks draw masonry, glazing, doors, frames and sills. Selected openings, including the Oude Kerk entrance and the Torenstraat storefront, use modeled recesses near the camera. The buildings retain their BAG proportions, and PDOK aerial colour supplies the roof reference. Street imagery stays in the offline review cache. [Façade evidence credits](../assets/ede-facades.SOURCES.md)
@@ -584,7 +619,7 @@ The game reads façade parameters near the camera alongside the existing BAG til
 The catalogue and bake can reuse the checked-in measurements. Omit `--fetch` to reuse the pinned BAG and CBS source cache.
 
 ```sh
-uv run --python 3.12 --with 'shapely>=2.1' --with pyproj==3.8.0 --with flatgeobuf \
+uv run --python 3.12 --with 'shapely>=2.1' --with pyproj==3.8.0 --with flatgeobuf --with numpy \
   python tools/catalogue-ede-facade-walls.py /tmp/ede-facades-catalogue /tmp/ede-facades-walls.json --fetch
 python3 tools/build-ede-facades.py /tmp/ede-facades-walls.json tools/data/ede-facade-observations.json \
   --report tools/data/ede-facade-coverage.json
@@ -632,7 +667,7 @@ Review source matches, occlusion, colour and opening measurements before replaci
 
 ## Refresh the tree inventory
 
-PDOK BGT supplies individual tree locations. Ede’s municipal inventory enriches nearby points with species groups and height and trunk-diameter ranges. OpenStreetMap contributes additional tree locations. The build joins the sources in RD New, then writes one compact asset for the current scene grid. Missing sizes and species receive deterministic estimates, and woodland outside mapped clusters still gets procedural trees.
+PDOK BGT supplies individual tree locations. Ede’s municipal inventory enriches nearby points with species groups and height and trunk-diameter ranges. OpenStreetMap contributes additional tree locations. The build joins the sources in RD New, then writes one compact asset for the current scene grid. The full map matches trees with missing dimensions to AHN6 peaks. Unresolved sizes and species receive deterministic estimates. Procedural woodland supplies fallback coverage.
 
 ```sh
 python3 tools/fetch-ede-trees.py /tmp/ede-tree-sources --date 2026-11-18
@@ -649,6 +684,124 @@ The 26 November 2026 build uses the GML-light `begroeidterreindeel` extract for 
 uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.1.2 --with numpy \
   python -B tools/build-ede-woodland.py /tmp/ede-bgt-vegetation-municipality-20261126.zip
 ```
+
+### Tree shapes and street clearance
+
+Ede uses 29 procedural tree profiles. Nearby models vary trunk taper, branching, crown spread, droop, foliage and seasonal behaviour. Five shared silhouettes limit distant drawing costs. Measured height and crown width take precedence at every distance. The four bark styles and original EDT family codes remain compatible.
+
+The 29 December 2026 build matched 13,755 existing stems to named records from [Gemeente Ede, monumentale-bomen](https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&request=GetCapabilities) and [Provincie Gelderland, roadside trees](https://geoportaal.gelderland.nl/gisserver/rest/services/Overig/Mobiliteit/MapServer/673). Matching uses mutual nearest neighbours in RD New with a 30 cm ambiguity margin. Within an existing source the maximum distance is 2.5 m for municipal trees and 2 m for provincial trees. Other matches require a distance of at most 75 cm. Conflicting models are withheld. Many species share a genus-level model. For the remaining trees, including streamed AHN6 crowns, shape is an estimate based on available family, dimensions, stand and seasonal group. The AHN measurements do not identify species.
+
+The street correction bake compares ground-level stems, poles and oriented furniture footprints with BGT traffic polygons and uncovered OSM road and cycleway segments. It tries short shifts within 2 m and reserves at least 12 cm beyond the footprint at a new position. Buildings, water, railways, walking routes, parking, access surfaces and other inventory objects constrain the search. If no candidate fits, the display omits that object. The source inventories stay intact. Surveyed stems, fitted or surveyed lamps, traffic controls and explicit manual corrections retain priority. A separate check removes only isolated inferred hedge segments shorter than 1.5 m, including checks across tile boundaries.
+
+Both optional overlays use the original coordinates as keys. Tree types are resolved before placement, so shifting a tree preserves its inventory match. Furniture colliders and bicycle parking use the corrected positions. If an overlay is unavailable, the viewer can still load the inventories. Inspect `window.__slopwaw.streetClearance`, `treeStats.byModel` and `treeStats.namedStems` in the profiling view. Model counts describe the planted inventory and fallback woodland before camera-dependent streaming.
+
+To refresh the overlays, build the tree, paving, lamp, parcel and detail assets first. Use the actual snapshot date for a fresh download.
+
+```sh
+mkdir -p /tmp/ede-tree-sources
+curl -fL 'https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&request=GetFeature&version=2.0.0&typeNames=Ede:monumentale-bomen&outputFormat=application%2Fjson&srsName=EPSG%3A4326' -o /tmp/ede-tree-sources/monumental.geojson
+uv run --with pyproj==3.8.0 --with shapely==2.2.0 python -B tools/fetch-ede-trees.py /tmp/ede-tree-sources --date 2026-12-29 --expansion-only --playable
+uv run --with pyproj==3.8.0 --with shapely==2.2.0 --with scipy==1.18.1 python -B tools/ede_tree_types.py /tmp/ede-tree-sources/monumental.geojson /tmp/ede-tree-sources/gelderland-2026-12-29.geojson
+uv run --with pyproj==3.8.0 --with shapely==2.2.0 python -B tools/ede_street_clearance.py
+uv run --with pyproj==3.8.0 --with shapely==2.2.0 --with scipy==1.18.1 python -B tests/test_ede_street_clearance.py
+node --test tests/ede-street-clearance.test.cjs tests/trees.test.cjs
+```
+
+### Tree species predictions for GM0228
+
+Open **Map → Bomen** and click a dot. **Voorbeeld Ede** selects a registered oak near the town centre. Green marks matched inventory records, gold marks AI proposals with scores of at least 75 and grey marks lower scores. The map shows the original location even when street clearance has displaced or hidden the 3D model. Generated woodland filler has no observation to classify.
+
+![Selecting a tree in the Ede atlas](../assets/screenshots/ede-tree-ai.jpg)
+
+The [validation report](../assets/ede-tree-ai/report.json) covers 1,449,452 source records, including 127,213 inventory stems, 498 northern records, 11,344 northern crown samples and 1,310,397 AHN6 crowns. Ten additional records coincide with other positions. The output preserves each source row. Detection counts can differ from the actual number of living trees.
+
+**Inputs.** Training uses the 13,755 matches to named municipal and provincial records in `ede-tree-types.json.gz`. The 24 labels range from species to broader groups such as oak and maple. Feature extraction measures the same 80 inputs at every position. It samples two 2025 colour-infrared orthophotos at 50 cm per pixel, in a 2 m inner disc and an outer ring to 5 m. Channel means, variation, texture and seasonal differences are image statistics. The JPEG colours cannot supply calibrated reflectance. Local AHN surface minus terrain measurements on a 2 m grid describe the centre, slope and extent of each crown out to 8 m. Inventory-specific dimensions, species codes, coordinates and neighbouring labels are excluded from the classifier.
+
+- [PDOK aerial imagery, 2025](https://www.pdok.nl/-/luchtfoto-2025-nu-beschikbaar-bij-pdok) · © Beeldmateriaal Nederland, CC BY 4.0. The CIR WMS layers are `2025_orthoHRIR` (early spring) and `2025_ortho25IR` (late spring and summer).
+- [PDOK AHN WCS](https://service.pdok.nl/rws/ahn/wcs/v1_0?service=WCS&request=GetCapabilities) · © AHN. The model uses `dtm_05m` and `dsm_05m` at 0.25 scale. The individual tree locations use the separate AHN6 method below.
+- [Checksums of the 736 images and 208 rasters](../tools/data/ede-tree-ai-images.sha256). The WCS can change. Keep the original cache for exact reproduction.
+
+**External training trees.** The [comparison by species group](../assets/ede-tree-ai/vergelijking.html) and [CSV](../assets/ede-tree-ai/vergelijking.csv) compare three models. The additional points are used only for training. The Ede inventory, its known labels and the set of prediction sites are unchanged.
+
+| Register | Source rows | Matched label, year and spacing | Passed image and height checks | Used |
+| --- | ---: | ---: | ---: | ---: |
+| [Gemeente Arnhem, Bomenkaart](https://www.arcgis.com/home/item.html?id=4d988cd7848049d3a574fcbd477985be) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 46,778 | 37,683 | 20,909 | 13,462 |
+| [Gemeente Utrecht, park and street trees](https://open.utrecht.nl/dataset/bomen/24462069-4993-4106-9e69-a52d5e56baac) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 136,889 | 96,692 | 45,766 | 18,176 |
+| [Gemeente Utrecht, bosplantsoen](https://services-eu1.arcgis.com/SMnoOtmU2UWf0vRp/arcgis/rest/services/bomenkaart_2026/FeatureServer/1) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 25,505 | 13,524 | 11,084 | 3,736 |
+
+The importer maps Latin names to the same 24 groups and accepts recorded planting years from 1500 through 2024. It excludes stems with another register point within 4 m, including duplicate or unknown records across layers. The same PDOK sampling code checks height, vegetation, crown density, spring imagery and AHN coverage. The checks are proxies for a living crown at the stem. They cannot rule out every replacement or neighbouring tree. The seeded sample keeps up to three examples per group per 100 m square and 2,000 per group per city. The closest selected point is 1,222 m from an Ede reference. The report stores register hashes and per-layer counts. Keep the cached snapshots and [checksums of the 418 extra photos and 138 rasters](../tools/data/ede-tree-ai-external.sha256) for reproduction.
+
+**Validation.** Each balanced Extra Trees classifier has 160 trees. One learns from Ede, the other from Ede plus 35,374 external trees. The combined model averages their probabilities after aligning class IDs. All variants use identical Ede splits. Five outer folds keep 1 km blocks together and exclude training stems within 25 m of test points. Each fold fits separate logistic calibrators on three inner spatial folds using the winning class, its vote and the margin over the runner-up. Only Ede records enter calibration or evaluation.
+
+| Model | Correct out of 13,755 | Mean recall across groups | Score ≥ 75 | Precision at ≥ 75 |
+| --- | ---: | ---: | ---: | ---: |
+| Ede | 9,301 (67.62%) | 15.62% | 6,084 | 88.31% |
+| Pooled training | 8,906 (64.75%) | 18.15% | 6,268 | 87.56% |
+| Combined, used in viewer | 9,371 (68.13%) | 16.92% | 6,300 | 88.25% |
+
+The combined model improved overall accuracy in each of the five folds. Pooling alone gave higher mean recall but reduced overall accuracy. These figures compare methods on the same spatial folds. There is no separate final test set. Mature avenue and monumental trees dominate the Ede sample. Estimates for rare species and dense woodland remain uncertain.
+
+Low vegetation evidence, sparse class support or missing elevation data cap scores at 49. High scores require at least 25 high-scoring calibration examples for that label with at least 75% correct. Other labels are capped at 69. Registered stems keep the independent score from their own fold, including 13 high-scoring red oak suggestions (9 correct). Only oak and beech passed the final eligibility check for automatic use.
+
+**Use in 3D.** 87,134 unlabelled records reached 75, including 55,423 oak and 31,711 beech proposals. Known tree types, manual placements and mapped conifer stands retain priority. Other low-scoring trees keep the previous procedural appearance. The viewer reads precomputed results without a Python backend. In the console, `window.__slopwaw.treeAI.inventory.at(115.6, -25)` returns a proposal by original scene coordinates.
+
+**Rebuild.** Run the following from the repository root after refreshing the Ede sources. The first two commands fetch missing inputs. Omit `--download` for offline use. The cache holds rasters, matrices, external snapshots and the trained model. Its `forest` and `regionalForest` entries are the two classifiers. Pass both through `proposals` and use the combined votes with the stored calibration. Only load trusted model files.
+
+```sh
+export EDE_TREE_CACHE=/tmp/ede-botany-2025
+run_ede_tree_python() {
+  uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.2.0 --with numpy==2.6.0 \
+    --with scipy==1.18.1 --with scikit-learn==1.10.0 --with pillow==13.0.0 python -B "$@"
+}
+run_ede_tree_python tools/ede_tree_photos.py "$EDE_TREE_CACHE" --download
+run_ede_tree_python tools/ede_tree_registers.py "$EDE_TREE_CACHE" --download
+run_ede_tree_python tools/ede_tree_ai.py "$EDE_TREE_CACHE" --external
+mkdir -p exports
+cp "$EDE_TREE_CACHE/ede-species.joblib" exports/ede-species.joblib
+run_ede_tree_python tools/export-ede-tree-ai.py exports/ede-boomsoorten.zip
+run_ede_tree_python tests/test_ede_tree_ai.py
+node --test tests/ede-tree-ai.test.cjs tests/ede-lidar-trees.test.cjs tests/trees.test.cjs
+```
+
+The two gzip assets under `assets/ede-tree-ai/` start with `ETA1`, a little-endian uint32 JSON length and the UTF-8 header. Inventory rows store signed int32 X and Z in decimetres and two bytes for label index and score. AHN6 rows use only those two bytes, ordered by the tile list. Tile length and CRC32 must match the source ELT1 tile before the viewer uses its predictions. For a GIS export, load the zipped CSV using `rd_x` and `rd_y` in EPSG:28992. The ZIP also includes the validation report.
+
+### Individual trees from AHN6
+
+The full map uses the 2025 AHN6 laser survey to estimate additional tree positions, heights and crown widths across GM0228. Auto and High draw nearby trees in batches. The browser requests at most three 512 m tiles at once and retains at most 16. The original woodland fills in until its tile arrives and remains available if a request fails. The distant canopy is independent. Compact and the baseline benchmark keep their previous inventories by default.
+
+All **372** intersecting sheets contain 12,314,480,551 returns in total, including the parts outside Ede. The build supplies dimensions for **47,018** existing trees and adds **1,310,397** crown locations. The median estimated height of these additional trees is 19.2 m and the median crown diameter is 10.7 m. The data occupies 8.40 MB including the source list. The initial manifest and sizes use 486 kB together. The 1,291 spatial tiles load on demand, with a maximum of 21.6 kB per tile.
+
+| Original inventory and woodland | AHN6, same camera and season |
+| --- | --- |
+| ![Woodland before the AHN6 layer](../assets/screenshots/ahn6-before.jpg) | ![Tree crowns in the same scene with AHN6 enabled](../assets/screenshots/ahn6-after.jpg) |
+
+[AHN data room](https://www.ahn.nl/dataroom) · [AHN6 licence announcement](https://www.ahn.nl/actueel/eerste-deel-ahn6-beschikbaar) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Source files and SHA-256 checksums](../assets/ede-lidar-trees/sources.sha256)
+
+© Actueel Hoogtebestand Nederland (AHN), 2025. The tree layers are derived from the AHN6 COPC point clouds. The mask and inventory sources include © OpenStreetMap contributors, BGT, Gemeente Ede and the [existing tree inventory](../tools/data/ede-tree-inventory.md). The tree species and season remain estimates when no inventory species is available.
+
+**How the trees are derived**
+
+1. Select the 1 km sheets intersecting the municipal polygon. Reduce the original returns to 1 m cells in RD New. For each cell, subtract the mean ground height (class 2) from the returns, using the nearest available ground cell within the same sheet when needed. Use class 1 returns for possible vegetation and class 6 for the roof mask. Other classes, including power lines, do not contribute to crowns.
+2. Smooth the canopy heights and locate peaks with multi-return evidence. Read 20 m of neighbouring data at internal edges. Keep one owner per peak and reject isolated spikes and estimated heights outside 4–45 m. Estimate width from the height drop along twelve directions and the spacing of nearby crowns.
+3. Keep the taller of competing tops. For unmeasured inventory trees, add sizes only when the peak and trunk are mutual nearest neighbours within half a crown width and at most 2.5 m. No registered position moves. Suppress new trees near known stems, on buildings, in water, on paved surfaces and along roads, paths and tracks. Repeat the building and landmark clearance check in the renderer.
+4. Save the additional trees separately from the original inventory. Each `ELT1` tile has signed 16-bit X/Z tile indices, a 32-bit record count and six bytes per tree. Local coordinates are unsigned 16-bit decimetres, height is in 20 cm steps and width in decimetres. `ELS1` measurements use the original 20 cm trunk coordinates. All numbers are little endian.
+
+A crown centre can be several metres from the stem. The method can join adjacent crowns, split a broad tree or miss small trees and trees hidden under other foliage. Some tall vegetation can look like trees. Counts describe estimated placements. The geographical check on the packed tiles found no duplicate positions, no additional trees outside the municipal boundary and no placements within the mapped exclusion zones. Identifying actual stems and tree species would require field verification.
+
+**Rebuild**
+
+Use a persistent cache outside the checkout. The first run transfers about 145 GB. The reducer processes the compressed point clouds in memory and keeps only the derived grids. It resumes by skipping finished sheets. Lower `--workers` on a machine with less memory. The second command is offline and requires every intersecting sheet.
+
+```sh
+uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.2.0 --with 'laspy[lazrs]==2.7.0' --with numpy==2.6.0 --with scipy==1.18.1 --with requests \
+  python tools/ede_lidar.py /tmp/ede-lidar-v1 --workers 3
+uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.2.0 --with 'laspy[lazrs]==2.7.0' --with numpy==2.6.0 --with scipy==1.18.1 --with requests \
+  python tools/build-ede-lidar-trees.py /tmp/ede-lidar-v1
+```
+
+Run `tests/test_ede_lidar.py` with the same Python environment to check ground subtraction, peak selection, sheet seams and placement filters. Run `node --test tests/ede-lidar-trees.test.cjs tests/trees.test.cjs` to validate all packed tiles, matching inventory records, the streaming fallback and rendering.
+
+Compare the same camera at `?perf=1&quality=standard` and `?perf=1&quality=standard&lidarTrees=off`. The console exposes the resident tile count, visible instances, rejected batch overflows and enriched inventory count in `window.__slopwaw.lidarTrees`. The [manifest](../assets/ede-lidar-trees/manifest.json) records the input totals and filtering counts.
 
 ### Refresh the nature habitat layer
 

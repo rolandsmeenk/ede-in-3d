@@ -1,0 +1,1830 @@
+{
+  "model": "ExtraTreesClassifier",
+  "trees": 160,
+  "seed": 228,
+  "scikitLearn": "1.10.0",
+  "source": {
+    "columns": [
+      "summer_inner_nir",
+      "summer_inner_nir_sd",
+      "summer_inner_red",
+      "summer_inner_red_sd",
+      "summer_inner_green",
+      "summer_inner_green_sd",
+      "summer_inner_contrast",
+      "summer_inner_contrast_sd",
+      "summer_inner_green_ratio",
+      "summer_inner_green_ratio_sd",
+      "summer_inner_texture",
+      "summer_inner_texture_sd",
+      "summer_inner_green_share",
+      "summer_inner_shadow",
+      "summer_inner_p90",
+      "summer_inner_p10",
+      "summer_outer_nir",
+      "summer_outer_nir_sd",
+      "summer_outer_red",
+      "summer_outer_red_sd",
+      "summer_outer_green",
+      "summer_outer_green_sd",
+      "summer_outer_contrast",
+      "summer_outer_contrast_sd",
+      "summer_outer_green_ratio",
+      "summer_outer_green_ratio_sd",
+      "summer_outer_texture",
+      "summer_outer_texture_sd",
+      "summer_outer_green_share",
+      "summer_outer_shadow",
+      "summer_outer_p90",
+      "summer_outer_p10",
+      "spring_inner_nir",
+      "spring_inner_nir_sd",
+      "spring_inner_red",
+      "spring_inner_red_sd",
+      "spring_inner_green",
+      "spring_inner_green_sd",
+      "spring_inner_contrast",
+      "spring_inner_contrast_sd",
+      "spring_inner_green_ratio",
+      "spring_inner_green_ratio_sd",
+      "spring_inner_texture",
+      "spring_inner_texture_sd",
+      "spring_inner_green_share",
+      "spring_inner_shadow",
+      "spring_inner_p90",
+      "spring_inner_p10",
+      "spring_outer_nir",
+      "spring_outer_nir_sd",
+      "spring_outer_red",
+      "spring_outer_red_sd",
+      "spring_outer_green",
+      "spring_outer_green_sd",
+      "spring_outer_contrast",
+      "spring_outer_contrast_sd",
+      "spring_outer_green_ratio",
+      "spring_outer_green_ratio_sd",
+      "spring_outer_texture",
+      "spring_outer_texture_sd",
+      "spring_outer_green_share",
+      "spring_outer_shadow",
+      "spring_outer_p90",
+      "spring_outer_p10",
+      "change_nir",
+      "change_contrast",
+      "change_green_share",
+      "change_texture",
+      "change_green_ratio",
+      "height",
+      "valid_ahn",
+      "centre_height",
+      "centre_relief",
+      "centre_density",
+      "middle_height",
+      "middle_relief",
+      "middle_density",
+      "edge_height",
+      "edge_relief",
+      "edge_density"
+    ],
+    "records": "c7787e5f1db47244a6e63e147bed77b82a29f89b6b4f2b7fca96ac7fe4d01311",
+    "images": "b79132c6a51c0c6ce8152c66103b383cc7bbe12675db90bc4128e2a6e9754b89"
+  },
+  "labelsSha256": "2f049a648603fa61ba1d42a9f34c3bedce2e45e85bb8e01ed77abb989ea0df0c",
+  "validation": {
+    "blockMeters": 1000,
+    "exclusionMeters": 25,
+    "folds": [
+      {
+        "training": 10889,
+        "test": 2751,
+        "accuracy": 0.7891675754271175
+      },
+      {
+        "training": 10851,
+        "test": 2751,
+        "accuracy": 0.6310432569974554
+      },
+      {
+        "training": 10904,
+        "test": 2751,
+        "accuracy": 0.6248636859323882
+      },
+      {
+        "training": 10849,
+        "test": 2751,
+        "accuracy": 0.5783351508542348
+      },
+      {
+        "training": 10868,
+        "test": 2751,
+        "accuracy": 0.7829880043620502
+      }
+    ],
+    "all": {
+      "n": 13755,
+      "correct": 9371,
+      "accuracy": 0.68128,
+      "meanConfidence": 0.67979
+    },
+    "majorityBaseline": 0.50433,
+    "macroRecall": 0.16923,
+    "accepted": {
+      "n": 6300,
+      "correct": 5560,
+      "accuracy": 0.88254,
+      "meanConfidence": 0.89459
+    },
+    "perClass": {
+      "alder": {
+        "trained": 210,
+        "recall": 0.07143,
+        "predicted": {
+          "n": 51,
+          "correct": 15,
+          "accuracy": 0.29412,
+          "meanConfidence": 0.15706
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "apple": {
+        "trained": 1,
+        "recall": 0.0,
+        "predicted": {
+          "n": 1,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.17
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "ash": {
+        "trained": 108,
+        "recall": 0.0,
+        "predicted": {
+          "n": 9,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.16333
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "beech": {
+        "trained": 3725,
+        "recall": 0.73423,
+        "predicted": {
+          "n": 3646,
+          "correct": 2735,
+          "accuracy": 0.75014,
+          "meanConfidence": 0.75189
+        },
+        "accepted": {
+          "n": 2018,
+          "correct": 1812,
+          "accuracy": 0.89792,
+          "meanConfidence": 0.91201
+        }
+      },
+      "birch": {
+        "trained": 260,
+        "recall": 0.06538,
+        "predicted": {
+          "n": 160,
+          "correct": 17,
+          "accuracy": 0.10625,
+          "meanConfidence": 0.0935
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "black-locust": {
+        "trained": 100,
+        "recall": 0.02,
+        "predicted": {
+          "n": 47,
+          "correct": 2,
+          "accuracy": 0.04255,
+          "meanConfidence": 0.11064
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "cherry": {
+        "trained": 8,
+        "recall": 0.0,
+        "predicted": {
+          "n": 1,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.17
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "columnar-poplar": {
+        "trained": 6,
+        "recall": 0.0,
+        "predicted": {
+          "n": 3,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.18333
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "copper-beech": {
+        "trained": 19,
+        "recall": 0.05263,
+        "predicted": {
+          "n": 7,
+          "correct": 1,
+          "accuracy": 0.14286,
+          "meanConfidence": 0.25857
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "douglas-fir": {
+        "trained": 66,
+        "recall": 0.57576,
+        "predicted": {
+          "n": 59,
+          "correct": 38,
+          "accuracy": 0.64407,
+          "meanConfidence": 0.52339
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "elm": {
+        "trained": 56,
+        "recall": 0.17857,
+        "predicted": {
+          "n": 44,
+          "correct": 10,
+          "accuracy": 0.22727,
+          "meanConfidence": 0.25364
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "hop-hornbeam": {
+        "trained": 114,
+        "recall": 0.0,
+        "predicted": {
+          "n": 27,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.11889
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "hornbeam": {
+        "trained": 77,
+        "recall": 0.0,
+        "predicted": {
+          "n": 5,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.172
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "horse-chestnut": {
+        "trained": 31,
+        "recall": 0.09677,
+        "predicted": {
+          "n": 9,
+          "correct": 3,
+          "accuracy": 0.33333,
+          "meanConfidence": 0.29
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "linden": {
+        "trained": 634,
+        "recall": 0.37855,
+        "predicted": {
+          "n": 654,
+          "correct": 240,
+          "accuracy": 0.36697,
+          "meanConfidence": 0.31052
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "maple": {
+        "trained": 105,
+        "recall": 0.0,
+        "predicted": {
+          "n": 12,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.09833
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "oak": {
+        "trained": 6937,
+        "recall": 0.86781,
+        "predicted": {
+          "n": 8373,
+          "correct": 6020,
+          "accuracy": 0.71898,
+          "meanConfidence": 0.72148
+        },
+        "accepted": {
+          "n": 4269,
+          "correct": 3739,
+          "accuracy": 0.87585,
+          "meanConfidence": 0.88657
+        }
+      },
+      "plane": {
+        "trained": 284,
+        "recall": 0.35211,
+        "predicted": {
+          "n": 287,
+          "correct": 100,
+          "accuracy": 0.34843,
+          "meanConfidence": 0.36976
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "poplar": {
+        "trained": 11,
+        "recall": 0.0,
+        "predicted": {
+          "n": 7,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.22
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "red-oak": {
+        "trained": 875,
+        "recall": 0.15429,
+        "predicted": {
+          "n": 232,
+          "correct": 135,
+          "accuracy": 0.5819,
+          "meanConfidence": 0.52569
+        },
+        "accepted": {
+          "n": 13,
+          "correct": 9,
+          "accuracy": 0.69231,
+          "meanConfidence": 0.82538
+        }
+      },
+      "rowan": {
+        "trained": 4,
+        "recall": 0.0,
+        "predicted": {
+          "n": 3,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.19
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "scots-pine": {
+        "trained": 107,
+        "recall": 0.51402,
+        "predicted": {
+          "n": 117,
+          "correct": 55,
+          "accuracy": 0.47009,
+          "meanConfidence": 0.44889
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "sweet-chestnut": {
+        "trained": 9,
+        "recall": 0.0,
+        "predicted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      },
+      "willow": {
+        "trained": 8,
+        "recall": 0.0,
+        "predicted": {
+          "n": 1,
+          "correct": 0,
+          "accuracy": 0.0,
+          "meanConfidence": 0.14
+        },
+        "accepted": {
+          "n": 0,
+          "correct": 0,
+          "accuracy": null,
+          "meanConfidence": null
+        }
+      }
+    },
+    "buckets": {
+      "0": {
+        "n": 159,
+        "correct": 17,
+        "accuracy": 0.10692,
+        "meanConfidence": 0.06119
+      },
+      "10": {
+        "n": 210,
+        "correct": 21,
+        "accuracy": 0.1,
+        "meanConfidence": 0.15
+      },
+      "20": {
+        "n": 500,
+        "correct": 111,
+        "accuracy": 0.222,
+        "meanConfidence": 0.24606
+      },
+      "30": {
+        "n": 806,
+        "correct": 337,
+        "accuracy": 0.41811,
+        "meanConfidence": 0.35347
+      },
+      "40": {
+        "n": 1836,
+        "correct": 918,
+        "accuracy": 0.5,
+        "meanConfidence": 0.44979
+      },
+      "50": {
+        "n": 1617,
+        "correct": 890,
+        "accuracy": 0.5504,
+        "meanConfidence": 0.54444
+      },
+      "60": {
+        "n": 1598,
+        "correct": 1013,
+        "accuracy": 0.63392,
+        "meanConfidence": 0.64691
+      },
+      "70": {
+        "n": 1524,
+        "correct": 1105,
+        "accuracy": 0.72507,
+        "meanConfidence": 0.74686
+      },
+      "80": {
+        "n": 1991,
+        "correct": 1655,
+        "accuracy": 0.83124,
+        "meanConfidence": 0.8494
+      },
+      "90": {
+        "n": 3514,
+        "correct": 3304,
+        "accuracy": 0.94024,
+        "meanConfidence": 0.94822
+      }
+    }
+  },
+  "threshold": 75,
+  "minimumValidation": 25,
+  "validated": [
+    "beech",
+    "oak"
+  ],
+  "records": 1449452,
+  "sources": {
+    "inventory": 127213,
+    "north": 498,
+    "samples": 11344,
+    "lidar": 1310397
+  },
+  "unlabelled": 1435697,
+  "aboveThreshold": 87134,
+  "predictions": {
+    "alder": {
+      "all": 11445,
+      "aboveThreshold": 0
+    },
+    "apple": {
+      "all": 331,
+      "aboveThreshold": 0
+    },
+    "ash": {
+      "all": 1626,
+      "aboveThreshold": 0
+    },
+    "beech": {
+      "all": 144507,
+      "aboveThreshold": 31711
+    },
+    "birch": {
+      "all": 28290,
+      "aboveThreshold": 0
+    },
+    "black-locust": {
+      "all": 11174,
+      "aboveThreshold": 0
+    },
+    "cherry": {
+      "all": 1024,
+      "aboveThreshold": 0
+    },
+    "columnar-poplar": {
+      "all": 3470,
+      "aboveThreshold": 0
+    },
+    "copper-beech": {
+      "all": 166,
+      "aboveThreshold": 0
+    },
+    "douglas-fir": {
+      "all": 125977,
+      "aboveThreshold": 0
+    },
+    "elm": {
+      "all": 9242,
+      "aboveThreshold": 0
+    },
+    "hop-hornbeam": {
+      "all": 1012,
+      "aboveThreshold": 0
+    },
+    "hornbeam": {
+      "all": 580,
+      "aboveThreshold": 0
+    },
+    "horse-chestnut": {
+      "all": 1236,
+      "aboveThreshold": 0
+    },
+    "linden": {
+      "all": 61922,
+      "aboveThreshold": 0
+    },
+    "maple": {
+      "all": 1713,
+      "aboveThreshold": 0
+    },
+    "oak": {
+      "all": 368275,
+      "aboveThreshold": 55423
+    },
+    "plane": {
+      "all": 14186,
+      "aboveThreshold": 0
+    },
+    "poplar": {
+      "all": 1166,
+      "aboveThreshold": 0
+    },
+    "red-oak": {
+      "all": 6810,
+      "aboveThreshold": 0
+    },
+    "rowan": {
+      "all": 561,
+      "aboveThreshold": 0
+    },
+    "scots-pine": {
+      "all": 640310,
+      "aboveThreshold": 0
+    },
+    "sweet-chestnut": {
+      "all": 229,
+      "aboveThreshold": 0
+    },
+    "willow": {
+      "all": 445,
+      "aboveThreshold": 0
+    }
+  },
+  "mode": "combined",
+  "registers": {
+    "labels": [
+      "alder",
+      "apple",
+      "ash",
+      "beech",
+      "birch",
+      "black-locust",
+      "cherry",
+      "columnar-poplar",
+      "copper-beech",
+      "douglas-fir",
+      "elm",
+      "hop-hornbeam",
+      "hornbeam",
+      "horse-chestnut",
+      "linden",
+      "maple",
+      "oak",
+      "plane",
+      "poplar",
+      "red-oak",
+      "rowan",
+      "scots-pine",
+      "sweet-chestnut",
+      "willow"
+    ],
+    "layers": {
+      "arnhem": {
+        "url": "https://hub.arcgis.com/api/v3/datasets/4d988cd7848049d3a574fcbd477985be_0/downloads/data?format=geojson&spatialRefId=28992&where=1%3D1",
+        "records": 46778,
+        "sha256": "3833b0b68c7fa32d5318e924c54efb464fedbf090da88a2e49005f96f2df526d",
+        "candidates": 37683,
+        "eligible": 20909,
+        "used": 13462,
+        "perClass": {
+          "alder": 566,
+          "apple": 27,
+          "ash": 1480,
+          "beech": 710,
+          "birch": 415,
+          "black-locust": 344,
+          "cherry": 192,
+          "columnar-poplar": 102,
+          "copper-beech": 79,
+          "douglas-fir": 20,
+          "elm": 952,
+          "hop-hornbeam": 23,
+          "hornbeam": 456,
+          "horse-chestnut": 540,
+          "linden": 1409,
+          "maple": 1538,
+          "oak": 1650,
+          "plane": 797,
+          "poplar": 1104,
+          "red-oak": 489,
+          "rowan": 160,
+          "scots-pine": 68,
+          "sweet-chestnut": 35,
+          "willow": 306
+        }
+      },
+      "utrecht-park": {
+        "url": "https://services-eu1.arcgis.com/SMnoOtmU2UWf0vRp/arcgis/rest/services/bomenkaart_2026/FeatureServer/0",
+        "records": 136889,
+        "sha256": "eb4adbe9ce5879d672754a03645a98c8e8873b1d659ccee67f4d4ac3a123a02e",
+        "candidates": 96692,
+        "eligible": 45766,
+        "used": 18176,
+        "perClass": {
+          "alder": 1547,
+          "apple": 259,
+          "ash": 1478,
+          "beech": 298,
+          "birch": 645,
+          "black-locust": 759,
+          "cherry": 914,
+          "columnar-poplar": 264,
+          "copper-beech": 77,
+          "douglas-fir": 4,
+          "elm": 1784,
+          "hop-hornbeam": 32,
+          "hornbeam": 604,
+          "horse-chestnut": 732,
+          "linden": 1912,
+          "maple": 1567,
+          "oak": 1421,
+          "plane": 1655,
+          "poplar": 1039,
+          "red-oak": 63,
+          "rowan": 333,
+          "scots-pine": 27,
+          "sweet-chestnut": 52,
+          "willow": 710
+        }
+      },
+      "utrecht-bos": {
+        "url": "https://services-eu1.arcgis.com/SMnoOtmU2UWf0vRp/arcgis/rest/services/bomenkaart_2026/FeatureServer/1",
+        "records": 25505,
+        "sha256": "30ddc3d95c7cb9cb7233c1886e33a39baf486e5f797357ee18af549d48aa86b6",
+        "candidates": 13524,
+        "eligible": 11084,
+        "used": 3736,
+        "perClass": {
+          "alder": 453,
+          "apple": 12,
+          "ash": 522,
+          "beech": 256,
+          "birch": 72,
+          "black-locust": 60,
+          "cherry": 138,
+          "columnar-poplar": 30,
+          "copper-beech": 22,
+          "douglas-fir": 6,
+          "elm": 216,
+          "hop-hornbeam": 3,
+          "hornbeam": 159,
+          "horse-chestnut": 118,
+          "linden": 88,
+          "maple": 433,
+          "oak": 579,
+          "plane": 31,
+          "poplar": 300,
+          "red-oak": 15,
+          "rowan": 14,
+          "scots-pine": 7,
+          "sweet-chestnut": 10,
+          "willow": 192
+        }
+      }
+    },
+    "images": "cfc3c39b296a021b429aa83303564775f2f7a6506eb707a1edb201fae79b80b3",
+    "records": "cc7a0730260c421bbf9beb4b9bf7b832d9f7ac020c5c76b65b23e63f7de42397",
+    "attribution": {
+      "arnhem": "Gemeente Arnhem, Bomenkaart (CC BY 4.0), https://www.arcgis.com/home/item.html?id=4d988cd7848049d3a574fcbd477985be",
+      "utrecht": "Gemeente Utrecht, Bomenkaart (CC BY-SA 4.0), https://open.utrecht.nl/dataset/bomen/24462069-4993-4106-9e69-a52d5e56baac"
+    },
+    "maxPerCityClass": 2000,
+    "maxPer100mClass": 3,
+    "minDistanceEdeMeters": 1222.45,
+    "selectedSha256": "41a8bf7628c9fced9c6eb9111b5918ab1c436b1ec1a263d2380db3376d5ad5a6"
+  },
+  "comparison": {
+    "ede": {
+      "blockMeters": 1000,
+      "exclusionMeters": 25,
+      "folds": [
+        {
+          "training": 10889,
+          "test": 2751,
+          "accuracy": 0.7862595419847328
+        },
+        {
+          "training": 10851,
+          "test": 2751,
+          "accuracy": 0.628862231915667
+        },
+        {
+          "training": 10904,
+          "test": 2751,
+          "accuracy": 0.6168665939658307
+        },
+        {
+          "training": 10849,
+          "test": 2751,
+          "accuracy": 0.5688840421664849
+        },
+        {
+          "training": 10868,
+          "test": 2751,
+          "accuracy": 0.7800799709196655
+        }
+      ],
+      "all": {
+        "n": 13755,
+        "correct": 9301,
+        "accuracy": 0.67619,
+        "meanConfidence": 0.66537
+      },
+      "majorityBaseline": 0.50433,
+      "macroRecall": 0.15622,
+      "accepted": {
+        "n": 6084,
+        "correct": 5373,
+        "accuracy": 0.88314,
+        "meanConfidence": 0.88539
+      },
+      "perClass": {
+        "alder": {
+          "trained": 210,
+          "recall": 0.06667,
+          "predicted": {
+            "n": 49,
+            "correct": 14,
+            "accuracy": 0.28571,
+            "meanConfidence": 0.10612
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "apple": {
+          "trained": 1,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "ash": {
+          "trained": 108,
+          "recall": 0.00926,
+          "predicted": {
+            "n": 8,
+            "correct": 1,
+            "accuracy": 0.125,
+            "meanConfidence": 0.1525
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "beech": {
+          "trained": 3725,
+          "recall": 0.72161,
+          "predicted": {
+            "n": 3577,
+            "correct": 2688,
+            "accuracy": 0.75147,
+            "meanConfidence": 0.75404
+          },
+          "accepted": {
+            "n": 1961,
+            "correct": 1769,
+            "accuracy": 0.90209,
+            "meanConfidence": 0.90192
+          }
+        },
+        "birch": {
+          "trained": 260,
+          "recall": 0.06538,
+          "predicted": {
+            "n": 167,
+            "correct": 17,
+            "accuracy": 0.1018,
+            "meanConfidence": 0.09671
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "black-locust": {
+          "trained": 100,
+          "recall": 0.0,
+          "predicted": {
+            "n": 26,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.1
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "cherry": {
+          "trained": 8,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "columnar-poplar": {
+          "trained": 6,
+          "recall": 0.0,
+          "predicted": {
+            "n": 1,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.16
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "copper-beech": {
+          "trained": 19,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "douglas-fir": {
+          "trained": 66,
+          "recall": 0.51515,
+          "predicted": {
+            "n": 60,
+            "correct": 34,
+            "accuracy": 0.56667,
+            "meanConfidence": 0.41267
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "elm": {
+          "trained": 56,
+          "recall": 0.23214,
+          "predicted": {
+            "n": 58,
+            "correct": 13,
+            "accuracy": 0.22414,
+            "meanConfidence": 0.25466
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "hop-hornbeam": {
+          "trained": 114,
+          "recall": 0.0,
+          "predicted": {
+            "n": 28,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.12607
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "hornbeam": {
+          "trained": 77,
+          "recall": 0.0,
+          "predicted": {
+            "n": 7,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.17571
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "horse-chestnut": {
+          "trained": 31,
+          "recall": 0.06452,
+          "predicted": {
+            "n": 9,
+            "correct": 2,
+            "accuracy": 0.22222,
+            "meanConfidence": 0.19889
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "linden": {
+          "trained": 634,
+          "recall": 0.34543,
+          "predicted": {
+            "n": 564,
+            "correct": 219,
+            "accuracy": 0.3883,
+            "meanConfidence": 0.31732
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "maple": {
+          "trained": 105,
+          "recall": 0.00952,
+          "predicted": {
+            "n": 11,
+            "correct": 1,
+            "accuracy": 0.09091,
+            "meanConfidence": 0.09
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "oak": {
+          "trained": 6937,
+          "recall": 0.87963,
+          "predicted": {
+            "n": 8664,
+            "correct": 6102,
+            "accuracy": 0.70429,
+            "meanConfidence": 0.69298
+          },
+          "accepted": {
+            "n": 4123,
+            "correct": 3604,
+            "accuracy": 0.87412,
+            "meanConfidence": 0.87753
+          }
+        },
+        "plane": {
+          "trained": 284,
+          "recall": 0.23239,
+          "predicted": {
+            "n": 243,
+            "correct": 66,
+            "accuracy": 0.2716,
+            "meanConfidence": 0.29683
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "poplar": {
+          "trained": 11,
+          "recall": 0.0,
+          "predicted": {
+            "n": 6,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.19833
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "red-oak": {
+          "trained": 875,
+          "recall": 0.10286,
+          "predicted": {
+            "n": 150,
+            "correct": 90,
+            "accuracy": 0.6,
+            "meanConfidence": 0.5046
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "rowan": {
+          "trained": 4,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "scots-pine": {
+          "trained": 107,
+          "recall": 0.50467,
+          "predicted": {
+            "n": 127,
+            "correct": 54,
+            "accuracy": 0.4252,
+            "meanConfidence": 0.39819
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "sweet-chestnut": {
+          "trained": 9,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "willow": {
+          "trained": 8,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        }
+      },
+      "buckets": {
+        "0": {
+          "n": 182,
+          "correct": 23,
+          "accuracy": 0.12637,
+          "meanConfidence": 0.0556
+        },
+        "10": {
+          "n": 218,
+          "correct": 34,
+          "accuracy": 0.15596,
+          "meanConfidence": 0.14454
+        },
+        "20": {
+          "n": 488,
+          "correct": 127,
+          "accuracy": 0.26025,
+          "meanConfidence": 0.25135
+        },
+        "30": {
+          "n": 1154,
+          "correct": 483,
+          "accuracy": 0.41854,
+          "meanConfidence": 0.34957
+        },
+        "40": {
+          "n": 1687,
+          "correct": 826,
+          "accuracy": 0.48963,
+          "meanConfidence": 0.45024
+        },
+        "50": {
+          "n": 1623,
+          "correct": 918,
+          "accuracy": 0.56562,
+          "meanConfidence": 0.54489
+        },
+        "60": {
+          "n": 1574,
+          "correct": 1009,
+          "accuracy": 0.64104,
+          "meanConfidence": 0.64625
+        },
+        "70": {
+          "n": 1574,
+          "correct": 1140,
+          "accuracy": 0.72427,
+          "meanConfidence": 0.74675
+        },
+        "80": {
+          "n": 2134,
+          "correct": 1790,
+          "accuracy": 0.8388,
+          "meanConfidence": 0.84914
+        },
+        "90": {
+          "n": 3121,
+          "correct": 2951,
+          "accuracy": 0.94553,
+          "meanConfidence": 0.94069
+        }
+      }
+    },
+    "pooled": {
+      "blockMeters": 1000,
+      "exclusionMeters": 25,
+      "folds": [
+        {
+          "training": 10889,
+          "test": 2751,
+          "accuracy": 0.7451835696110505
+        },
+        {
+          "training": 10851,
+          "test": 2751,
+          "accuracy": 0.6037804434751
+        },
+        {
+          "training": 10904,
+          "test": 2751,
+          "accuracy": 0.583787713558706
+        },
+        {
+          "training": 10849,
+          "test": 2751,
+          "accuracy": 0.5503453289712832
+        },
+        {
+          "training": 10868,
+          "test": 2751,
+          "accuracy": 0.7542711741185023
+        }
+      ],
+      "all": {
+        "n": 13755,
+        "correct": 8906,
+        "accuracy": 0.64747,
+        "meanConfidence": 0.65191
+      },
+      "majorityBaseline": 0.50433,
+      "macroRecall": 0.1815,
+      "accepted": {
+        "n": 6268,
+        "correct": 5488,
+        "accuracy": 0.87556,
+        "meanConfidence": 0.89168
+      },
+      "perClass": {
+        "alder": {
+          "trained": 210,
+          "recall": 0.03333,
+          "predicted": {
+            "n": 22,
+            "correct": 7,
+            "accuracy": 0.31818,
+            "meanConfidence": 0.17409
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "apple": {
+          "trained": 1,
+          "recall": 0.0,
+          "predicted": {
+            "n": 5,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.11
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "ash": {
+          "trained": 108,
+          "recall": 0.05556,
+          "predicted": {
+            "n": 149,
+            "correct": 6,
+            "accuracy": 0.04027,
+            "meanConfidence": 0.07168
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "beech": {
+          "trained": 3725,
+          "recall": 0.72913,
+          "predicted": {
+            "n": 3607,
+            "correct": 2716,
+            "accuracy": 0.75298,
+            "meanConfidence": 0.75544
+          },
+          "accepted": {
+            "n": 2021,
+            "correct": 1814,
+            "accuracy": 0.89758,
+            "meanConfidence": 0.90905
+          }
+        },
+        "birch": {
+          "trained": 260,
+          "recall": 0.01154,
+          "predicted": {
+            "n": 124,
+            "correct": 3,
+            "accuracy": 0.02419,
+            "meanConfidence": 0.05105
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "black-locust": {
+          "trained": 100,
+          "recall": 0.07,
+          "predicted": {
+            "n": 123,
+            "correct": 7,
+            "accuracy": 0.05691,
+            "meanConfidence": 0.06293
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "cherry": {
+          "trained": 8,
+          "recall": 0.0,
+          "predicted": {
+            "n": 17,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.06529
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "columnar-poplar": {
+          "trained": 6,
+          "recall": 0.16667,
+          "predicted": {
+            "n": 18,
+            "correct": 1,
+            "accuracy": 0.05556,
+            "meanConfidence": 0.10167
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "copper-beech": {
+          "trained": 19,
+          "recall": 0.05263,
+          "predicted": {
+            "n": 22,
+            "correct": 1,
+            "accuracy": 0.04545,
+            "meanConfidence": 0.23
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "douglas-fir": {
+          "trained": 66,
+          "recall": 0.48485,
+          "predicted": {
+            "n": 48,
+            "correct": 32,
+            "accuracy": 0.66667,
+            "meanConfidence": 0.49417
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "elm": {
+          "trained": 56,
+          "recall": 0.19643,
+          "predicted": {
+            "n": 116,
+            "correct": 11,
+            "accuracy": 0.09483,
+            "meanConfidence": 0.07595
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "hop-hornbeam": {
+          "trained": 114,
+          "recall": 0.00877,
+          "predicted": {
+            "n": 29,
+            "correct": 1,
+            "accuracy": 0.03448,
+            "meanConfidence": 0.09414
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "hornbeam": {
+          "trained": 77,
+          "recall": 0.01299,
+          "predicted": {
+            "n": 11,
+            "correct": 1,
+            "accuracy": 0.09091,
+            "meanConfidence": 0.12182
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "horse-chestnut": {
+          "trained": 31,
+          "recall": 0.16129,
+          "predicted": {
+            "n": 46,
+            "correct": 5,
+            "accuracy": 0.1087,
+            "meanConfidence": 0.07935
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "linden": {
+          "trained": 634,
+          "recall": 0.38644,
+          "predicted": {
+            "n": 777,
+            "correct": 245,
+            "accuracy": 0.31532,
+            "meanConfidence": 0.28622
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "maple": {
+          "trained": 105,
+          "recall": 0.01905,
+          "predicted": {
+            "n": 70,
+            "correct": 2,
+            "accuracy": 0.02857,
+            "meanConfidence": 0.05329
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "oak": {
+          "trained": 6937,
+          "recall": 0.78925,
+          "predicted": {
+            "n": 7281,
+            "correct": 5475,
+            "accuracy": 0.75196,
+            "meanConfidence": 0.76646
+          },
+          "accepted": {
+            "n": 4231,
+            "correct": 3666,
+            "accuracy": 0.86646,
+            "meanConfidence": 0.88368
+          }
+        },
+        "plane": {
+          "trained": 284,
+          "recall": 0.52113,
+          "predicted": {
+            "n": 357,
+            "correct": 148,
+            "accuracy": 0.41457,
+            "meanConfidence": 0.36277
+          },
+          "accepted": {
+            "n": 4,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.8075
+          }
+        },
+        "poplar": {
+          "trained": 11,
+          "recall": 0.09091,
+          "predicted": {
+            "n": 404,
+            "correct": 1,
+            "accuracy": 0.00248,
+            "meanConfidence": 0.01639
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "red-oak": {
+          "trained": 875,
+          "recall": 0.23886,
+          "predicted": {
+            "n": 414,
+            "correct": 209,
+            "accuracy": 0.50483,
+            "meanConfidence": 0.46348
+          },
+          "accepted": {
+            "n": 12,
+            "correct": 8,
+            "accuracy": 0.66667,
+            "meanConfidence": 0.81833
+          }
+        },
+        "rowan": {
+          "trained": 4,
+          "recall": 0.0,
+          "predicted": {
+            "n": 20,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.0625
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "scots-pine": {
+          "trained": 107,
+          "recall": 0.3271,
+          "predicted": {
+            "n": 64,
+            "correct": 35,
+            "accuracy": 0.54688,
+            "meanConfidence": 0.42422
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "sweet-chestnut": {
+          "trained": 9,
+          "recall": 0.0,
+          "predicted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        },
+        "willow": {
+          "trained": 8,
+          "recall": 0.0,
+          "predicted": {
+            "n": 31,
+            "correct": 0,
+            "accuracy": 0.0,
+            "meanConfidence": 0.05387
+          },
+          "accepted": {
+            "n": 0,
+            "correct": 0,
+            "accuracy": null,
+            "meanConfidence": null
+          }
+        }
+      },
+      "buckets": {
+        "0": {
+          "n": 1050,
+          "correct": 31,
+          "accuracy": 0.02952,
+          "meanConfidence": 0.04145
+        },
+        "10": {
+          "n": 222,
+          "correct": 35,
+          "accuracy": 0.15766,
+          "meanConfidence": 0.14536
+        },
+        "20": {
+          "n": 653,
+          "correct": 152,
+          "accuracy": 0.23277,
+          "meanConfidence": 0.24375
+        },
+        "30": {
+          "n": 454,
+          "correct": 183,
+          "accuracy": 0.40308,
+          "meanConfidence": 0.34749
+        },
+        "40": {
+          "n": 1176,
+          "correct": 647,
+          "accuracy": 0.55017,
+          "meanConfidence": 0.45993
+        },
+        "50": {
+          "n": 1538,
+          "correct": 821,
+          "accuracy": 0.53381,
+          "meanConfidence": 0.54674
+        },
+        "60": {
+          "n": 1634,
+          "correct": 1044,
+          "accuracy": 0.63892,
+          "meanConfidence": 0.64618
+        },
+        "70": {
+          "n": 1632,
+          "correct": 1147,
+          "accuracy": 0.70282,
+          "meanConfidence": 0.74678
+        },
+        "80": {
+          "n": 1995,
+          "correct": 1654,
+          "accuracy": 0.82907,
+          "meanConfidence": 0.84785
+        },
+        "90": {
+          "n": 3401,
+          "correct": 3192,
+          "accuracy": 0.93855,
+          "meanConfidence": 0.9487
+        }
+      }
+    }
+  }
+}

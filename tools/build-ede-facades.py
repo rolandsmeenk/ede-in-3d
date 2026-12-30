@@ -843,12 +843,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('catalogue', type=Path, nargs='?')
     parser.add_argument('observations', type=Path, nargs='?')
+    parser.add_argument('--automatic', type=Path, help='Apply calibrated observations to a separate local copy')
     parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parents[1] / 'assets/ede-facades.json')
     parser.add_argument('--report', type=Path, help='Write whole-building holdout errors and profile coverage')
     parser.add_argument('--site-reviews', '--square-reviews', type=Path, default=REVIEWED_FACADES,
                         help='Reviewed site layouts. With no city inputs, update only the affected published tiles.')
     parser.add_argument('--hold-out', action='append', metavar='BAG_ID', help='Override the automatic BAG ID holdout selection')
     args = parser.parse_args()
+    if args.automatic:
+        if not args.catalogue or args.observations or args.report or args.hold_out:
+            parser.error('Use catalogue --automatic observations.json --output STAGING/ede-facades.json')
+        from ede_facade_overlay import overlay
+        print(json.dumps(overlay(args.catalogue, args.automatic, args.output)))
+        return
     if bool(args.catalogue) != bool(args.observations):
         parser.error('Provide both the wall catalogue and observations, or update the published review tiles')
     try:
@@ -863,7 +870,10 @@ def main():
             print(json.dumps({'updatedTiles': changed, 'reviewedSites': sites}, ensure_ascii=False))
             return
         catalogue = load(args.catalogue, 'walls')
-        observations = load(args.observations, 'observations')['observations']
+        inputs = load(args.observations, 'observations')
+        if inputs.get('method') == 'automatic':
+            parser.error('Automatic evidence cannot train profiles. Use --automatic.')
+        observations = inputs['observations']
         asset, report = bake(catalogue['walls'], observations, holdout=())
         validation = validate(catalogue['walls'], observations, args.hold_out)
         report['heldOutBuildings'] = sorted({bag for fold in validation for bag in fold['heldOutBuildings']})
