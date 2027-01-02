@@ -46,6 +46,8 @@ const PRESERVED_ROUNDABOUTS = new Set([
   'w420880277', 'w420880278', 'w420880281', 'w420880279', // Laan der Verenigde Naties / Willy Brandtlaan
   'w576317771', 'w1254176553', // Akulaan / Polar Bearsplein
   'w346967048', 'w1544860411', // Veenderweg / Klaphekweg
+  'w574109620', // Klaphekweg / Hakselseweg / Oortveldlaan
+  'w6955546', // Slotlaan / Hofbeeklaan
 ]);
 // Keep established narrow through roads anchored at junctions. Averaging their
 // endpoints with short side links can move traffic into adjacent cycle space.
@@ -105,7 +107,10 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
       Math.abs(x*sn+z*cs)<=hz+ax*Math.abs(sn)+az*Math.abs(cs);
   }
 
-  const baseBounds = GEO.ede?.meta.baseBounds;
+  // The old city cut runs through roads now joined to the municipal
+  // extension. Clip against the current map on both sides of those joins.
+  const municipal = GEO.ede?.meta.fullMunicipality;
+  const baseBounds = municipal ? null : GEO.ede?.meta.baseBounds;
   function onLand(minX, maxX, minZ, maxZ, boundary = false, legacy = false) {
     if (!boundary) {
       const shore = legacy && baseBounds ? { westX: baseBounds[0], eastX: baseBounds[2] } : getIslandBoundsAtZ(minZ);
@@ -1462,6 +1467,17 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
   console.info(`[roads] centreline edges: ${genCreated} with clear lanes, ${genShortKept} long enough, ${genShortKept - genLost.length} connected`);
   for (const e of edges) {
     e.moves = e.moves.filter((m) => kept.has(m.to));
+    // A discarded branch can have claimed the through lanes (Keesomstraat
+    // at Vening Meineszstraat). Recheck the sole remaining continuation
+    // before the fallback matches lanes across differently angled axes.
+    const only = e.moves.length === 1 && e.moves[0];
+    if (only && only.turn === 'S' && e.wayId && e.wayId === only.to.wayId && !e.turnTagsAtEnd &&
+        e.lanes.length > 1 && e.lanes.length === only.to.lanes.length && only.out.some((j, i) => j !== i) &&
+        e.lanes.every((_, i) => compatibleLanes(e, i, only.to, i) & only.modes)) {
+      only.keepLane = true;
+      only.out.fill(-1);
+      for (let i = 0; i < e.lanes.length; i++) link(e, only, i, i);
+    }
     serveEveryLane(e);
     // Lanes still leading nowhere (every curve out of them grazes a curb or obstacle): send them on to the nearest lane
     // of the straightest move anyway, so every lane always has a way on
@@ -1479,6 +1495,9 @@ function buildRoadNetwork(sidewalks, obstacles, signalIntersections = [], grade,
     }
   }
   edges.forEach((e, i) => (e.id = i));
+  // The old bus approaches helped retain the original graph above.
+  // On the full map these roads carry local traffic and street controls.
+  if (municipal) for (const e of edges) if (e.boundary) e.boundary = false;
   for (const e of edges) e.motorwayExit = e.motorway && e.moves.length === 0;
   for (const e of edges) e.unmodeledTunnel = !!gradeWays && e.underpass && e.tunnelType !== 'building_passage' && !gradeWays.has(e.wayId);
   const refuseClearance = { height: 3.42, width: 2.54, weight: 23.6, length: 8.55, axleLoad: 11.5 };

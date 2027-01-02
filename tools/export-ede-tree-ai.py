@@ -2,6 +2,7 @@
 import argparse
 import csv
 import gzip
+from hashlib import sha256
 import io
 import json
 from pathlib import Path
@@ -37,7 +38,20 @@ def export(target):
     labels = [NAMES[name] for name in header['labels']]
     if head['labels'] != header['labels']:
         raise ValueError('Mismatched species dictionaries')
-    groups = read_packed('assets/ede-tree-types.json.gz')['groups']
+    if report['labelsSha256'] != sha256((ASSETS / 'ede-tree-types.json.gz').read_bytes()).hexdigest():
+        raise ValueError('Registry changed. Refresh tree predictions before exporting.')
+    registry = read_packed('assets/ede-tree-types.json.gz')
+    groups = registry['groups']
+    geo = registry['geovisia']
+    details = {(a / 5, b / 5): (*geo['species'][i], year or '', geo['classes'][d])
+               for a, b, i, year, d in zip(*[iter(geo['rows'])] * 5, strict=True)}
+    conflicts = {(a / 5, b / 5) for a, b in zip(geo['conflicts'][::2], geo['conflicts'][1::2])}
+    conflicts.update((a / 5, b / 5) for a, b in zip(*[iter(geo['morConflicts'])] * 2, strict=True))
+    origin = {(a / 5, b / 5): ('MOR', identity, distance, '') for identity, a, b, distance, _ in geo['mor']}
+    origin.update({(a / 5, b / 5): ('nieuwe stam', identity, '', bgt) for identity, a, b, bgt in geo['placed']})
+    audit = read_packed('tools/data/ede-mor-links.json.gz')
+    if audit['source'] != geo['source']['sha256'] or audit['mor'] != geo['source']['morSha256']:
+        raise ValueError('MOR snapshot changed')
     known = {(x / 5, z / 5): NAMES[k] for k, values in groups.items()
              for x, z in zip(values[::2], values[1::2])}
     frame = Frame(load_scene_metadata()['lonLatAffine'])
@@ -45,6 +59,11 @@ def export(target):
     total = 0
     with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(DIR / 'report.json', 'validatie.json')
+        with archive.open('mor-controle.csv', 'w') as stream, io.TextIOWrapper(stream, encoding='utf-8', newline='') as text:
+            writer = csv.writer(text)
+            writer.writerow(['geovisia_id', 'bron_id', 'afstand_m', 'besluit'])
+            for identity, k, distance, status in audit['decisions']:
+                writer.writerow([identity, f'inventory/{k}', distance, status])
         credits = ''
         if 'registers' in report:
             for name in ('vergelijking.csv', 'vergelijking.html'):
@@ -58,12 +77,19 @@ def export(target):
             'Elke rij is een bronrecord op de oorspronkelijke positie. Enkele aanvullende posities vallen samen.\n'
             'De score van 0 tot 100 hoort bij ai_voorstel. Een bekende soortgroep gaat altijd voor.\n'
             'Bij bekende soorten is de onafhankelijke voorspelling van het toetsgebied opgeslagen.\n'
-            'De Edese toetsset bevat vooral eiken en beuken. De score is een schatting en geen determinatie.\n'
+            'De soortnamen, het aanlegjaar en de stamdiameterklasse komen uit GeoVisia van Gemeente Ede.\n'
+            'https://geo.ede.nl/?@OpenData · GeoVisia - Bomen - Openbaar\n'
+            'aanvulling onderscheidt bestaande MOR-stammen en nieuwe BGT-stammen. mor_id is ook het GeoVisia-ID.\n'
+            'mor-controle.csv bevat alle onderzochte paren inclusief afwijzingen. Koppel via bron_id.\n'
+            'Bij verschillen blijft de eerdere registratie staan. Voor soorten zonder 3D-profiel vervalt het AI-voorstel.\n'
+            'De score is een schatting en geen determinatie.\n'
             'Bronnen: Gemeente Ede, Provincie Gelderland, PDOK BGT, © AHN 2025, '
             '© Beeldmateriaal Nederland 2025 (CC BY 4.0), © OpenStreetMap contributors (ODbL).\n' + credits))
         with archive.open('ede-boomsoorten.csv', 'w') as stream, io.TextIOWrapper(stream, encoding='utf-8', newline='') as text:
             writer = csv.writer(text)
-            writer.writerow(['bron_id', 'rd_x', 'rd_y', 'registratie', 'ai_voorstel', 'ai_score', 'status'])
+            writer.writerow(['bron_id', 'rd_x', 'rd_y', 'registratie', 'ai_voorstel', 'ai_score', 'status',
+                             'soortnaam', 'soortnaam_ned', 'aanlegjaar', 'stamdiameterklasse', 'afwijkend_register',
+                             'aanvulling', 'mor_id', 'afstand_mor_m', 'bgt_id'])
             scores = np.frombuffer(inventory, dtype='u1').reshape(-1, 10)[:, -2:]
             dense = np.frombuffer(lidar, dtype='u1').reshape(-1, 2)
             offset = 0
@@ -80,9 +106,14 @@ def export(target):
                     offset += count
                 east, north = frame.scene_to_rd(*rows[:, :2].T)
                 for i, (e, n, (model, score)) in enumerate(zip(east, north, values, strict=True)):
-                    registered = known.get(tuple(rows[i, :2]), '') if key == 'inventory' else ''
-                    status = 'registratie' if registered else 'AI' if score >= head['threshold'] else 'onzeker'
-                    writer.writerow([f'{key}/{i}', f'{e:.2f}', f'{n:.2f}', registered, labels[model], int(score), status])
+                    point = tuple(rows[i, :2]) if key == 'inventory' else None
+                    registered = known.get(point, '')
+                    detail = details.get(point)
+                    status = 'registratie' if registered or detail else 'AI' if score >= head['threshold'] else 'onzeker'
+                    ai = ('', '') if detail and not registered else (labels[model], int(score))
+                    writer.writerow([f'{key}/{i}', f'{e:.2f}', f'{n:.2f}', registered, *ai, status,
+                                     *(detail or ('', '', '', '')), int(point in conflicts),
+                                     *origin.get(point, ('', '', '', ''))])
                 total += len(rows)
             if total != report['records'] or offset != len(dense):
                 raise ValueError('Incomplete output')

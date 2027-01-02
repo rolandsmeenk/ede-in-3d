@@ -176,6 +176,7 @@ const { buildRoadPaint, createRoadPaintChunkBuilder } = loadModule(roadPaintSrc,
     'three/webgpu': THREE,
     './tsl-materials.js': { createRoadPaintMaterial: () => sharedMat },
     './ede-lane-geometry.js': {
+      fittedBikeBorderPoint: (...args) => laneGeometry.fittedBikeBorderPoint(...args),
       fittedLanePoint: (...args) => laneGeometry.fittedLanePoint(...args),
       mappedRoadPath: (...args) => laneGeometry.mappedRoadPath(...args),
       mappedRoadPoint: (...args) => laneGeometry.mappedRoadPoint(...args),
@@ -204,6 +205,23 @@ test('Ede lane boundaries use resolved offsets and treat advisory and bus bounda
   assert.equal(busBorder[9], 1);
   assert.ok(Math.abs(bikeBorder[2] - 3.8) < 1e-9);
   assert.equal(bikeBorder[9], 0.5);
+});
+
+test('advisory stripes on a shared road follow both surveyed borders without a centre divider', () => {
+  const strips = [];
+  const builder = { strip3D: (...args) => strips.push(args), build: () => new Group() };
+  const laneDefinition = { lanes: [{ offset: 0.65, width: 2.6 }], centers: [], markings: false,
+    bikes: [{ offset: 1.4, width: 1.5, kind: 'advisory' }] };
+  const paintEdges = [1, -1].map((dir, i) => {
+    const edge = { from: { id: i, shape: true }, to: { id: 1 - i, shape: true }, wayId: 'test',
+      x0: i * 20, z0: 0, sx: i * 20, sz: 0, dx: dir, dz: 0, rx: 0, rz: dir, len: 20, span: 20,
+      half: 4, lanes: [0.65], driveLanes: laneDefinition.lanes, laneDefinition };
+    edge.bikeBorder = laneGeometry.sectionLanes(edge, [[0, 2.6], [100, 2.6]])[0];
+    return edge;
+  });
+  buildRoadPaint(new Scene(), { paintEdges }, builder);
+  assert.deepEqual(new Set(strips.map(strip => Math.round(strip[2] * 100))), new Set([-260, 260]));
+  assert.ok(strips.every(strip => strip[9] === 0.5));
 });
 
 test('circulating lanes do not generate stop bars at roundabout entries', () => {

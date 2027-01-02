@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, float, interleavedGradientNoise, mix, positionWorld,
-  screenCoordinate, smoothstep, uniform, userData } from 'three/tsl';
+import { attribute, cameraPosition, color, float, floor, interleavedGradientNoise, mix, mod, positionWorld,
+  mx_noise_float, screenCoordinate, smoothstep, uniform, userData, varying, vec4 } from 'three/tsl';
+import { canopySeasonAt, decodeCanopySeasons } from './ede-canopy-seasons.js';
 import { SCENE_NAP_ORIGIN } from './ede-scene-coordinates.js';
 import { terrainHeightAt } from './terrain.js';
 import { buildCanopyGeometry, CELLS, FULL_EDGE, restoreLandscapeGeometry } from './ede-landscape-geometry.js';
@@ -18,14 +19,29 @@ const FAR_LIMIT = 6500;
 const FADE_START = 380, FADE_END = 580;
 
 async function request(file, signal) {
-  const response = await fetch(new URL(`${file}?v=20261123-municipal`, DIRECTORY), { signal });
+  const version = file === 'seasons.bin.gz' ? '20261231-evergreens' : '20261123-municipal';
+  const response = await fetch(new URL(`${file}?v=${version}`, DIRECTORY), { signal });
   if (!response.ok) throw new Error(`Canopy ${file} returned HTTP ${response.status}`);
   return response;
 }
 
-export async function loadForestCanopy() {
+async function loadSeasons() {
   try {
-    const { version, cells, northernTreeSamples = [] } = await request('manifest.json').then(response => response.json());
+    const bytes = new Uint8Array(await (await request('seasons.bin.gz')).arrayBuffer());
+    const buffer = bytes[0] === 31 && bytes[1] === 139
+      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      : bytes.buffer;
+    return decodeCanopySeasons(buffer);
+  } catch (error) {
+    console.warn('[forest canopy] using woodland cover for seasons:', error);
+  }
+}
+
+export async function loadForestCanopy(seasonal = true) {
+  try {
+    const [{ version, cells, northernTreeSamples = [] }, seasons] = await Promise.all([
+      request('manifest.json').then(response => response.json()), seasonal ? loadSeasons() : null
+    ]);
     if (![1, 2].includes(version) || !Array.isArray(cells) || !cells.every(({ id, bounds, step, neighborMask, maxY }) =>
       typeof id === 'string' && /^[-_a-zA-Z0-9]+$/.test(id) && [10, 20].includes(step) &&
       bounds?.length === 4 && bounds.every(Number.isFinite) &&
@@ -36,7 +52,7 @@ export async function loadForestCanopy() {
     }
     const samples = Array.isArray(northernTreeSamples) && northernTreeSamples.every(sample =>
       Array.isArray(sample) && sample.length === 3 && sample.every(Number.isFinite));
-    return { cells: version === 2 ? cells.map(cell => ({ ...cell, buffered: true }))
+    return { seasons, cells: version === 2 ? cells.map(cell => ({ ...cell, buffered: true }))
       : cells.filter(cell => playableBoundsOverlap(...cell.bounds)), northernTreeSamples: samples ? northernTreeSamples : [] };
   } catch (error) {
     console.warn('[forest canopy] using individual trees:', error);
@@ -50,22 +66,38 @@ export function canopyGeometry(buffer, cell) {
   });
 }
 
+function seasonalCrown() {
+  // Decode before rasterization. Interpolate the resulting colour and leaf cover,
+  // never the group identifiers. Bare deciduous crowns retain their woody branches.
+  const code = attribute('crownSeason', 'float');
+  const crown = group => {
+    const tint = treeSeasonNodes(group.mul(4));
+    const leaves = color(0x3b5525).mul(mix(1, tint.rgb, 0.7));
+    return vec4(mix(color(0x584638), leaves, tint.a), tint.a);
+  };
+  return varying(mix(crown(mod(code, 16)), crown(mod(floor(code.div(16)), 16)),
+    floor(code.div(256)).add(1).mul(0.125)));
+}
+
 export function createForestCanopy(scene, source, seasonal,
-  { residentLimit = RESIDENT_LIMIT, farLimit = FAR_LIMIT } = {}) {
+  { residentLimit = RESIDENT_LIMIT, farLimit = FAR_LIMIT, seasons, coverAt } = {}) {
   if (!source?.length) return null;
   const group = new THREE.Group();
   group.name = 'EdeForestCanopies';
   scene.add(group);
-  const tint = seasonal ? treeSeasonNodes(float(0)) : null;
+  const tint = seasonal ? seasonalCrown() : null;
   const holdNear = uniform(0), aerialOffset = uniform(0);
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, alphaTest: 0.5 });
   material.name = 'Distant woodland canopy';
-  const base = float(attribute('crownShade', 'float')).mul(new THREE.Color(0x3b5525));
-  material.colorNode = tint ? base.mul(mix(1, tint.rgb, 0.55)).mul(mix(0.48, 1, tint.a)) : base;
+  const shade = float(attribute('crownShade', 'float'));
+  material.colorNode = shade.mul(tint ? tint.rgb : color(0x3b5525));
   applySnowMaterial(material, { exposure: 0.55, retention: 0.87 });
   const distance = positionWorld.xz.distance(cameraPosition.xz).add(aerialOffset);
   const nearTrees = mix(smoothstep(FADE_START, FADE_END, distance), 1, holdNear);
-  const visibility = mix(nearTrees, 1, attribute('exteriorCanopy', 'float'));
+  const fade = mix(nearTrees, 1, attribute('exteriorCanopy', 'float'));
+  // Anchor gaps in bare crowns to the world, so individual clusters stay in place in flight.
+  const branches = smoothstep(-0.06, 0.34, mx_noise_float(positionWorld.xz.mul(0.29)));
+  const visibility = tint ? fade.mul(mix(branches, 1, tint.a)) : fade;
   const pattern = interleavedGradientNoise(screenCoordinate.xy);
   const range = userData('lodRange', 'vec2');
   // The parent and children occupy complementary parts of the same screen-door pattern.
@@ -180,6 +212,14 @@ export function createForestCanopy(scene, source, seasonal,
         const { geometry, mask, outlines } = result
           ? { geometry: restoreLandscapeGeometry(result.mesh), mask: result.mask, outlines: result.outlines }
           : canopyGeometry(buffer, cell);
+        if (seasonal) {
+          const positions = geometry.attributes.position;
+          const codes = new Float32Array(positions.count);
+          for (let i = 0; i < codes.length; i++) {
+            codes[i] = canopySeasonAt(positions.getX(i), positions.getZ(i), seasons, coverAt);
+          }
+          geometry.setAttribute('crownSeason', new THREE.BufferAttribute(codes, 1));
+        }
         cell.mesh = new THREE.Mesh(geometry, material);
         cell.mesh.visible = false;
         cell.mesh.userData.lodRange = cell.lodRange;

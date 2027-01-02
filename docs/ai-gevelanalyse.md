@@ -1,6 +1,8 @@
 # Lokale AI-gevelanalyse voor Ede in 3D
 
-Proef van 28 december 2026 op een Apple M4 Pro. **Automatische toepassing blijft uit.** De gemeentelijke geometrie en de lokale verwerking werken. De beschikbare beeldfragmenten leverden geen bruikbare kalibratie en geen correct herkende openingen op. Er zijn geen geveltegels in het spel vervangen.
+De [herbruikbare woongevels](woongevels.md) en de [gevelcatalogus](../exports/ede-woongevels.html) gebruiken BAG- en buurtgegevens met afzonderlijk beoordeelde straatbeelden. De [gemeentebrede Panoramax-analyse](panoramax-gevels.md) gebruikt de nieuwe metingen voor het gevelprofiel per bouwblok. Deze pagina beschrijft de eerdere proef met exacte posities van ramen en deuren.
+
+Proef van 28 december 2026 op een Apple M4 Pro. **Automatische plaatsing van afzonderlijke openingen blijft uit.** De gemeentelijke geometrie en de lokale verwerking werken. De beschikbare beeldfragmenten leverden geen bruikbare kalibratie en geen correct herkende openingen op. Er zijn geen geveltegels in het spel vervangen.
 
 [Meetrapport in JSON](../tools/data/ede-facade-ai-report.json) · [Nulmeting per wijk en gebouwtype](../tools/data/ede-facade-ai-coverage.csv) · [Verdeling van de controlepanden](../tools/data/ede-facade-ai-split.json) · [Bestaande verwerking](map-and-assets.md#refresh-edes-façade-layouts)
 

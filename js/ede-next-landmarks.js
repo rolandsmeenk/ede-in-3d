@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { CivicBatch, along, facePanel, offsetEdge, wallExtent, wallColliders, polygonNormal, civicSigns, addLandmarkLod } from './ede-civic-landmarks.js';
 import { edePolygonGeometry, edeStrip, drapeEdeSurface } from './ede-geometry.js';
+import { stairFreeIntervals } from './ede-grade.js';
 import { terrainHeightAt } from './terrain.js';
 import { pointInPoly } from './city-config.js';
 import { KUIL_SHELLS, PALLAS_SHELLS, TECHNOVA_SHELLS, TESQUA_SHELLS } from './ede-next-survey.js';
@@ -303,9 +304,16 @@ export function createEderKuil() {
     };
     for (const [from, to] of rowBands) for (let segment = 0; segment < 6; segment++) {
       const a = from + (to - from) * segment / 6, b = from + (to - from) * (segment + 1) / 6;
-      top(batch, point(a, r, 0.12), point(b, r, 0.12), point(b, r + 0.66, 0.10), point(a, r + 0.66, 0.10), 0xaba391);
-      const left = point(a, r + 0.42, 0.39), right = point(b, r + 0.42, 0.39);
-      beam(details, left, right, 0.055, 0x575953);
+      const centerline = angle => {
+        const [x, , z] = point(angle, r + 0.33, 0);
+        return { x, z };
+      };
+      for (const [lo, hi] of stairFreeIntervals(centerline(a), centerline(b), 0.16)) {
+        const start = a + lo * (b - a), end = a + hi * (b - a);
+        if ((end - start) * r < 0.04) continue;
+        top(batch, point(start, r, 0.12), point(end, r, 0.12), point(end, r + 0.66, 0.10), point(start, r + 0.66, 0.10), 0xaba391);
+        beam(details, point(start, r + 0.42, 0.39), point(end, r + 0.42, 0.39), 0.055, 0x575953);
+      }
     }
   }
   for (const path of [
@@ -315,7 +323,7 @@ export function createEderKuil() {
     for (let i = 1; i < path.length; i++) {
       const [x,z] = path[i - 1], [bx,bz] = path[i];
       const strip = edeStrip({ x,z }, { x: bx,z: bz }, 0.95, 0.046);
-      const surface = drapeEdeSurface(strip, false, undefined, false, undefined, undefined, false, true);
+      const surface = drapeEdeSurface(strip, true, undefined, false, undefined, undefined, false, true);
       batch.solid(surface, 0xa59c87, true);
     }
   }

@@ -85,6 +85,13 @@ function zoneProfile(area, time) {
   return profile;
 }
 
+// Relative presence, normalised to the overnight peak. Use only the inferred
+// neighbourhood profile here, never a reading for an individual parking site.
+export function residentialPresence(day, hour) {
+  const { fraction } = zoneProfile({ kind: 'residential' }, { day, hour });
+  return Math.min(1, fraction / PROFILE.residential[0][1]);
+}
+
 function isClosed(area, time) {
   const rules = area.facility?.rules ?? area.rules;
   if (!rules) return false;

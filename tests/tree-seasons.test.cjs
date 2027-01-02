@@ -10,6 +10,7 @@ async function seasons() {
   const { Color, Vector4 } = await import('../vendor/three/build/three.webgpu.js');
   return loadModule(source, { imports: {
     'three/webgpu': { Color, Vector4 },
+    './ede-tree-types.js': await import('../js/ede-tree-types.js'),
     'three/tsl': { floor: Math.floor, uniform: value => ({ value }), uniformArray: values => ({ element: i => values[i] }) }
   } });
 }
@@ -126,5 +127,47 @@ test('season changes replace neither the packed instance data nor the GPU palett
   assert.ok(deciduous.x > 1);
   setTreeSeason('winter');
   assert.equal(deciduous.w, 0);
-  assert.deepEqual(conifer.toArray(), [1, 1, 1, 1]);
+  assert.equal(conifer.w, 1);
+  assert.ok(conifer.y < 1);
+});
+
+test('all evergreen profiles colour shoots without losing their crown or jumping over New Year', async () => {
+  const { EVERGREEN } = await import('../js/ede-tree-types.js');
+  const { treePhenology, setTreeSeason, treeSeasonNodes, evergreenDetailNodes, packTreeStyle } = await seasons();
+  const style = profile => ({ div: n => packTreeStyle(3, .51, profile) / n });
+  const signatures = new Set();
+  for (const profile of Object.values(EVERGREEN)) {
+    const foliage = treeSeasonNodes(style(profile)), detail = evergreenDetailNodes(style(profile));
+    const colours = [];
+    for (const preset of ['spring', 'summer', 'autumn', 'winter']) {
+      setTreeSeason(preset);
+      assert.equal(treeSeasonNodes(style(profile)), foliage);
+      assert.equal(foliage.w, 1);
+      assert.ok(foliage.toArray().every(v => v >= .8 && v <= 1.7));
+      colours.push(foliage.toArray().join(','));
+      if (preset === 'spring') assert.ok(detail.x > .4 && foliage.y > 1);
+      if (preset === 'summer') assert.deepEqual(foliage.toArray(), [1, 1, 1, 1]);
+    }
+    assert.equal(new Set(colours).size, 4);
+    signatures.add(colours.join('/'));
+    let previous;
+    for (let day = 0; day <= 366; day++) {
+      const current = treePhenology(profile, day);
+      assert.equal(current.leaves, 1);
+      if (previous) for (const key of ['spring', 'turned', 'winter']) {
+        assert.ok(Math.abs(current[key] - previous[key]) < .07);
+      }
+      previous = current;
+    }
+    assert.deepEqual(previous, treePhenology(profile, 1));
+  }
+  assert.equal(signatures.size, Object.keys(EVERGREEN).length);
+  setTreeSeason('today', new Date('2026-05-15T12:00:00Z'));
+  assert.ok(evergreenDetailNodes(style(EVERGREEN.pine)).z > 0);
+  assert.ok(treeSeasonNodes(style(EVERGREEN.holmOak)).z > treeSeasonNodes(style(EVERGREEN.pine)).z);
+  setTreeSeason('autumn');
+  assert.ok(evergreenDetailNodes(style(EVERGREEN.holmOak)).w > 0);
+  assert.equal(evergreenDetailNodes(style(EVERGREEN.holmOak)).y, 0);
+  assert.ok(evergreenDetailNodes(style(EVERGREEN.pine)).y > 0);
+  assert.deepEqual(evergreenDetailNodes(style(6)).toArray(), [0, 0, 0, 0]);
 });

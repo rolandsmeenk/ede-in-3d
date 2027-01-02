@@ -50,3 +50,13 @@ test('housing use, storage, construction era and settlement edges constrain the 
   assert.equal(facadeAt(6200, -1400, 7, 1962, 'house').style, 'postwar');
   assert.equal(facadeAt(6200, -1400, 7, 1962, 'house').pattern, 0);
 });
+
+test('a matched housing profile is used outside legacy regions and respects plain walls', async () => {
+  const facadeAt = await selector;
+  const profile = { pattern: 8 + 32 * 11, layout: [3, 3, .7, .6], color: 0x996543 };
+  const at = (kind, use, role) => facadeAt(6200, -1400, 7, 2004, kind, use, role, profile);
+  assert.equal(at('house', 'home').pattern, profile.pattern);
+  assert.equal(at('yes', 'office').pattern, 0);
+  assert.equal(at('shed', 'home').pattern, 0);
+  assert.equal(at('house', 'home', 'stal').pattern, 0);
+});

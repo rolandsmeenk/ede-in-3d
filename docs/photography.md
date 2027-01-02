@@ -1,5 +1,7 @@
 # Photographing Ede for Ede in 3D
 
+The [cycle map](../exports/ede-fotoronde.html) combines gaps in residential façade coverage with missing views of murals. Both loops start at Raadhuisplein. Download the [15.6 km GPX with five art stops](../exports/ede-gevels-graffiti-kort.gpx) or the [26.6 km GPX with eleven art stops](../exports/ede-gevels-graffiti-lang.gpx). Each waypoint describes the shot to take.
+
 **Start at [Elias Beeckmanlaan][A1].** The first seven pins are within 50 metres of the bench. They cover a bench, bin, bollards, bike rack, lamp and two planting types. For a second outing, [start at Raadhuisplein][B1] and walk past the Oude Kerk towards Ede Centrum station.
 
 [Open the 50 BGT photo targets as GeoJSON](ede-photo-spots.geojson) · [Buildings and local details](#buildings-and-local-details)

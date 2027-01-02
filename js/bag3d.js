@@ -228,13 +228,18 @@ function mappedRoofIndex() {
   return cells;
 }
 
-function mappedRoofAt(x, z) {
+function mappedRoofAt(x, z, bounds) {
   const cell = mappedRoofs.get(`${Math.floor(x / ROOF_CELL)}/${Math.floor(z / ROOF_CELL)}`);
   let match;
   for (const roof of cell || []) {
     if (x < roof.minX || x > roof.maxX || z < roof.minZ || z > roof.maxZ) continue;
     if ((!match || roof.area < match.area) && polygonContains(roof, x, z)) match = roof;
   }
+  // The centre of an L-shaped block or courtyard can miss the footprint.
+  // Recover its use only when every side agrees within half a metre.
+  if (!match && bounds) return cell?.find(roof =>
+    Math.abs(roof.minX - bounds.minX) <= 0.5 && Math.abs(roof.maxX - bounds.maxX) <= 0.5 &&
+    Math.abs(roof.minZ - bounds.minZ) <= 0.5 && Math.abs(roof.maxZ - bounds.maxZ) <= 0.5);
   return match;
 }
 
@@ -571,7 +576,7 @@ export function bakeTile(...args) {
 }
 
 function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, yearTables, roofProfileData,
-  project, limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables) {
+  project, limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables, housingTables) {
   const geometries = [];
   const useAerial = getAerialColors();
   mappedRoofs ??= mappedRoofIndex();
@@ -585,6 +590,7 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
     for (const o of meshes) {
       const facadeFeatures = tables && meshBagFacadeFeatures(gltf, o, tables);
       const houseUnits = houseUnitTables && meshBagFacadeFeatures(gltf, o, houseUnitTables);
+      const housing = housingTables && meshBagFacadeFeatures(gltf, o, housingTables);
       const yardRoles = yardTables && meshBagFacadeFeatures(gltf, o, yardTables);
       const roofSurveys = roofSurveyTables && meshBagFacadeFeatures(gltf, o, roofSurveyTables);
       const years = yearTables?.length ? meshBagFacadeFeatures(gltf, o, yearTables) : null;
@@ -621,7 +627,7 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         if (!fid) continue;
         const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
         // Require the whole BAG footprint to fit so an adjoining house keeps its own mesh.
-        const footprint = mappedRoofAt(x, z);
+        const footprint = mappedRoofAt(x, z, extents.get(seed));
         const registered = houseUnits?.get(seed);
         if (!registered && isEdeShed(footprint?.source, footprint?.area)
           && minX >= footprint.minX - 0.8 && maxX <= footprint.maxX + 0.8
@@ -638,11 +644,12 @@ function* bakeTileChunks(gltf, matrix, tables, atlas, baseTables, exclusions, ye
         const units = sharedAccess ? [{ x, z, shared: true }] : privateUnits;
         const kind = registered && (!source?.kind || source.kind === 'yes') ? 'residential' : source?.kind;
         const yardRole = !registered && yardRoles?.get(seed);
-        const style = edeFacadeAt(x, z, height, year, kind, source?.bagUse ?? (registered ? 'home' : undefined), yardRole);
+        const style = edeFacadeAt(x, z, height, year, kind, source?.bagUse ?? (registered ? 'home' : undefined),
+          yardRole, housing?.get(seed));
         if (style?.layout) facades.set(seed, { x, z, layout: style.layout, pattern: style.pattern ?? 0,
           units, upperVertices: units?.length ? [] : null, surveys: facadeFeatures?.get(seed), footprint,
           road: !units?.length && style.pattern && footprint ? nearestEdeRoad(x, z, 35, undefined, 0) : null,
-          windowKey: windowLightKey(footprint?.source, x, z, yardRole),
+          windowKey: windowLightKey(source, x, z, yardRole, housing?.get(seed)),
           rgb: c.setHex(style.color).toArray(), planes: new Map() });
         if (style?.roofColor) roofColors.set(seed, c.setHex(style.roofColor).toArray());
         const roofProfile = edeRoofProfileAt(roofProfileData, {
@@ -884,6 +891,8 @@ async function finishBagWorkIncrementally(work, stillWanted, pacing) {
 
 function disposeFacadeAtlas(atlas) {
   atlas?.texture.dispose();
+  atlas?.displays?.dispose();
+  atlas?.rooms?.dispose();
   atlas?.palette.dispose();
 }
 
@@ -923,13 +932,14 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
       throw new Error('Surveyed BAG building identifiers are missing. Keep the corrected OSM fallback.');
     }
     const exclusions = excluded.size ? await readBagFacadeFeatures(gltf, excluded) : null;
-    const [years, houseUnitTables, yardTables] = await Promise.all([
+    const [years, houseUnitTables, yardTables, housingTables] = await Promise.all([
       readBagBuildYears(gltf).catch(() => []),
       GEO.ede.houseUnitsByPand?.size ? readBagFacadeFeatures(gltf, GEO.ede.houseUnitsByPand).catch(error => {
         console.warn('[house doors] BAG residential identifiers unavailable:', error.message);
         return null;
       }) : null,
       GEO.ede.yards?.byBag.size ? readBagFacadeFeatures(gltf, GEO.ede.yards.byBag).catch(() => null) : null,
+      GEO.ede.housingByPand?.size ? readBagFacadeFeatures(gltf, GEO.ede.housingByPand).catch(() => null) : null,
     ]);
     const matrix = gltfToEcefMatrix(tile.transform);
     const { min, max } = tile.bounds;
@@ -967,7 +977,7 @@ async function bagGeometry(gltf, facades, roofProfileData, tile, stillWanted = (
     }
     const work = bakeTileChunks(gltf, matrix, atlas ? features : null, atlas, bases, exclusions, years, roofProfileData,
       projectBagVertex,
-      limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables);
+      limitToMunicipality, ownershipTables, prepared, roofSurveyTables, houseUnitTables, yardTables, housingTables);
     const geometries = pacing ? await finishBagWorkIncrementally(work, stillWanted, pacing) : finishBagWork(work);
     if (!geometries) {
       disposeFacadeAtlas(atlas);

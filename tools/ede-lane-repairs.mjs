@@ -1,7 +1,7 @@
 // Second pass for persistent misses. Compare against the same BGT classes
 // and stations as the overlay audit, then validate at one-metre intervals.
 import { buildRoadNetwork } from '../js/road-network.js';
-import { bindEdeFittedLanes, fittedLanePoint, projectFittedLane, sectionLanes } from '../js/ede-lane-geometry.js';
+import { bindEdeFittedLanes, fittedLanePoint, profileAnchor, projectFittedLane, sectionLanes } from '../js/ede-lane-geometry.js';
 import { streetRoadKey } from '../js/ede-street-features.js';
 import { pavingCuts } from '../js/ede-path-paving.js';
 
@@ -155,13 +155,18 @@ function separated(e, opposite) {
   return true;
 }
 
-export function repairLanes(network, asset, grade, paving, eligible) {
+export function repairLanes(network, asset, grade, paving, eligible, { spacing = false } = {}) {
   const pins = new Map(), repairs = {}, groups = new Map(), alternatives = new Map();
   for (const [from, destinations] of Object.entries(asset.connectors)) {
     pins.set(from, { ...pins.get(from), end: true });
     for (const to of Object.keys(destinations)) pins.set(to, { ...pins.get(to), start: true });
   }
-  const flagged = new Set(network.edges.filter(e => eligible(e) && coverage(e, paving, 4).flagged));
+  const flagged = new Set(network.edges.filter(e => {
+    if (!eligible(e)) return false;
+    if (!spacing) return coverage(e, paving, 4).flagged;
+    const reverse = e.to.out.find(o => o.to === e.from && o.wayId === e.wayId && o.layer === e.layer);
+    return reverse?.lanes.length === 1 && !separated(e, reverse);
+  }));
   // Prefer a matched pair. If changing the good side would introduce
   // a miss, try fitting only the flagged side against the existing path.
   for (const single of [false, true]) for (const edge of flagged) {
@@ -178,8 +183,13 @@ export function repairLanes(network, asset, grade, paving, eligible) {
     // At a narrow section that opens suddenly, keep the same separation
     // through the flare if following the full width would miss a lane.
     const narrow = knots.map(k => ({ ...k, offset: Math.min(k.offset, 0.96) }));
-    for (const [shape, mode] of [[knots, 'direct'], [knots, 'taper'], [narrow, 'direct'], [narrow, 'taper'],
-      [knots, 'join'], [narrow, 'join']]) {
+    // Two passing vehicles share the same centreline through flares.
+    // A close pair can be wholly on pavement, so the miss audit alone
+    // cannot detect it. Try a constant spacing before the narrower fit.
+    const offset = Math.max(1.08, median(knots.map(k => k.offset)));
+    const first = spacing ? knots.map(k => ({ ...k, offset })) : knots;
+    for (const [shape, mode] of [[first, 'direct'], [first, 'taper'], [narrow, 'direct'], [narrow, 'taper'],
+      [first, 'join'], [narrow, 'join']]) {
       let profiles = roads.map((e, i) => profile(e, shape, i, pins.get(streetRoadKey(e)), mode === 'taper'));
       if (other && roads.length === 1) {
         for (const row of profiles[0]) {
@@ -216,7 +226,10 @@ export function repairLanes(network, asset, grade, paving, eligible) {
   // insets. Retry tight joins with the original endpoints before reverting.
   while (true) {
     const result = buildRoadNetwork([], [], [], grade);
-    bindEdeFittedLanes(result, { ...asset, repairs }, streetRoadKey);
+    // The spacing pass can refine an existing strict fit, which has
+    // precedence over repairs in the runtime. Validate the actual override.
+    const data = spacing ? { ...asset, fallbacks: { ...asset.fallbacks, ...repairs } } : { ...asset, repairs };
+    bindEdeFittedLanes(result, data, streetRoadKey);
     const rejected = new Set();
     for (const e of result.edges) {
       const group = groups.get(e.id);
@@ -233,6 +246,11 @@ export function repairLanes(network, asset, grade, paving, eligible) {
         if (!group || !next) {
           const neighbour = group ? to : e;
           const original = network.edges[neighbour.id];
+          // A changed bend inset can invalidate a profile or a surveyed
+          // turn outside the pair. Do not disturb protected neighbours.
+          if (spacing && !eligible(original) && profileAnchor(original).join() !== profileAnchor(neighbour).join()) {
+            rejected.add(group ?? next);
+          }
           if (neighbour.lanes.length === 1 && (coverage(neighbour, paving, 4).flagged &&
               !coverage(original, paving, 4).flagged || asset.fallbacks[streetRoadKey(neighbour)] &&
               coverage(neighbour, paving, 1).misses)) rejected.add(group ?? next);

@@ -444,6 +444,7 @@ test('canopy walls reach the ground along connected crowns and leave continued t
   const source = readFileSync(filename, 'utf8').replaceAll('import.meta.url', JSON.stringify(pathToFileURL(filename).href))
     .replace('export async function loadForestCanopy', 'async function loadForestCanopy');
   const { canopyGeometry } = loadModule(source, { filename, globals: { URL }, imports: {
+    './ede-canopy-seasons.js': await import('../js/ede-canopy-seasons.js'),
     './ede-landscape-geometry.js': await import('../js/ede-landscape-geometry.js'),
     './ede-landscape-jobs.js': {}, './ede-grade.js': { expansionGradeCuts: () => [] },
     'three/webgpu': three, 'three/tsl': {}, './ede-scene-coordinates.js': { SCENE_NAP_ORIGIN: 0 },

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ede · Woongevels</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1380px;padding:34px 4%;font:15px/1.48 system-ui,sans-serif;background:#f3f5f2;color:#182f33}
+header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{color:#006657;font-size:12px;letter-spacing:.13em;font-weight:720}h1{font-size:clamp(30px,4vw,47px);letter-spacing:-.05em;line-height:1.08;margin:22px 0 12px}
+h2,h3,p{margin:0}p,small{color:#506468}p{max-width:88ch}h2{font-size:18px}h3{font-size:19px;letter-spacing:-.025em}
+#stats,.filters,#cards{display:grid;gap:14px}#stats{grid-template-columns:repeat(4,1fr);margin:24px 0}
+#stats div{padding:0 12px;border-left:3px solid #12947b;color:#43595d;font-size:13px}strong{display:block;font-size:25px;line-height:1.1;margin-bottom:3px;color:#152f33}
+.filters,article{background:white;border:1px solid #dfe6e2;border-radius:12px;overflow:hidden}
+.filters{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.15fr);padding:16px}
+label,button{font-weight:620;font-size:13px}input,select,button{border:1px solid #c6d3cf;border-radius:6px;color:inherit;background:white;padding:9px 10px;font-family:inherit}
+input,select{width:100%;margin-top:5px;font-size:14px}button,select{cursor:pointer}button:hover,button:focus{background:#e2f1e9}button:disabled{opacity:.42}
+#source{width:auto;max-width:100%;margin:0}.ref{border-top:1px solid #dfe6e2;padding-top:10px;font-size:13px;margin-top:12px}.ref a{display:inline-block;margin:4px 8px 0 0}
+#insights{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:20px;padding:15px 18px;border-radius:10px;background:#dfece7}
+#insights p{flex:1;min-width:215px;font-size:14px;color:#204e45}#insights button{background:#125d53;color:white}
+.swatch{display:inline-block;width:14px;height:14px;vertical-align:middle;border:1px solid #0002;border-radius:3px;margin-right:5px}
+.ref p{font-size:13px}.ref button{margin-top:7px}.ref summary{color:#006657}.ref details{margin-top:12px}
+#cards{grid-template-columns:repeat(3,minmax(0,1fr))}article canvas{width:100%;display:block;background:#d8e2df}
+.meta{padding:14px 16px 16px}.line{margin:18px 0}.meta .line{margin:0 0 6px;gap:5px}
+.chip{color:#026353;background:#e4f4eb;font-size:12px;border-radius:5px;padding:3px 7px;display:inline-block;font-weight:600}
+.meta p{margin:4px 0;font-size:14px}.meta small{display:block;margin-top:8px}.pager{margin:auto;display:flex;align-items:center;gap:5px}
+.pager button{padding:4px 9px}.pager span{font-size:13px;font-variant-numeric:tabular-nums}.pager:has(button:disabled+span+button:disabled){display:none}
+#more{margin:20px auto;background:#125d53;color:white;padding:12px 25px}footer{margin:25px 0;border-top:1px solid #cbd6d1;padding:20px 0;font-size:14px}
+a{color:#01685d}summary{cursor:pointer;font-weight:600}details{margin-top:15px}details p{margin-top:10px}
+@media(max-width:1000px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:670px){body{padding:24px 14px}#cards{grid-template-columns:1fr}#stats,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:last-child{grid-column:span 2}#stats div{padding:0 7px}h2{font-size:16px}}
+</style>
+<header><span>GEMEENTE EDE &nbsp; / &nbsp; 3D</span><span>GEVELCATALOGUS</span></header>
+<h1>Woongevels van Ede</h1>
+<p>Vergelijk herbruikbare gevels per buurt, woningtype en bouwperiode. Elke kaart toont een schematische gevel met de raamindeling en kleur uit het 3D-model. Het aantal ramen en bouwlagen in deze voorbeelden is illustratief.</p>
+<div id="stats"></div>
+<div id="insights"><p></p><button id="review">Bekijk AI-verfijningen</button></div>
+<div class="filters">
+<label>Wijk<select id="district"></select></label>
+<label>Buurt<select id="area"></select></label>
+<label>Woningtype<select id="type"></select></label>
+<label>Bouwperiode<select id="era"></select></label>
+<label>Pand of bouwjaar<input type="search" id="find" placeholder="BAG-nummer of jaartal"></label>
+</div>
+<div class="line"><h2 id="total" aria-live="polite"></h2><select id="source" aria-label="Filter op bron">
+<option value="">Alle profielen</option><option value="photo">Met straatbeelden</option>
+<option value="manual">Handmatig beoordeeld blok</option><option value="ai">Alle AI-verfijningen</option>
+<option value="color">AI · gevelkleur</option><option value="material">AI · materiaal</option>
+<option value="windows">AI · raamritme</option></select><button id="reset">Wis filters</button></div>
+<div id="cards"></div>
+<center><button id="more" hidden>Toon meer gevels</button></center>
+<footer>
+<p>Aangrenzende woningen van hetzelfde type en uit dezelfde periode delen een maat en kleurtint. Bij vijf of meer bruikbare pandmaten in dezelfde buurt en van hetzelfde type en bouwjaar krijgt dat bouwjaar een eigen profiel. Voor kleinere groepen gebruiken we de bouwperiode in de buurt of wijk. In de 3D-weergave gaan gecontroleerde panddetails voor.</p>
+<details><summary>Gegevens en beperkingen</summary>
+<p>Een woonpand kan meerdere woningen omvatten. De indeling volgt uit BAG-woonfuncties, pandcontouren, gedeelde muren en gebouwkenmerken. De breedte van een herhalend geveldeel is geschat. Het overzicht geeft geen fotografische reconstructies van individuele panden.</p>
+<p>Bij minimaal twee overeenkomende opnamen vanaf verschillende posities kan de AI een schatting verfijnen. Een profiel kan gelden voor de hele rij, ook als maar een deel zichtbaar is. De overeenkomst tussen opnamen zegt niets over de kans dat het model gelijk heeft. De kleuren zijn gemengd met het basisprofiel om schaduw te beperken. De bronfoto’s staan op Panoramax en vallen onder <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.nl">CC BY-SA 4.0</a>.</p>
+<p>Bronnen · <a href="https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/buurten">CBS 2025 via PDOK</a> · <a href="https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand">Kadaster BAG</a> · <a href="https://docs.3dbag.nl/en/copyright/">3DBAG, 3D geoinformation research group en 3DGI, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers, ODbL</a></p></details>
+</footer>
+<script>
+const {districts,areas,styles,types,counts,catalog,yearBreaks,total,block,profileCount,references,ai,pictures,totals,analyzed,planes}=/*DATA*/;
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('nl-NL');
+const scopeNames={block:'Bouwblok',year:'Buurt en bouwjaar',neighbourhood:'Buurt',district:'Wijk'};
+const materials={brick:'Baksteen',wood:'Hout',panel:'Plaatbekleding',render:'Stucwerk',concrete:'Beton'};
+$('insights').querySelector('p').textContent='Panoramax · '+fmt(analyzed)+' foto’s geanalyseerd. De AI verfijnde '+fmt(totals.pands||0)+' panden in '+fmt(totals.accepted||0)+' blokken, inclusief losse panden. Gevelkleur bij '+(totals.color||0)+', materiaal bij '+(totals.material||0)+' en raamritme bij '+(totals.windows||0)+' blokken.';
+const labels=['Voor '+yearBreaks[0],...yearBreaks.slice(1).map((b,i)=>yearBreaks[i]+'–'+(b-1)),'Vanaf '+yearBreaks.at(-1)];
+const option=(id,pairs,label)=>{
+ const select=$(id);select.replaceChildren(new Option(label,''));
+ for(const [k,v] of pairs)select.add(new Option(v,k));
+};
+const alpha=([,a],[,b])=>a.localeCompare(b,'nl');
+option('district',Object.entries(districts).sort(alpha),'Alle wijken');
+option('type',Object.entries(types).filter(([k])=>catalog.some(g=>g.type===k)),'Alle typen');
+option('era',labels.map((v,i)=>[i,v]),'Alle perioden');
+function areasForDistrict(){
+ const code=$('district').value.slice(2);
+ option('area',Object.entries(areas).filter(([k])=>k.slice(2).startsWith(code)).sort(alpha),'Alle buurten')
+}
+areasForDistrict();
+for(const [v,k] of [[total,'woonpanden'],[Object.keys(districts).length,'wijken'],[Object.keys(areas).length,'buurten'],[block,'panden met blokvariant']]){
+ const el=document.createElement('div'),num=document.createElement('strong');num.textContent=fmt(v);el.append(num,k);$('stats').append(el);
+}
+const image=new Image(),mask=new Image();
+image.src='data:image/webp;base64,COLOR_DATA';mask.src='data:image/png;base64,GLASS_DATA';
+let textures;
+function pixels(pic){
+ const c=document.createElement('canvas');c.width=pic.width;c.height=pic.height;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(pic,0,0);return ctx;
+}
+function tile(pattern,role,color,surface){
+ const col=((pattern-1)%4)*4+role,row=Math.floor((pattern-1)/4),args=[col*128+4,row*128+4,120,120];
+ const source=textures[0].getImageData(...args),d=source.data,m=textures[1].getImageData(...args).data;
+ for(let i=0;i<d.length;i+=4){
+   const blend=(surface>1 ? .76 : surface ? .40 : .28)*(1-m[i]/255);
+   for(let j=0;j<3;j++){
+     const target=(color >>> (16-j*8))&255;
+     d[i+j]=Math.sqrt(d[i+j]**2*(1-blend)+target**2*blend);
+   }
+ }
+ const c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').putImageData(source,0,0);return c;
+}
+function paint(canvas,style,type){
+ const [id,bay,floor,color]=style, ctx=canvas.getContext('2d'),n=references[style[5]]?.floors??(type==='flat'?5:type==='apartment'?3:2);
+ const cols=n>3?9:n>2?6:5,h=Math.min(295/n,664*floor/(cols*bay)),w=h*bay/floor;
+ const x=(canvas.width-cols*w)/2,y=339-n*h;
+ ctx.fillStyle='#d9e3df';ctx.fillRect(0,0,720,380);ctx.fillStyle='#b8c5bd';ctx.fillRect(0,339,720,41);
+ ctx.fillStyle='#849993';ctx.fillRect(x+6,y+6,w*cols, n*h);ctx.fillStyle='#495252';ctx.fillRect(x-3,y-7,w*cols+6,10);
+ const surface=Math.floor(id/1024);
+ const tiles=[tile(id%32,0,color,surface),tile(Math.floor(id/32)%32,1,color,surface),tile(id%32,2,color,surface)];
+ for(let f=0;f<n;f++)for(let k=0;k<cols;k++){
+   const door=type==='row'||type==='pair'?k===1||k===cols-2:Math.floor(cols/2)===k;
+   ctx.drawImage(tiles[f?1:door?2:0],Math.round(x+k*w),Math.round(339-(f+1)*h),Math.ceil(w+.4),Math.ceil(h+.4));
+ }
+ ctx.fillStyle='#586660';ctx.fillRect(0,367,720,2);
+}
+function card(g,rows){
+ const el=document.createElement('article');
+ el.innerHTML='<canvas width="720" height="380"></canvas><div class="meta"><div class="line"><h3></h3><span class="chip"></span></div><p></p><p></p><small></small><div class="pager"><button aria-label="Vorig pand">‹</button><span></span><button aria-label="Volgend pand">›</button></div></div>';
+ const [loc,pand]=el.querySelectorAll('p'),[prev,next]=el.querySelectorAll('button'),cv=el.querySelector('canvas');
+ el.querySelector('h3').textContent=types[g.type];el.querySelector('.chip').textContent=labels[g.era];
+ loc.textContent=districts[g.district]+' · '+areas[g.area];
+ const details=document.createElement('div');details.className='ref';el.querySelector('.meta').append(details);
+ let pos=0;
+ function show(){
+   const [id,year,key]=rows[pos],s=styles[key];
+   paint(cv,s,g.type);cv.setAttribute('aria-label',types[g.type]+' in '+areas[g.area]+' uit '+year);
+   pand.textContent=year+' · '+scopeNames[s[4]]+' · geveldeel '+s[1].toFixed(2).replace('.',',')+' m';
+   el.querySelector('small').textContent='BAG '+id;
+   const ref=references[s[5]], observed=ai[s[6]];
+   details.replaceChildren();details.hidden=!ref&&!observed;
+   if(observed){
+     const title=document.createElement('b');
+     title.textContent='Panoramax · '+(observed.pands.length===1?'los pand':observed.pands.length+' panden in dit blok');
+     details.append(title);
+     const ids=new Map();
+     function field(name,value,mark){
+       const row=document.createElement('p'), f=observed[name];
+       if(mark){const swatch=document.createElement('span');swatch.className='swatch';swatch.style.backgroundColor=mark;row.append(swatch)}
+       row.append(value+' · '+f.sources.length+' van '+f.eligible+' bruikbare foto’s');details.append(row);
+       for(const key of f.sources){
+         if(!ids.has(key))ids.set(key,[]);
+         ids.get(key).push(({color:'kleur',material:'materiaal',windows:'ramen'})[name])
+       }
+     }
+     if(observed.color){
+       const hex='#'+observed.color.rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
+       field('color','Gemeten tint '+hex,hex)
+     }
+     if(observed.material)field('material',materials[observed.material.kind]);
+     if(observed.windows)field('windows','Raamafstand circa '+observed.windows.spacing.toFixed(2).replace('.',',')+' m');
+     const note=document.createElement('p');
+     note.textContent=observed.projected.includes(id)?'Volgens de projectie deels in beeld.':'Overgenomen van andere panden in dit blok.';
+     const compare=document.createElement('button');compare.textContent='Toon vóór AI';
+     let before=false;
+     compare.onclick=()=>{
+       before=!before;compare.textContent=before?'Toon na AI':'Toon vóór AI';
+       const display=before?s[7]:s;paint(cv,display,g.type);
+       pand.textContent=year+' · '+(before?'Vóór AI':'Na AI')+' · geveldeel '+display[1].toFixed(2).replace('.',',')+' m'
+     };
+     const list=document.createElement('details'),head=document.createElement('summary');
+     head.textContent='Bronfoto’s ('+ids.size+')';list.append(head);
+     for(const [key,what] of ids){
+       const pic=pictures[key],a=document.createElement('a');
+       a.href=pic.link;a.target='_blank';a.rel='noopener noreferrer';
+       a.textContent=pic.author+' · '+pic.date+' · '+what.join(', ');
+       list.append(a,document.createElement('br'))
+     }
+     const credit=document.createElement('small');
+     const licences=[...new Set([...ids.keys()].map(id=>pictures[id].license))];
+     credit.textContent='Panoramax · '+licences.join(', ')+' · automatische analyse';list.append(credit);
+     details.append(note,compare,list)
+   }
+   if(ref){
+     const title=document.createElement('b');title.textContent='Straatbeeld van het bouwblok';
+     const text=document.createElement('p');text.textContent=ref.description;
+     const note=document.createElement('p');
+     note.textContent=ref.projected.includes(id)?'Mogelijk in beeld op basis van de camerapositie.':'De gevel is afgeleid van andere panden in deze rij.';
+     details.append(title,text,note,ref.credit,document.createElement('br'));
+     function link(url,label){
+       const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';details.append(a)
+     }
+     ref.photos.forEach((url,i)=>link(url,'Foto '+(i+1)));link(ref.licenseUrl,ref.license);
+   }
+   el.querySelector('.pager span').textContent=(pos+1)+' / '+fmt(rows.length)+' panden';
+   prev.disabled=pos===0;next.disabled=pos===rows.length-1;
+ }
+ prev.onclick=()=>{pos--;show()};next.onclick=()=>{pos++;show()};show();return el
+}
+let limit=12;
+function render(reset=true){
+ if(!textures)return;
+ if(reset)limit=12;
+ const query=$('find').value.replace(/\D/g,''), result=[],filter=$('source').value;
+ let sum=0;
+ for(const g of catalog){
+   if(['district','type','area','era'].some(id=>$(id).value&&$(id).value!==String(g[id])))continue;
+   const groups=new Map();
+   for(const row of g.homes){
+     const [id,y,key]=row,manual=styles[key][5],block=styles[key][6];
+     if(query && !(query.length===4?String(y)===query:id.includes(query)))continue;
+     if(filter && !(filter==='manual'?manual:filter==='photo'?manual||block:filter==='ai'?block:ai[block]?.[filter]))continue;
+     const group=filter?(manual||block):'all';
+     if(!groups.has(group))groups.set(group,[]);
+     groups.get(group).push(row);sum++
+   }
+   for(const rows of groups.values())result.push([g,rows])
+ }
+ const start=reset?0:$('cards').childElementCount;
+ if(reset)$('cards').replaceChildren();
+ for(const [g,rows] of result.slice(start,limit))$('cards').append(card(g,rows));
+ const unit=filter?(result.length===1?' blok':' blokken'):(result.length===1?' combinatie':' combinaties');
+ $('total').textContent=result.length?fmt(result.length)+unit+' · '+fmt(sum)+(sum===1?' woonpand':' woonpanden'):'Geen panden met deze combinatie';
+ $('more').hidden=result.length<=limit
+}
+$('more').onclick=()=>{limit+=12;render(false)};
+$('district').onchange=()=>{areasForDistrict();render()};
+for(const k of ['area','type','era','source'])$(k).onchange=()=>render();
+$('find').oninput=()=>render();
+function reset(source=''){for(const k of ['district','type','era','find'])$(k).value='';$('source').value=source;areasForDistrict();render()}
+$('reset').onclick=()=>reset();
+$('review').onclick=()=>reset('ai');
+if(location.hash==='#ai')$('source').value='ai';
+Promise.all([image.decode(),mask.decode()]).then(()=>{textures=[pixels(image),pixels(mask)];render()}).catch(e=>{$('total').textContent='Gevelvoorbeelden konden niet worden geladen.';console.error(e)});
+</script></html>

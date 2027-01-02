@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, color, float, floor, Fn, fract, fwidth, If, length, mix, mx_noise_float,
-  normalGeometry, normalWorld, positionGeometry, positionView, positionWorld, smoothstep, step, texture,
+  normalGeometry, normalWorld, normalWorldGeometry, positionGeometry, positionView, positionWorld, smoothstep, step, texture,
   uniform, vec2, vec3, vec4, vertexColor } from 'three/tsl';
-import { bumpNormal, cityUniforms, filteredPulse, WALL_KINDS } from './tsl-materials.js';
+import { apartmentLight, bumpNormal, cityUniforms, displayLight, filteredPulse, WALL_KINDS } from './tsl-materials.js';
 import { isCorridorFacade } from './ede-facades.js';
 import { applySnowMaterial } from './ede-snow.js';
 import { bakeFacadeMaskAtlas, mipBytes } from './ede-facade-atlas.js';
@@ -10,8 +10,8 @@ import { roofSurfaceColor } from './ede-roof-surface.js';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-function makeTexture(data, width, height, name, mipmaps = false) {
-  const result = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+function makeTexture(data, width, height, name, mipmaps = false, format = THREE.RGBAFormat) {
+  const result = new THREE.DataTexture(data, width, height, format, THREE.UnsignedByteType);
   result.name = name;
   result.generateMipmaps = mipmaps;
   result.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
@@ -41,10 +41,12 @@ export function createFacadeSurfaceTexture() {
 
 export function createFacadeMaskTextures(baked, walls) {
   if (!baked) return null;
-  const { data, width, height, paletteData, paletteHeight, rows, rects, physical, ...stats } = baked;
+  const { data, displays, rooms, width, height, paletteData, paletteHeight, rows, rects, physical, ...stats } = baked;
   return {
     ...stats,
     texture: makeTexture(data, width, height, 'EdeFacadeMaskAtlas', true),
+    displays: displays && makeTexture(displays, width, height, 'EdeDisplayMask', true, THREE.RedFormat),
+    rooms: rooms && makeTexture(rooms, width / 2, Math.ceil(height / 2), 'EdeRoomSwitches', false, THREE.RedFormat),
     palette: makeTexture(paletteData, 4, paletteHeight, 'EdeFacadeFinishes'),
     rows: new Map([...rows].map(([index, row]) => [walls[index], row])),
     rects: new Map([...rects].map(([index, rect]) => [walls[index], rect])),
@@ -137,7 +139,20 @@ function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0
     .mul(filteredPulse(fract(brick), 0.025, 0.975, fwidth(u).mul(layout.x).div(0.218))));
   const tone = mx_noise_float(vec3(floor(brick), floor(course), 3)).mul(0.14).add(1);
   const brickwork = mix(masonry.mul(tone), mix(masonry, color(0x9c8d7e), 0.5), joints.mul(0.55));
-  const base = mix(masonry, brickwork, brickNear);
+  const coating = pattern ? floor(pattern.round().div(1024)) : float(0);
+  let base = mix(masonry, brickwork, brickNear);
+  if (pattern) {
+    // Render/wood/sheet/concrete replace the default mortar courses. Derivatives
+    // are evaluated before any divergent control flow on the GPU.
+    const horizontal = v.mul(layout.y).div(.17);
+    const vertical = u.mul(layout.x).div(.28);
+    const board = filteredPulse(fract(horizontal), .01, .06, fwidth(horizontal));
+    const seam = filteredPulse(fract(vertical), .01, .08, fwidth(vertical));
+    const panels = step(3.5, coating).mul(step(coating, 4.5));
+    const timber = step(2.5, coating).mul(step(coating, 3.5));
+    const texture = board.mul(timber).add(seam.mul(panels)).mul(brickNear);
+    base = mix(base, masonry.mul(float(1).sub(texture.mul(.23))), step(1.5, coating));
+  }
   const fw = fwidth(u), fh = fwidth(v);
   const left = float(0.5).sub(layout.z.mul(0.5)), right = float(1).sub(left);
   const top = layout.w.mul(0.5).add(0.53), bottom = float(1.06).sub(top);
@@ -195,39 +210,74 @@ function neighbourhoodWindows(masonry, layout, u, v, visible, entrance = float(0
       .mul(step(0, v)).mul(fitsUnderRoof).mul(near).mul(float(1).sub(smoothstep(4, 12, footprint))).toVar();
     const result = vec4(finish.rgb, pane).toVar();
     If(blend.greaterThan(0), () => {
-      const index = pattern.round().sub(1).clamp(0, 19);
       const upper = step(1, v);
+      // The ground floor keeps its own entrance and garden door, the upper
+      // floors can use the separate window pattern for this era and house type.
+      const code = pattern.round().mod(1024);
+      const profiled = step(32, code);
+      const index = mix(code.mod(32), floor(code.div(32)), profiled.mul(upper)).sub(1).clamp(0, 19);
       const groundRole = plannedDoor ? entrance.mul(2).max(step(.5, plannedDoor).mul(plannedDoor.add(1))) : entrance.mul(2);
       const role = mix(groundRole, 1, upper);
       const cell = vec2(index.mod(4).mul(4).add(role), float(4).sub(floor(index.div(4))));
       const uv = cell.mul(128).add(4).add(vec2(x, y).mul(120)).div(vec2(2048, 640));
       const albedo = texture(maps.albedo, uv).level(lod).rgb;
       const glazing = texture(maps.glass, uv).level(lod).r;
-      result.assign(mix(result, vec4(albedo, glazing), blend));
+      const amount = profiled.mul(.28).add(step(.5, coating).mul(.12)).add(step(1.5, coating).mul(.36));
+      const surface = mix(masonry.rgb, base.rgb, step(.5, coating));
+      const local = mix(albedo, surface, amount.mul(float(1).sub(glazing)));
+      result.assign(mix(result, vec4(local, glazing), blend));
     });
     return result;
   })().toVar();
   return { finish: surface.rgb, glass: surface.a };
 }
 
-const windowEmission = Fn(([glass, storey, bay, key]) => {
+export function displayEmission(glass, rank, height) {
+  // The head of the window catches most of the light from the display rail.
+  const falloff = smoothstep(0.14, 0.82, height).mul(0.5).add(0.19);
+  return mix(color(0xffc78d), color(0xfff0d7), rank).mul(displayLight(rank)).mul(glass).mul(falloff);
+}
+
+const windowEmission = Fn(([glass, levelY, bay, interpolatedKey, display]) => {
   const glow = vec3(0).toVar();
   const levels = cityUniforms.uWindowLights;
   If(levels.x.add(levels.y).add(levels.z).greaterThan(0), () => {
-    const use = floor(key);
+    // Recover the exact 13-bit building seed before hashing. Even a small
+    // interpolation error can otherwise change the switch inside one pane.
+    const key = interpolatedKey.mul(8192).round().div(8192);
+    const use = floor(key).mod(8);
+    const storey = floor(levelY);
     const shop = use.equal(3).or(use.equal(4).and(storey.lessThan(1)));
     const office = use.equal(2);
-    const homes = use.equal(5).select(levels.x.mul(0.55), levels.x);
-    const level = shop.select(levels.z, office.select(levels.y, homes));
     const building = fract(key);
-    const room = fract(building.mul(8741.43).add(storey.mul(32.17)).add(bay.mul(15.61)).sin().mul(43758.5453));
-    const rank = mix(building, room, office.select(0.62, 0.36));
-    const lit = smoothstep(rank, rank.add(0.045), level).mul(step(1, use));
-    const warm = mix(color(0xffba72), color(0xffe4b8), room);
-    glow.assign(office.select(color(0xe3ecff), warm).mul(glass).mul(lit).mul(1.5));
+    // Use a separate switch per bay, floor and elevation. A single high
+    // building seed used to black out entire towers, or light every window.
+    const facing = floor(normalWorldGeometry.x.mul(11).add(normalWorldGeometry.z.mul(31)).add(0.5));
+    const seed = building.mul(8741.43).add(storey.mul(32.17)).add(bay.mul(15.61)).add(facing);
+    const rank = fract(seed.sin().mul(43758.5453)).toVar();
+    const other = cityUniforms.uRoomLights;
+    const apartment = key.greaterThanEqual(8);
+    const livingFloor = storey.lessThan(1).or(use.equal(4)).or(use.equal(6));
+    const living = bay.mod(2).equal(0).select(levels.x, other.x);
+    const residential = apartment.select(apartmentLight(rank), livingFloor.select(living, other.y));
+    const homes = use.equal(5).or(use.equal(7)).select(residential.mul(0.55), residential);
+    const level = shop.select(levels.z, office.select(levels.y, homes));
+    const lit = smoothstep(rank, rank.add(0.04), level).mul(step(1, use));
+    const warm = mix(color(0xffb76b), color(0xfff0da), fract(rank.mul(43.7)));
+    const power = fract(rank.mul(113.5)).mul(0.65).add(0.32);
+    const interior = office.select(color(0xdce9ff).mul(0.68), warm).mul(glass.sub(display)).mul(lit).mul(power);
+    glow.assign(interior.add(displayEmission(display, building, levelY)));
   });
   return glow;
 });
+
+// BAG shops and mapped shops with homes above. Keep the residential schedule
+// upstairs and the existing conservative schedule on unconfirmed mixed use.
+function proceduralEmission(glass, storey, bay, key) {
+  const use = floor(key).mod(8);
+  const display = use.equal(3).or(use.greaterThanEqual(6)).and(floor(storey).equal(0)).select(glass, 0);
+  return windowEmission(glass, storey, bay, key, display);
+}
 
 function metalCladding(u, y, code) {
   const panel = step(4.5, code).mul(float(1).sub(step(5.5, code)));
@@ -266,7 +316,7 @@ export function createEdeFacadeBoxMaterial({ layout, motorway, cladding }) {
     visible.mul(step(0, along)).mul(step(along, width)), entrance.mul(hasEntrance), float(1e6), motorway, treatment?.y, plannedDoor);
   material.colorNode = windows.finish;
   if (!layout || layout[2] > 0) {
-    material.emissiveNode = windowEmission(windows.glass, floor(v), floor(u.div(2)), attribute('windowKey', 'float'));
+    material.emissiveNode = proceduralEmission(windows.glass, v, floor(u), attribute('windowKey', 'float'));
   }
   if (cladding) {
     const lineRange = float(1).sub(smoothstep(100, 360, positionView.z.negate())).mul(visible);
@@ -303,9 +353,13 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
     const local = neighbourhoodWindows(masonry, layout, bay.x,
       storey, wall.mul(step(0.15, height)), entrance, bay.y, false, pattern, plannedDoor);
     procedural = mix(generic, local.finish, hasLayout);
-    proceduralGlow = windowEmission(mix(win, local.glass, hasLayout), floor(storey),
-      floor(mix(u, bay.x, hasLayout).div(2)), bay.z);
-    measuredGlow = glass => windowEmission(glass, floor(storey), float(0), bay.z);
+    proceduralGlow = proceduralEmission(mix(win, local.glass, hasLayout), storey,
+      floor(mix(u, bay.x, hasLayout)), bay.z);
+    measuredGlow = (glass, display) => {
+      const label = atlas.rooms ? texture(atlas.rooms, atlasUv.xy).r.mul(255).round() : float(0);
+      const floorId = label.greaterThan(0).select(step(128, label), storey);
+      return windowEmission(glass, floorId, label.sub(1).max(0), bay.z, display);
+    };
   }
   material.colorNode = roofSurfaceColor(procedural);
   material.emissiveNode = proceduralGlow ?? null;
@@ -333,7 +387,10 @@ export function createBagFacadeMaterial(atlas = null, surfaceTexture = null, use
   const masks = texture(atlas.texture, atlasUv.xy).mul(masked.mul(near));
   const door = masks.g;
   const glass = masks.r.min(float(1).sub(door));
-  if (measuredGlow) material.emissiveNode = mix(proceduralGlow, measuredGlow(glass), assigned);
+  if (measuredGlow) {
+    const display = atlas.displays ? texture(atlas.displays, atlasUv.xy).r.min(glass) : float(0);
+    material.emissiveNode = mix(proceduralGlow, measuredGlow(glass, display), assigned);
+  }
   const frame = masks.b.min(float(1).sub(glass.add(door)).max(0));
   const sill = masks.a.min(float(1).sub(glass.add(door).add(frame)).max(0));
   const bare = float(1).sub(glass.add(door).add(frame).add(sill)).max(0);

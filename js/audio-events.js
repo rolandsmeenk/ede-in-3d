@@ -528,7 +528,7 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
   const levels = {
     footstep: 0.22, talk: 0.065, horn: 0.23, bell: 0.2, signal: 0.13, crash: 0.35,
     crossingBell: 0.28, churchBell: 0.68, carillon: 0.62, bird: 0.14, skylark: 0.18, nightjar: 0.15, sheep: 0.16,
-    market: 0.10, guitar: 0.16, fountain: 0.19, pondLap: 0.17, reeds: 0.15,
+    market: 0.10, guitar: 0.16, fountain: 0.19, weir: 0.22, pondLap: 0.17, reeds: 0.15,
     trainApproach: 0.27, trainBrake: 0.30, trainDoors: 0.32, trainDeparture: 0.29
   };
   if (!Object.hasOwn(levels, kind) || intensity === 0) return { endTime: start, dispose() {} };
@@ -615,6 +615,10 @@ export function playEvent(ctx, resources, kind, output, options = {}) {
       const fragment = voice[Math.floor(random() * voice.length)];
       play(fragment, start + i * 0.34 + random() * 0.18, 0.89 + random() * 0.16, 0.34 + random() * 0.31);
     }
+  } else if (kind === 'weir') {
+    // Layer low rushing water with a faster, offset splash under the crest.
+    play(resources.fountain, start, 0.61 + random() * 0.09, 0.82);
+    play(resources.fountain, start + 0.23, 0.91 + random() * 0.12, 0.5);
   } else if (kind === 'fountain') {
     play(resources.fountain, start, 0.88 + random() * 0.24);
   } else if (kind === 'horn') {

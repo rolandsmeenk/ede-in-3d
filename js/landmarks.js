@@ -100,17 +100,20 @@ import { buildRembrandtlaanLandmark } from './ede-rembrandtlaan-landmark.js';
 import { createKopParkweg } from './ede-kop-parkweg.js';
 import { createHartogshof } from './ede-hartogshof.js';
 import { createAkulaanApartments, createParkveste } from './ede-rail-apartments.js';
+import { apartmentSites, lightApartments } from './ede-apartment-lights.js';
 
 // The engine's hand-built New York monuments are removed. Legacy exports keep the upstream controllers working.
 export let bryantParkLawn = null;
 export const LANDMARKS = [];
 export const BERGHAIN_TREE_SITES = [];
 // Use ordinary footprint buildings outside the compact starting view. Keep the
-// helideck, industrial skyline and sites without an OSM building to fall back to.
+// helideck, ENKA fountain basin, industrial skyline, fitted residential towers
+// and sites without an OSM building to fall back to.
 const modeledSites = EDE_DATA.meta.compact ? EDE_MODELED_LANDMARKS.filter(({ id, x, z, osmId, height }) => {
   const [west, north, east, south] = EDE_DATA.meta.bounds;
+  const tower = apartmentSites.has(id) && height >= 20;
   return x >= west && x <= east && z >= north && z <= south &&
-    (!osmId || Math.hypot(x, z) <= 650 || id === 'lukkien' || height >= 50);
+    (!osmId || Math.hypot(x, z) <= 650 || id === 'lukkien' || id === 'enka-ehbo' || tower || height >= 50);
 }) : EDE_MODELED_LANDMARKS;
 export const LANDMARK_SOURCE_EXCLUSIONS = new Set([
   ...modeledSites.flatMap(site => [site.osmId, ...(site.annexOsmIds ?? []), ...(site.excludeOsmIds ?? [])]).filter(Boolean),
@@ -132,7 +135,7 @@ export const LANDMARK_EXCLUSIONS = [
   ...[chicoSite, chicaSite].map(({ x, z }) => ({ minX: x - 1.8, maxX: x + 1.8, minZ: z - 1.8, maxZ: z + 1.8 })),
 ];
 
-export async function buildLandmarks(scene, { historicUtilities, stationPlatforms, roofSurveyData } = {}) {
+export async function buildLandmarks(scene, { historicUtilities, stationPlatforms, roofSurveyData, stairIds } = {}) {
   const reviewRoof = building => withSurveyedRoof(building, roofSurveyData?.records[building.bagId]);
   const group = new THREE.Group();
   group.name = 'EdeLandmarks';
@@ -202,7 +205,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     nizo: createNizoLandmark,
     ziekenhuis: createGelderseValleiLandmark,
     openluchttheater: createEderKuil,
-    reehorst: createReehorst,
+    reehorst: () => createReehorst(stairIds?.has('G0228.fe246f2d87b5d6d6e0400a0a35020533')),
     buitenzorg: createBuitenzorg,
     'work-garden': createWorkGarden,
     'johannus-orgelbouw': createJohannus,
@@ -257,7 +260,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     ...GINKEL_LANDMARK_FACTORIES,
     ...ZONNEOORD_LANDMARK_FACTORIES,
     ...LUNTEREN_LANDMARK_FACTORIES,
-    westhoffhuis: createWesthoffhuis,
+    westhoffhuis: (footprints, site) => createWesthoffhuis(footprints, site, stairIds?.has('G0228.0811854e576a4cbc8f5fc9de29444d30')),
     'brandweerkazerne-lunteren': createLunterenFireStation,
     'kulturhus-wekerom': (footprints, site) => createKulturhus(footprints, site, reviewRoof),
     ...LUNTEREN_SCHOOL_LANDMARK_FACTORIES,
@@ -295,6 +298,7 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
       ? createAdditionalChurch(site, site.churchSurvey, LUNTEREN_CHURCH_STYLES[site.id] ?? CHURCH_STYLES[site.id])
       : models[site.id](footprints, site);
     model.name = site.name;
+    lightApartments(model, site);
     platforms.push(...(model.userData.platforms ?? []));
     weatherCovers.push(...(model.userData.weatherCovers ?? []));
     treeClearance.push(...(model.userData.treeClearance ?? []));
@@ -403,5 +407,6 @@ export async function buildLandmarks(scene, { historicUtilities, stationPlatform
     for (const update of millLightUpdates) update(state);
   }
   return { group, colliders, platforms, helipads, weatherCovers, forecourtLights, treeClearance, replacements,
+    displayLights: shopfronts.userData.displayLights,
     stationDepartureDisplay: station.userData.departureDisplay, exclusions: LANDMARK_EXCLUSIONS, update, updateWind, setClockMinutes, setMillLighting, updateMastLod: mastLod.update };
 }

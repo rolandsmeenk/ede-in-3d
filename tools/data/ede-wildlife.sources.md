@@ -1,6 +1,6 @@
 # Wildlife spotting data sources
 
-The [binocular guide](../../docs/simulation.md#wildlife-and-wildflowers) covers 20 animals. Published surveys and local organisations provide evidence at the area or habitat level. The game places the animals using map features, the scene clock and weather. It imports no animal observation coordinates, nest records, tracking data or population estimates.
+The [binocular guide](../../docs/simulation.md#wildlife-and-wildflowers) covers 30 animals. Published surveys and local organisations provide evidence at the area or habitat level. The game places the animals using map features, the scene clock and weather. It imports no animal observation coordinates, nest records, tracking data or population estimates.
 
 ## Evidence for each animal
 
@@ -26,6 +26,16 @@ The [binocular guide](../../docs/simulation.md#wildlife-and-wildflowers) covers 
 | Common kestrel (*torenvalk*) | [IVN Ede](https://www.ivn.nl/afdeling/ede/natuuractiviteiten/voorjaarswandeling-vogels-en-meer-in-en-rond-het-veldhuizerbos-2/) also describes kestrels as regular visitors. | A kestrel hovers lower over the park in daylight outside rain, snow and strong wind. |
 | European stonechat (*roodborsttapuit*) | [Sovon report 2017/10, table 4](https://pub.sovon.nl/static/publicaties/rap_2017-10_brv-zuid-ginkel-edezk.pdf#page=17) lists seven territories in the 2016 Zuid Ginkel survey. | A stonechat perches on a low shrub on Ginkelse Heide from March through October. |
 | Lesser spotted woodpecker (*kleine bonte specht*) | [Sovon report 2017/10, table 4](https://pub.sovon.nl/static/publicaties/rap_2017-10_brv-zuid-ginkel-edezk.pdf#page=17) lists four territories in the same survey. | A woodpecker climbs a simulated tree near the De Ginkel nature centre. The survey supports regional presence only. |
+| Red squirrel (*eekhoorn*) | [GLK’s Wekeromse Zand management plan, p. 16](https://www.glk.nl/content/uploads/2022/04/bf3f6afd-36ba-4348-a1e6-e7cebad3968b.pdf#page=16) | A squirrel climbs a trunk and jumps between branches during dry daylight. |
+| European hare (*haas*) | [Schampsteeg ecological assessment, p. 14](https://zonneparkschampsteeg.nl/wp-content/uploads/2022/04/03-02-2022-Zonnepark-Ede-Presentatie-DO-gecomprimeerd.pdf#page=14) | A hare sprints between pauses in grassland south of the road around dawn or dusk. |
+| Common kingfisher (*ijsvogel*) | [IVN Ede’s Veldhuizerbos walk](https://www.ivn.nl/afdeling/ede/natuuractiviteiten/voorjaarswandeling-vogels-en-meer-in-en-rond-het-veldhuizerbos-2/) | A bird dives from a branch on the pond. Spotting pauses while it is under water. |
+| Pine marten (*boommarter*) | [Natuurmonumenten’s Planken Wambuis walk](https://www.natuurmonumenten.nl/natuurgebieden/planken-wambuis/agenda/wandelen-met-de-boswachter-door-planken-wambuis) | A marten moves along high branches on dry evenings. |
+| Black woodpecker (*zwarte specht*) | [GLK’s Wekeromse Zand management plan, p. 16](https://www.glk.nl/content/uploads/2022/04/bf3f6afd-36ba-4348-a1e6-e7cebad3968b.pdf#page=16) | A bird taps a simulated trunk in short bursts. |
+| Eurasian nuthatch (*boomklever*) | [IVN Ede, Groene Blad summer 2025, p. 7](https://www.ivn.nl/app/uploads/sites/201/2025/09/Groene-Blad-Zomer-2025.pdf#page=7) | A nuthatch descends headfirst and turns to climb back up a tree at Kernhem. |
+| Alpine newt (*alpenwatersalamander*) | [GLK’s Wekeromse Zand management plan, p. 16](https://www.glk.nl/content/uploads/2022/04/bf3f6afd-36ba-4348-a1e6-e7cebad3968b.pdf#page=16) | A newt swims at a pool edge on mild days from March through July. |
+| Green woodpecker (*groene specht*) | [Natuurmonumenten’s Planken Wambuis walk](https://www.natuurmonumenten.nl/natuurgebieden/planken-wambuis/agenda/wandelen-met-de-boswachter-door-planken-wambuis) | A bird probes the ground beside a woodland trail. |
+| New Forest pony (*New Forest-pony*) | [Natuurmonumenten’s Planken Wambuis guide](https://www.natuurmonumenten.nl/natuurgebieden/Planken-Wambuis) | A group of three ponies grazes near Nieuw Reemst. |
+| Sayaguesa cattle (*Sayaguesa-rund*) | [Natuurmonumenten’s Planken Wambuis guide](https://www.natuurmonumenten.nl/natuurgebieden/Planken-Wambuis) | Two cattle alternate between grazing and chewing the cud in the same clearing. |
 
 [Stichting Edese Schaapskudde](https://edeseschaapskudden.nl/) describes the two domestic flocks on Ginkelse Heide and Eder Heide near the Kreelse Plas. Their [routes and timetables](../../js/ede-wildlife-routes.js) are simulated. Sheep do not count towards the checklist.
 
@@ -41,19 +51,20 @@ The [binocular guide](../../docs/simulation.md#wildlife-and-wildflowers) covers 
 
 ## How the game places encounters
 
-The [activity rules](../../js/ede-wildlife-activity.js) include hand-placed viewpoints and movement centres for the 13 additions. This lets the game use local features beyond the habitat grid. The following identifiers refer to [map features](../../js/city-config.js) in the game. They allow a developer to check the placements after a map update.
+The [activity rules](../../js/ede-wildlife-activity.js) include hand-placed viewpoints and movement centres for 23 local encounters. This lets the game use local features beyond the habitat grid. The following identifiers refer to [map features](../../js/city-config.js) in the game. They allow a developer to check the placements after a map update.
 
 | Area | Features used to choose the scene |
 | --- | --- |
-| Wekeromse Zand | Sand `w74954236`, heath `w74954172` and paths `w625559687` and `w68678282`. |
+| Wekeromse Zand | Sand `w74954236`, heath `w74954172` and paths `w625559687`, `w68678282` and `w275570626`. The newt uses pool `north-water100` by `w275570662`. |
+| Schampsteeg | Road `w6959886` and grassland `w1078145045`. |
 | Kernhem | Pond `water24` beside path `w169885352` and the tree-lined Kernhemselaan `w295350644`. |
 | Veldhuizerbos | Park `w6315444`, pond `water65` and path `w626652439`. |
 | De Ginkel | Heath `w75570714` near path `w1282993658` and the edge of `w179061881` by path `w987320283`. |
-| Planken Wambuis | The fox and roe deer also use the existing woodland-edge search in the 8 m grid. |
+| Planken Wambuis | Forest path `w865676849` and grassland `w60580271` by the Nieuw Reemst screen `n8069014299` near path `w1145455792`. The fox and roe deer also use the existing woodland-edge search in the 8 m grid. |
 
 The exact dates, weather thresholds, group sizes, movement paths and preview settings are gameplay choices. The scene date selects a wolf, red deer, wild boar or no crossing on eligible evenings. Foxes, roe deer and badgers have separate activity rules. These settings cannot predict real encounter rates.
 
-The [simulation](../../js/ede-wildlife.js) uses [procedural models](../../js/ede-wildlife-models.js) and [animations for the 13 additions](../../js/ede-wildlife-local.js). The [checklist](../../js/ede-wildlife-spotting.js) saves only the identifiers of spotted animals in browser storage when available.
+The [simulation](../../js/ede-wildlife.js) loads [original Blender models](../wildlife/README.md) for all 30 entries. The krakeend (gadwall) pair uses two separate plumages. The [checklist](../../js/ede-wildlife-spotting.js) saves only the identifiers of spotted animals in browser storage when available.
 
 ## Sources for further distribution research
 

@@ -110,10 +110,12 @@ function facade(shell, detail, labels, a, b, section, groundA, groundB, rail) {
       shell.quad(point(l, bottom, depth), point(r, bottom, depth), point(r, top, depth), point(l, top, depth), graphite);
       const frame = 0.078;
       const glass = column % 3 === 0 ? 0x4d646d : 0x51636e;
+      const start = shell.vertices.length;
       for (const [left, right] of width > 1.42 ? [[l + frame, (l + r) / 2 - frame / 2], [(l + r) / 2 + frame / 2, r - frame]] : [[l + frame, r - frame]]) {
         shell.quad(point(left, bottom + frame, depth + 0.012), point(right, bottom + frame, depth + 0.012),
           point(right, top - frame, depth + 0.012), point(left, top - frame, depth + 0.012), glass, 0.79);
       }
+      if (!entranceBay) shell.markApartment(start);
       sill(detail, point, l - 0.075, r + 0.075, bottom, 0.09, 0xa69e94);
       if (projecting) balcony(shell, detail, point, l - 0.06, r + 0.06, floor + 0.05);
       if (entranceBay) {

@@ -4,6 +4,7 @@ import { sampleRoofColor } from './aerial-colors.js';
 import { createFacadeSurfaceTexture } from './ede-facade-material.js';
 import { createSurveyLandmark, surveyLabel, surveyOpeningFits, surveyPanel, surveyWindow } from './ede-survey-landmark.js';
 import { RAIL_APARTMENT_SURVEYS } from './ede-rail-apartment-surveys.js';
+import { GalleryLights } from './ede-gallery-lights.js';
 
 const GLASS = 0x43545c, FRAME = 0x484747, SLAB = 0xb3ad9d;
 let brickTexture;
@@ -22,7 +23,9 @@ function recess(wall, left, right, bottom, top, { depth, timber, balcony }) {
   shell.quad(f, b, c, g, reveal);
   shell.quad(a, b, f, e, SLAB);
   shell.quad(d, h, g, c, reveal);
+  const start = shell.vertices.length;
   surveyPanel({ ...wall, trim: shell }, left, right, bottom, top, GLASS, -depth, 0.76);
+  if (balcony) shell.markApartment(start);
   const center = (left + right) / 2;
   surveyPanel(wall, center - 0.039, center + 0.039, bottom, top, FRAME, 0.013 - depth);
   if (!balcony) return;
@@ -91,7 +94,7 @@ function parkvesteWall(wall) {
   }
 }
 
-function enkaWall(wall) {
+function enkaWall(wall, lights) {
   const { base, low, high, width, faceIndex, buildingIndex, normal } = wall;
   const gallery = buildingIndex === 0 ? faceIndex === 48 : faceIndex === 58 || faceIndex === 107;
   if (width < 1.5 || high - low < 2.45) return;
@@ -105,6 +108,8 @@ function enkaWall(wall) {
       if (entry && i === Math.floor(count / 2) && floor <= 1) {
         if (floor === 0) recess(wall, left, right, y - 0.22, y + 4.60, { depth: 0.73 });
       } else if (gallery && floor > 0) {
+        lights.add(wall, (left + right) / 2, y - 0.37, y + 1.73,
+          { back: -0.84, depth: 0.83, span: right - left - 0.04, covered: true });
         recess(wall, left, right, y - 0.38, y + 1.73, { depth: 0.84, balcony: true });
         if (i % 3 === 0) surveyPanel(wall, left, left + 0.15, y - 0.38, y + 1.73, 0x5b6151, 0.033);
       } else {
@@ -121,5 +126,8 @@ export function createParkveste(_footprints, site) {
 
 export function createAkulaanApartments(_footprints, site) {
   const buildings = [withRoof(RAIL_APARTMENT_SURVEYS.h2, 'w972654587'), withRoof(RAIL_APARTMENT_SURVEYS.h4, 'w972654586')];
-  return withBrick(createSurveyLandmark(site, buildings, enkaWall), buildings);
+  const lights = new GalleryLights();
+  const model = createSurveyLandmark(site, buildings, wall => enkaWall(wall, lights));
+  lights.attach(model);
+  return withBrick(model, buildings);
 }

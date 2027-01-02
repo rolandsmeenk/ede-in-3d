@@ -118,7 +118,7 @@ async function loadBridgeMaterials() {
   return asset.decks;
 }
 
-export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) {
+export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined, stairs) {
   const [{ structures, counts, source }, bridgeMaterials] = await Promise.all([
     loadEdeBgt(),
     loadBridgeMaterials().catch(error => {
@@ -148,6 +148,8 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
   const deckProfiles = new Map(structures
     .filter(feature => feature.kind === 'deck' && feature.axis)
     .map(feature => {
+      const landing = stairs?.landings?.[feature.ids[0]];
+      if (landing) return [feature.ids[0], () => landing.y];
       const bridge = smallBridges.get(feature);
       for (const id of bridge?.wayIds ?? []) {
         if (!bridgeFootprints.has(id)) bridgeFootprints.set(id, []);
@@ -399,7 +401,9 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
   for (const feature of structures) {
     const { kind, layer, ids, polygons } = feature;
     if (ids.every(id => REPLACED_WALLS.has(id) || AUTHORED_PLATFORMS.has(id))) continue;
-    const rings = polygons.map(polygon => polygon.map(edePoints));
+    const landing = stairs?.landings?.[ids[0]];
+    const outline = landing ? [landing.outline] : stairs?.walls?.[ids[0]] ?? polygons;
+    const rings = outline.map(polygon => polygon.map(edePoints));
     if (kind === 'pylon') {
       tower(feature, rings);
       continue;
@@ -412,7 +416,8 @@ export async function buildEdeBgtWorld(scene, gradeSurfaceAt = () => undefined) 
       const form = [outer, ...holes];
       if (kind === 'deck') {
         const surface = deckProfiles.get(ids[0]) ?? ((px, pz) => terrainHeightAt(px, pz) + 0.025);
-        const bridge = smallBridges.get(feature);
+        if (landing) platforms.push({ id: ids[0], outer, holes, height: surface });
+        const bridge = !landing && smallBridges.get(feature);
         if (bridge) {
           const { survey, material, structure } = bridge;
           const deckHeight = survey?.soffitNap && gradeSurfaceAt(...survey.position, 'road-deck');

@@ -46,7 +46,7 @@ class Vector3 {
 }
 
 function loadBag({ blocks = [], aerial = {}, grade = {}, three, facadeStubs = {}, road = null, planHouseDoors = () => new Map(),
-  facadeStyle = () => null, isEdeShed = () => false, globals = {}, meta = {}, landmarks = {}, boundary = {} } = {}) {
+  facadeStyle = () => null, windowLightKey = () => 1.25, isEdeShed = () => false, globals = {}, meta = {}, landmarks = {}, boundary = {} } = {}) {
   const threeStub = three ?? {
     BufferGeometry, BufferAttribute, Vector3,
     Matrix4: class { multiplyMatrices() { return this; } },
@@ -82,7 +82,7 @@ function loadBag({ blocks = [], aerial = {}, grade = {}, three, facadeStubs = {}
       './ede-roof-survey-renderer.js': {},
       './ede-building-bases.js': { EDE_BUILDING_BASES: [] },
       './ede-neighbourhood-facades.js': { edeFacadeAt: facadeStyle, isEdeShed },
-      './ede-window-lights.js': { windowLightKey: () => 1.25 },
+      './ede-window-lights.js': { windowLightKey },
       './ede-landmark-sites.js': { landmarkBagExclusions: () => new Map(), landmarkBuildingCuts: () => [], ...landmarks },
       './ede-facades.js': { readBagBuildYears: async () => [], ...facadeStubs },
       './ede-facade-material.js': facadeStubs,
@@ -133,6 +133,26 @@ test('BAG gables use their eaves as the top of the window area', async () => {
     assert.equal(bay.getZ(i), 1.25);
     assert.equal(bay.getW(i), 19);
   }
+});
+
+test('L-shaped offices keep their schedule when the detailed BAG mesh replaces the map block', async () => {
+  const T = await import('../vendor/three/build/three.webgpu.js');
+  const { windowLightKey } = await import('../js/ede-window-lights.js');
+  const block = { osmId: 'w1', source: { id: 'w1', bagUse: 'office' },
+    minX: 0, minZ: 0, maxX: 10, maxZ: 10, area: 51, holes: [],
+    poly: [[0,0], [10,0], [10,3], [3,3], [3,10], [0,10]].map(([x,z]) => ({ x, z })) };
+  const scene = new T.Group();
+  const geometry = new T.BoxGeometry(10, 6, 10).translate(5.1, 3, 5);
+  geometry.setAttribute('_feature_id_0', new T.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
+  scene.add(new T.Mesh(geometry));
+  function key(roof) {
+    const { bakeTile } = loadBag({ three: T, blocks: [roof], windowLightKey,
+      facadeStyle: () => ({ color: 0x995a45, layout: [3, 2.85, 0.6, 0.56] }) });
+    const [mesh] = bakeTile({ scene }, new T.Matrix4());
+    return mesh.attributes.edeFacadeBay.getZ(0);
+  }
+  assert.equal(key(block), windowLightKey(block.source));
+  assert.equal(Math.floor(key({ ...block, maxZ: 13 })), 5, 'a nearby building with different bounds stays unclassified');
 });
 
 test('a patterned BAG house assigns its entrance to the exposed ground wall facing the road', async () => {
@@ -879,7 +899,8 @@ test('shop signs keep the same wall position and inherit facade or local street 
           constructor(geometry) { this.geometry = geometry; }
         }
       },
-      './ede-shops.js': { EDE_SHOPS: [['Shop', 6, -1]] },
+      './ede-shops.js': { EDE_SHOPS: [['Shop', 6, -1, 'shop']] },
+      './ede-window-lights.js': { windowLightKey: () => 3.25 },
       './city-config.js': { waterAt: () => false },
       './terrain.js': { terrainHeightAt: (x) => 20 + x / 2 }
     },
@@ -892,7 +913,13 @@ test('shop signs keep the same wall position and inherit facade or local street 
     }
   });
   const building = { ring: [0, 0, 12, 0, 12, 6, 0, 6] };
-  const osm = createShopSigns([building], new Map([[building, 26]])).geometry.attributes.position.array;
+  const front = createShopSigns([building], new Map([[building, 26]]));
+  const osm = front.geometry.attributes.position.array;
+  const [light] = front.userData.displayLights;
+  assert.equal(light.rank, 0.25);
+  assert.equal(light.ty, 26);
+  assert.ok(light.tz < light.z && light.z < 0);
+  assert.equal(front.geometry.attributes.shopRank.getX(0), light.rank);
   const bag = createShopSigns([building]).geometry.attributes.position.array;
   for (let i = 0; i < osm.length; i += 3) {
     assert.deepEqual([osm[i], osm[i + 2]], [bag[i], bag[i + 2]]);

@@ -1631,6 +1631,19 @@ body[data-mode='helicopter'] .gauge-alt {
 }
 .yard-panel header, .yard-lines, #yard-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; }
 .yard-panel header { font-size: 16px; justify-content: space-between; }
+#atlas-layer, #atlas-query {
+  display: block; box-sizing: border-box; width: 100%; margin-top: 9px; color-scheme: dark;
+  padding: 8px; border: 1px solid #456274; border-radius: 6px; background: #102838; color: #f0fbff;
+}
+#atlas-pages { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+#atlas-pages button { font: 20px/1 system-ui; min-width: 36px; }
+#atlas-pages button:disabled { opacity: .4; }
+#atlas-detail { overflow-wrap: anywhere; border-top: 1px solid #456274; padding-top: 9px; }
+#atlas-detail strong { color: #8df9e4; font-size: 14px; }
+#atlas-detail dl { display: grid; grid-template-columns: 39% 1fr; gap: 4px 8px; margin: 8px 0; }
+#atlas-detail dt { color: #b5cddc; }
+#atlas-detail dd { margin: 0; }
+#atlas-panel a { text-decoration: underline; }
 .yard-panel button { border: 0; border-radius: 6px; background: #244a54; padding: 7px; color: #b7fff1; cursor: pointer; font-size: 12px; }
 .yard-lines, #yard-legend, #yard-detail { margin-top: 10px; }
 #tree-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 11px 0; }

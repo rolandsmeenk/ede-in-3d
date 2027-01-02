@@ -18,6 +18,71 @@ const hooks = registerHooks({
 });
 test.after(() => hooks.deregister());
 
+test('residential apartment footprints retain windows and an apartment schedule', async () => {
+  const { EDE_DATA } = await import('../js/ede-geodata.js');
+  const { windowLightKey } = await import('../js/ede-window-lights.js');
+  const { edeFacadeAt } = await import('../js/ede-neighbourhood-facades.js');
+  const flats = EDE_DATA.buildings.filter(b => !b.part &&
+    (b.kind === 'apartments' || /\/(apartment|flat)\//.test(b.housingFacade?.style)));
+  assert.ok(flats.length > 1800);
+  for (const b of flats) {
+    if (['unlit', 'office'].includes(b.bagUse) || (!b.bagUse && ['industrial', 'construction'].includes(b.kind))) continue;
+    const facade = edeFacadeAt(b.ring[0], b.ring[1], b.h, b.buildYear, b.kind, b.bagUse, null, b.housingFacade);
+    assert.ok(facade.layout[2] > 0 && windowLightKey(b) >= 8, b.id);
+  }
+  const mixed = { kind: 'apartments', bagUse: 'mixed', hasShop: true };
+  assert.equal(Math.floor(windowLightKey(mixed)), 8 + 6);
+  assert.equal(Math.floor(windowLightKey({ ...mixed, bagUse: 'office' })), 2);
+  assert.equal(windowLightKey({ ...mixed, bagUse: 'unlit' }), 0);
+});
+
+test('skyline flats have independent rooms, separate shops and lit communal spaces', async t => {
+  const { lightApartments } = await import('../js/ede-apartment-lights.js');
+  const { EDE_MODELED_LANDMARKS } = await import('../js/ede-landmark-sites.js');
+  const { EDE_SKYLINE_LANDMARK_FACTORIES } = await import('../js/ede-skyline-landmarks.js');
+  const { EDE_CENTRE_SKYLINE_LANDMARK_FACTORIES } = await import('../js/ede-centre-skyline-landmarks.js');
+  const { createPegasusFlat } = await import('../js/ede-mural-landmarks.js');
+  const factories = { ...EDE_SKYLINE_LANDMARK_FACTORIES, ...EDE_CENTRE_SKYLINE_LANDMARK_FACTORIES, 'pegasus-flat': createPegasusFlat };
+  const previous = global.document;
+  t.after(() => { if (previous) global.document = previous; else delete global.document; });
+  global.document = { createElement: () => ({ getContext: () => ({
+    fillRect() {}, save() {}, restore() {}, translate() {}, fillText() {},
+  }) }) };
+  for (const [id, build] of Object.entries(factories)) {
+    const site = EDE_MODELED_LANDMARKS.find(row => row.id === id);
+    if (site.style === 'mill') continue;
+    const model = build([], site);
+    lightApartments(model, site);
+    const rooms = new Set();
+    let shared = 0, lamps = 0;
+    model.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const { position, apartmentRank, shopRank } = mesh.geometry.attributes;
+      if (mesh.userData.lampCount) {
+        lamps += mesh.userData.lampCount;
+        if (id === 'pegasus-flat') {
+          for (let i = 0; i < position.count; i++) assert.ok(position.getX(i) > 0, 'gallery faces the stairwell');
+        }
+      }
+      if (!apartmentRank) return;
+      assert.ok(mesh.material.emissiveNode.isNode, id);
+      assert.equal(apartmentRank.count, position.count);
+      for (let i = 0; i < position.count; i++) {
+        const rank = apartmentRank.getX(i);
+        if (shopRank && shopRank.getX(i) >= 0) assert.equal(rank, 2, id);
+        if (rank < 0) shared++;
+        else if (rank < 1) rooms.add(rank);
+      }
+    });
+    assert.ok(rooms.size > 20 && Math.min(...rooms) < .2 && Math.max(...rooms) > .8, id);
+    if (id.startsWith('valkestein-') || id === 'pegasus-flat') assert.ok(shared > 0, id);
+    if (id === 'pegasus-flat') {
+      assert.equal(rooms.size, 12 * 24 * 2);
+      assert.equal(lamps, 12 * 23);
+    }
+  }
+});
+
 test('the four civic landmarks match their replacement footprints and public approaches', async () => {
   const { EDE_DATA, TELEPORT_LOCATIONS, toPts, pointInPoly } = await import('../js/city-config.js');
   const { EDE_MODELED_LANDMARKS, landmarkBagExclusions, modeledLandmarkFootprints } =

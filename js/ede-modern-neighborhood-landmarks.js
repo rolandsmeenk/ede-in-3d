@@ -97,15 +97,19 @@ function apartmentWall(batch, details, outline, villa, bottom, top, level) {
     if (length < 0.25) continue;
     if (nearTerrace) {
       panel(details, edge, 0, 1, bottom + 0.07, top - 0.085, bronze, 0.032);
+      const start = details.vertices.length;
       panel(details, edge, 0.015, 0.985, bottom + 0.12, top - 0.14, glazing[level % 3], 0.04, 0.62);
+      details.markApartment(start);
       continue;
     }
     const bays = Math.max(1, Math.round(length / 3.30));
     for (let i = 0; i < bays; i++) {
       const left = (i + 0.10 + (i % 2) * 0.13) / bays, right = (i + 0.81) / bays;
       panel(details, edge, left, right, bottom + 0.08, top - 0.09, bronze, 0.035);
+      const start = details.vertices.length;
       panel(details, edge, left + 0.018, right - 0.018, bottom + 0.13, top - 0.15,
         glazing[(level + i) % 3], 0.043, 0.67);
+      details.markApartment(start);
       const centre = (left + right) / 2;
       if (length / bays > 1.25) {
         panel(details, edge, centre - 0.027 / length, centre + 0.027 / length, bottom + 0.08, top - 0.09, bronze, 0.052);

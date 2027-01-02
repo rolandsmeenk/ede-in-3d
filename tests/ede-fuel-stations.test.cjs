@@ -3,20 +3,19 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 const read = name => readFileSync(join(__dirname, '../js', name), 'utf8');
 
 test('detailed fuel stations share their sign atlas and leave vehicle clearance beneath surveyed roofs', async () => {
   const THREE = await import('../vendor/three/build/three.webgpu.js');
-  const { attribute, color, mix, smoothstep, uniform } = await import('../vendor/three/build/three.tsl.js');
+  const tsl = await import('../vendor/three/build/three.tsl.js');
+  const { attribute, color, mix, smoothstep, uniform } = tsl;
   const fuelPrices = await import('../js/ede-fuel-prices.js');
   const collision = loadModule(read('building-collision.js'));
-  const { CivicBatch } = loadModule(read('ede-civic-landmarks.js'), { imports: {
-    'three/webgpu': THREE, 'three/tsl': { attribute, mix },
-    './ede-geodata.js': {}, './terrain.js': {}, './aerial-colors.js': {},
-    './bag3d.js': {}, './ede-grade.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
-    './ede-wind-props.js': {},
-  } });
+  const { CivicBatch } = loadCivicLandmarks({
+    'three/webgpu': THREE, 'three/tsl': tsl, './ede-geodata.js': {},
+  });
   const canvases = [];
   let updatePrices;
   const createCanvas = () => {

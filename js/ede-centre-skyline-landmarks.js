@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { GalleryLights } from './ede-gallery-lights.js';
 import { CENTRE_SKYLINE_SHELLS, EDE_CENTRE_SKYLINE_LANDMARKS } from './ede-centre-skyline-survey.js';
 import { createSurveyLandmark, surveyOpeningFits, surveyPanel, surveyWindow } from './ede-survey-landmark.js';
 
@@ -36,7 +37,7 @@ function storefront(wall, theme, gelria) {
     const u = span * i + 0.20, v = span * (i + 1) - 0.20;
     surveyWindow(wall, u, v, base + 0.36, base + (gelria ? 4.28 : 3.12), {
       color: gelria && normal.z < -0.45 ? 0x577b82 : glass[i % glass.length],
-      frame: theme.frame, columns: 2, rows: 2,
+      frame: theme.frame, columns: 2, rows: 2, storefront: true,
     });
   }
   if (gelria && normal.z < -0.45 && surveyOpeningFits(wall, 0.24, width - 0.24, base + 4.2, base + 4.6)) {
@@ -44,7 +45,7 @@ function storefront(wall, theme, gelria) {
   }
 }
 
-function dressFacade(wall, id, theme) {
+function dressFacade(wall, id, theme, lights) {
   const { width, normal, base, low, high, buildingIndex, faceIndex } = wall;
   const griek = id === 'de-griek', gelria = id === 'de-halte-gelria';
   const kleef = id === 'kleefsehof', hinde = id === 'de-witte-hinde';
@@ -76,6 +77,7 @@ function dressFacade(wall, id, theme) {
       const fits = surveyWindow(wall, u, v, y + (projecting ? 0.50 : 0.82), y + 2.10 + (projecting ? 0.07 : 0),
         { color: glass[(i + floor + faceIndex) % glass.length], frame: theme.frame, columns: span > 2.7 ? 2 : 1 });
       if (!fits) continue;
+      if (innerGallery) lights.add(wall, (u + v) / 2, y + 0.10, y + pitch - 0.12, { span });
       if (projecting) {
         const depth = griek ? 0.96 : hinde ? 0.55 : kleef ? 0.71 : 0.45;
         balcony(wall, u - 0.10, v + 0.10, y + 0.32, depth, theme.edge, theme.rail);
@@ -105,11 +107,13 @@ function solarPanels({ trim }) {
 function createCentreSkyline(site) {
   const theme = palettes[site.id];
   const shells = CENTRE_SKYLINE_SHELLS[site.id].map(part => ({ ...part, wallColor: theme.wall, roofColor: theme.roof }));
-  const model = createSurveyLandmark(site, shells, wall => dressFacade(wall, site.id, theme),
+  const lights = new GalleryLights();
+  const model = createSurveyLandmark(site, shells, wall => dressFacade(wall, site.id, theme, lights),
     site.id === 'de-witte-hinde' ? solarPanels : undefined);
   for (const detail of model.children) {
     if (detail.userData.nearDetail) detail.userData.nearDetail = 205;
   }
+  lights.attach(model);
   return model;
 }
 

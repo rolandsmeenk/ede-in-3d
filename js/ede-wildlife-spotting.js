@@ -81,7 +81,7 @@ export function createWildlifeSpotting({ hasLineOfSight, canVisit, onPreview }) 
     const details = document.createElement('div');
     const title = document.createElement('h3');
     const hint = document.createElement('p');
-    rows.set(id, { row, title, keywords: (entry.name + ' ' + entry.hint).toLowerCase().replaceAll('’', "'") });
+    rows.set(id, { row, title, keywords: [entry.name, entry.nl, entry.hint].join(' ').toLowerCase().replaceAll('’', "'") });
     hint.textContent = entry.hint;
     details.append(title, hint);
     row.append(details);

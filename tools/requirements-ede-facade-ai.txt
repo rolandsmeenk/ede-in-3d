@@ -6,6 +6,7 @@ opencv-python==5.1.0.95
 pillow==12.2.0
 pyproj==3.8.0
 shapely==2.1.2
+requests==2.34.2
 # Needed only for training or inference.
 safetensors==0.8.0
 torch==2.15.0

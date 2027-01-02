@@ -26,13 +26,16 @@ async function models(globals = {}) {
     filename: canopyFile,
     imports: {
       './ede-landscape-geometry.js': await import('../js/ede-landscape-geometry.js'),
+      './ede-canopy-seasons.js': await import('../js/ede-canopy-seasons.js'),
       './ede-landscape-jobs.js': {},
       'three/webgpu': three, 'three/tsl': tsl,
       './ede-snow.js': { applySnowMaterial: material => material },
       './ede-scene-coordinates.js': { SCENE_NAP_ORIGIN: 22.54 },
       './ede-playable-boundary.js': { playableBoundsCovered: () => true },
       './terrain.js': { terrainHeightAt: () => 0 },
-      './tree-seasons.js': {},
+      './tree-seasons.js': loadModule(readFileSync(join(__dirname, '../js/tree-seasons.js'), 'utf8'),
+        { imports: { 'three/webgpu': three, 'three/tsl': tsl,
+          './ede-tree-types.js': await import('../js/ede-tree-types.js') } }),
     },
     globals: { URL, AbortController, canopyUrl: pathToFileURL(canopyFile), ...globals },
   }) };
@@ -74,7 +77,9 @@ test('canopy tiles hold the visible level while loading and crossfade both direc
     { id: 'west', bounds: [0, 0, 500, 500], step: 10 },
     { id: 'east', bounds: [500, 0, 1000, 500], step: 10 },
   ];
-  const canopy = createForestCanopy(new three.Scene(), source, false);
+  const canopy = createForestCanopy(new three.Scene(), source, true, {
+    seasons: { sample: x => x >= 500 ? 136 : 1023 }, coverAt: () => 3
+  });
   const camera = new three.PerspectiveCamera(60, 1.5, 1, 8000);
   const update = (z, time, detailScale = 1) => {
     now = time;
@@ -105,6 +110,13 @@ test('canopy tiles hold the visible level while loading and crossfade both direc
   assert.deepEqual(visible(), [[0, 1], [0, 0], [0, 0]]);
   update(2100, 410);
   assert.deepEqual(visible(), [[0.5, 1], [0, 0.5], [0, 0.5]]);
+  for (const { geometry } of canopy.group.children) {
+    const { position, crownSeason } = geometry.attributes;
+    assert.equal(crownSeason.count, position.count);
+    for (let i = 0; i < position.count; i++) {
+      assert.equal(crownSeason.getX(i), position.getX(i) >= 500 ? 136 : 784);
+    }
+  }
   update(2100, 610);
   assert.deepEqual(visible(), [[0, 1], [0, 1]]);
 

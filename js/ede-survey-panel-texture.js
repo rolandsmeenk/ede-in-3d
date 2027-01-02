@@ -62,6 +62,7 @@ export function surveyedWindowBatch({ columns, frame, glazing }) {
       const material = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.57 });
       const mesh = panelMesh(positions, uv, indices, material);
       mesh.name = 'Filtered façade windows';
+      mesh.userData.windowAtlas = { columns, tiles: glazing.length, size, frameWidth, frameHeight };
       mesh.userData.nearDetail = true;
       return mesh;
     },

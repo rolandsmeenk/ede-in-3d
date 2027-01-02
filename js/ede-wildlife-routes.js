@@ -69,5 +69,6 @@ export function sampleFlock(route, seconds, index, time, grazingDay, target) {
     x: segment.fromX + segment.dx * t + dx * (yard + field * 1.32) + Math.cos(heading) * spread * (1 - yard - field),
     z: segment.fromZ + segment.dz * t + dz * (yard + field * 1.30) - Math.sin(heading) * spread * (1 - yard - field),
     yaw: heading + (returning ? Math.PI : 0), scale, walking: true, grazing: false,
+    travelled: (returning ? home : out) * WALK_SPEED,
   });
 }

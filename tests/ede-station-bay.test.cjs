@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 const { structures } = require('../assets/ede-bgt.json');
 
 const read = name => readFileSync(join(__dirname, '../js', name), 'utf8');
@@ -10,11 +11,10 @@ const read = name => readFileSync(join(__dirname, '../js', name), 'utf8');
 test('Ede-Wageningen bay stays on the BGT platform and displays Amsterdam departure times', async () => {
   const THREE = await import('../vendor/three/build/three.webgpu.js');
   const transit = await import('../js/ede-transit-time.js');
-  const { CivicBatch } = loadModule(read('ede-civic-landmarks.js'), { imports: {
+  const { CivicBatch } = loadCivicLandmarks({
     'three/webgpu': THREE, 'three/tsl': await import('../vendor/three/build/three.tsl.js'),
-    './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': {}, './terrain.js': {},
-    './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {}, './ede-wind-props.js': {},
-  } });
+    './ede-geodata.js': {},
+  });
   const canvases = [];
   const terrainHeightAt = x => x < 148 ? -1 : -0.165;
   const { buildEdeStationBay } = loadModule(read('ede-station-bay.js'), {

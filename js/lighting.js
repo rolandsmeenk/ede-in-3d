@@ -33,7 +33,7 @@ import { directSunFactor, edeSun, livePresetBlend } from './live-sky.js';
 import { edeMoon } from './ede-moon.js';
 import { createPhotoSky } from './ede-photo-sky.js';
 import { createVolumetricClouds } from './ede-clouds.js?v=20261127-volume-clouds';
-import { liveWindowLights, PRESET_WINDOW_LIGHTS } from './ede-window-lights.js';
+import { liveBuildingLights, PRESET_FACADE_LIGHTS, PRESET_ROOM_LIGHTS, PRESET_WINDOW_LIGHTS } from './ede-window-lights.js';
 
 // Atmospheric sky, environment lighting, sunlight and time-of-day presets.
 
@@ -336,6 +336,8 @@ class LightingSystem {
     this.uShowMoon.value = 0;
     this.uCloudMoonlight.value = 0;
     cityUniforms.uWindowLights.value.set(...PRESET_WINDOW_LIGHTS[p.id]);
+    cityUniforms.uRoomLights.value.set(...PRESET_ROOM_LIGHTS[p.id]);
+    cityUniforms.uFacadeLights.value.set(...PRESET_FACADE_LIGHTS[p.id]);
     this.applyValues(p);
   }
 
@@ -349,7 +351,10 @@ class LightingSystem {
     const { smoothstep } = THREE.MathUtils;
     const illuminated = (1 - this.uMoonDirection.value.dot(this.uMoonSun.value)) * 0.5;
     this.uCloudMoonlight.value = illuminated * smoothstep(moon.direction[1], 0, 0.18) * (1 - smoothstep(elevation, -12, -4));
-    cityUniforms.uWindowLights.value.set(...liveWindowLights(date, elevation));
+    const { windows, rooms, facade } = liveBuildingLights(date, elevation);
+    cityUniforms.uWindowLights.value.set(...windows);
+    cityUniforms.uRoomLights.value.set(...rooms);
+    cityUniforms.uFacadeLights.value.set(...facade);
     const blend = livePresetBlend(elevation);
     const { from, to, weight } = blend;
     const a = TIME_PRESETS[from];

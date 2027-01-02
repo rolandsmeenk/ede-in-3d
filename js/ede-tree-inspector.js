@@ -1,6 +1,7 @@
 import { decodeLidarTile } from './ede-lidar-trees.js';
 
 const names = {
+  larch: 'Lariks', locust: 'Valse christusdoorn', spruce: 'Spar', 'weeping-willow': 'Treurwilg',
   alder: 'Els', apple: 'Appel', ash: 'Es', beech: 'Beuk', birch: 'Berk', 'black-locust': 'Robinia',
   cherry: 'Kers', 'columnar-poplar': 'Zuilpopulier', 'copper-beech': 'Rode beuk', 'douglas-fir': 'Douglasspar',
   elm: 'Iep', 'hop-hornbeam': 'Hopbeuk', hornbeam: 'Haagbeuk', 'horse-chestnut': 'Paardenkastanje',
@@ -80,7 +81,11 @@ export function createTreeInspector(map, ai, registry) {
     function add(row) {
       const { x, z } = row;
       if (x < v.minX || x > v.maxX || z < v.minZ || z > v.maxZ) return;
-      row.registered = registry?.get(`${x}/${z}`);
+      if (row.source === 'inventory') {
+        const key = `${x}/${z}`;
+        row.registered = registry?.get(key);
+        row.hasRecord = row.registered || registry?.hasGeoVisia?.(key);
+      }
       visible.push(row);
     }
     for (let tx = Math.floor(v.minX / 512); tx <= Math.floor(v.maxX / 512); tx++) {
@@ -110,7 +115,7 @@ export function createTreeInspector(map, ai, registry) {
     for (const group of [2, 1, 0]) {
       ctx.beginPath();
       for (const row of visible) {
-        if ((row.registered ? 0 : row.confidence >= inventory.threshold ? 1 : 2) !== group) continue;
+        if ((row.hasRecord ? 0 : row.confidence >= inventory.threshold ? 1 : 2) !== group) continue;
         ctx.moveTo(row.x + radius, row.z);
         ctx.arc(row.x, row.z, radius, 0, Math.PI * 2);
       }
@@ -152,17 +157,28 @@ export function createTreeInspector(map, ai, registry) {
       return;
     }
     const { model, confidence, registered, height, width, source } = selected;
+    const key = `${selected.x}/${selected.z}`;
+    const geo = source === 'inventory' && registry?.geoVisiaAt?.(key);
     const name = id => names[id] ?? id;
     const title = document.createElement('strong');
-    title.textContent = registered ? name(registered) : name(model) + (confidence < inventory.threshold ? ' · onzeker' : ' · AI');
+    title.textContent = geo ? (geo.dutch || geo.latin) :
+      registered ? name(registered) : name(model) + (confidence < inventory.threshold ? ' · onzeker' : ' · AI');
     const score = document.createElement('div');
-    score.textContent = `AI-voorstel · ${name(model)} · score ${confidence}/100`;
+    score.textContent = geo && !registered ? 'Geen eigen 3D-profiel voor deze soort.' :
+      `AI-voorstel · ${name(model)} · score ${confidence}/100`;
     const detail = document.createElement('div');
-    detail.textContent = registered ? 'Soort uit bomenregister. De AI-score hoort bij de onafhankelijke voorspelling.'
+    detail.textContent = geo ? [geo.dutch && geo.latin, geo.year && `Aanlegjaar ${geo.year}`,
+      geo.diameterClass && `Stamdiameterklasse ${geo.diameterClass}`].filter(Boolean).join(' · ')
+      : registered && registry?.isDisputed?.(key) ? 'Afwijkende GeoVisia-registratie. Eerdere soortgroep behouden.'
+      : registered ? 'Soortgroep uit bomenregister. De AI-score hoort bij de onafhankelijke voorspelling.'
       : confidence < inventory.threshold ? 'Te weinig zekerheid om de 3D-boom aan te passen.'
       : 'Geschatte soort. Bekende registraties en het bostype hebben voorrang.';
     const origin = document.createElement('small');
-    origin.textContent = source === 'AHN6' ? `AHN6 · hoogte ${height} m · kroonbreedte ${width} m`
+    const link = geo && registry.registrationAt?.(key);
+    const extra = !link ? '' : link.bgtId ? ` · nieuwe stam · BGT en MOR #${link.id}`
+      : ` · via MOR #${link.id} · ${link.distance.toFixed(2).replace('.', ',')} m`;
+    origin.textContent = geo ? 'Gemeente Ede · GeoVisia' + extra + (registered ? ` · 3D-groep ${name(registered)}` : '')
+      : source === 'AHN6' ? `AHN6 · hoogte ${height} m · kroonbreedte ${width} m`
       : source === 'inventory' ? 'Boominventaris Ede' : 'Aanvullende boomlocatie Noord-Ede';
     panel.replaceChildren(title, score, detail, origin);
   }

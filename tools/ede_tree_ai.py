@@ -1,5 +1,7 @@
 """Spatially validate, train and bake per-tree AI suggestions for the Ede inventories."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import csv
 import gzip
 from hashlib import sha256
 import json
@@ -15,10 +17,10 @@ from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 
-from ede_tree_photos import ASSETS, LIDAR, source_digest, sources
+from ede_tree_photos import ASSETS, LIDAR, extract, groups, source_digest, sources
 from ede_gis import Frame
 from ede_map import load_scene_metadata, read_packed
-from ede_tree_registers import training_data
+from ede_tree_registers import training_data, usable
 from ede_tree_report import comparison
 
 SEED = 228
@@ -53,8 +55,33 @@ def spatial_folds(xy, n):
         yield train[distance >= BUFFER], test
 
 
+def crown_features(x, columns):
+    """Add relative colour and crown-shape measurements from the same raw PDOK pixels."""
+    def col(k):
+        return x[:, columns.index(k)]
+
+    derived = {}
+    for season in ('spring', 'summer'):
+        def measure(ring, suffix):
+            return col(f'{season}_{ring}_{suffix}')
+        for field in ('nir', 'contrast', 'green_ratio', 'green_share', 'texture', 'shadow'):
+            inner, outer = (measure(ring, field) for ring in ('inner', 'outer'))
+            derived[f'{season}_centre_minus_ring_{field}'] = inner - outer
+        for ring in ('inner', 'outer'):
+            nir = measure(ring, 'nir')
+            green = measure(ring, 'green')
+            derived[f'{season}_{ring}_nir_green'] = (nir - green) / (nir + green + 8)
+            derived[f'{season}_{ring}_variation'] = measure(ring, 'nir_sd') / (nir + 8)
+    for field in ('contrast', 'green_ratio', 'green_share', 'shadow'):
+        derived['season_ring_' + field] = col('summer_outer_' + field) - col('spring_outer_' + field)
+    for ring in ('centre', 'middle', 'edge'):
+        derived[ring + '_relative_height'] = col(ring + '_height') / (col('height') + 1)
+        derived[ring + '_relative_relief'] = col(ring + '_relief') / (col('height') + 1)
+    return np.column_stack([x, *derived.values()]), columns + list(derived)
+
+
 def forest(x, y):
-    return ExtraTreesClassifier(n_estimators=N_TREES, random_state=SEED, n_jobs=4,
+    return ExtraTreesClassifier(n_estimators=N_TREES, random_state=SEED, n_jobs=8,
                                 min_samples_leaf=2, class_weight='balanced').fit(x, y)
 
 
@@ -138,18 +165,96 @@ def statistics(result, y, names, folds):
     return stats
 
 
-def evaluate(x, y, xy, names, columns, extra=None):
+def reference_masks(registry, xy, x, columns):
+    """Keep 3D registrations, even where an old photo cannot teach us the species."""
+    meta = registry['geovisia']
+    flat = np.asarray(meta['rows']).reshape(-1, 5)
+    years = {(a, b): year for a, b, _, year, _ in flat}
+    conflicts = set(zip(meta['conflicts'][::2], meta['conflicts'][1::2]))
+    held = meta.get('morConflicts', [])
+    conflicts.update(zip(held[::2], held[1::2]))
+    base = ASSETS.parent / 'tools/data/ede-tree-types-base.json.gz'
+    if sha256(base.read_bytes()).hexdigest() != meta['source']['baseSha256']:
+        raise ValueError('Rebuild GeoVisia after updating the earlier registers')
+    earlier = {p for values in read_packed(base)['groups'].values() for p in zip(values[::2], values[1::2])}
+    points = list(map(tuple, np.rint(xy * 5).astype(int)))
+    old = np.array([p in earlier for p in points])
+    if old.sum() != len(earlier):
+        raise ValueError('Missing earlier register positions')
+    valid = np.array([p not in conflicts and years.get(p, 0) < 2025 for p in points])
+    eligible = valid & usable(x, columns)
+    return old, eligible
+
+
+def mor_references(cache, meta, xy, eligible):
+    """Keep only new examples with a visible crown at both stem and original MOR point."""
+    links = {(a, b): identity for identity, a, b, _, status in meta['mor'] if status == 'toegevoegd'}
+    placed = {(a, b) for _, a, b, _ in meta['placed']}
+    points = list(map(tuple, np.rint(xy * 5).astype(int)))
+    added = np.array([p in links for p in points])
+    new = np.array([p in placed for p in points])
+    if added.sum() != len(links) or new.sum() != len(placed) or (added & new).any():
+        raise ValueError('Missing or duplicated MOR training locations')
+    with (cache / meta['source']['snapshot'] / 'koppelingen.csv').open() as stream:
+        coords = {int(row['geovisia_id']): (float(row['rd_x']), float(row['rd_y']))
+                  for row in csv.DictReader(stream)}
+    ids = np.flatnonzero(added & eligible)
+    if len(ids):
+        rd = np.array([coords[links[points[i]]] for i in ids])
+        def verify(tile):
+            key, subset = tile
+            columns, values = extract(cache, key, rd[subset])
+            return subset, usable(values, columns)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for subset, valid in pool.map(verify, groups(rd)):
+                eligible[ids[subset]] &= valid
+    return ~(added | new), dict(mor=int((eligible & added).sum()), placed=int((eligible & new).sum()),
+                               failedSecondCheck=len(ids) - int((eligible & added).sum()))
+
+
+def paired_comparison(x, y, xy, names, extra, old, eligible, result):
+    """Isolate the effect of adding GeoVisia on the very same held-out Ede stems."""
+    baseline = np.empty_like(y)
+    mode = 'combined' if extra is not None else 'ede'
+    for train, test in spatial_folds(xy, 5):
+        a = train[old[train] & eligible[train]]
+        baseline[test] = proposals(fit_models(x[a], y[a], extra), x[test], len(names))[mode][:, 0]
+
+    def compare(mask):
+        def summarize(pred):
+            correct = pred == y
+            recalls = [correct[mask & (y == i)].mean() for i in np.unique(y[mask])]
+            return dict(correct=int(correct[mask].sum()), accuracy=float(correct[mask].mean()),
+                        macroRecall=float(np.mean(recalls)))
+        return dict(n=int(mask.sum()), without=summarize(baseline), withGeoVisia=summarize(result[:, 0]))
+
+    return dict(all=compare(eligible), earlier=compare(eligible & old), added=compare(eligible & ~old))
+
+
+def deployment_mask(validated, metrics, names):
+    """A calibration pass alone cannot override weak results on unseen blocks."""
+    keep = []
+    for name in names:
+        high = metrics['perClass'][name]['accepted']
+        keep.append(high['n'] >= MIN_VALIDATED and high['correct'] >= high['n'] * THRESHOLD / 100)
+    return validated & np.array(keep)
+
+
+def evaluate(x, y, xy, names, columns, extra=None, eligible=None):
     """Split Ede only. External stems may enter a forest, never calibration or testing."""
     keys = ('ede', 'pooled', 'combined') if extra is not None else ('ede',)
     results = {k: np.empty((len(y), 2), dtype=np.uint8) for k in keys}
     raw = {k: np.empty((len(y), 3)) for k in keys}
     folds = {k: [] for k in keys}
     count = len(names)
+    if eligible is None:
+        eligible = np.ones(len(y), dtype=bool)
 
     def predict(train, test):
         return proposals(fit_models(x[train], y[train], extra), x[test], count)
 
     for train, test in spatial_folds(xy, 5):
+        train = train[eligible[train]]
         inner = {k: np.empty((len(train), 3)) for k in keys}
         for a, b in spatial_folds(xy[train], 3):
             for k, v in predict(train[a], train[b]).items():
@@ -161,7 +266,7 @@ def evaluate(x, y, xy, names, columns, extra=None):
             raw[k][test] = v
             folds[k].append(dict(training=len(train), test=len(test), accuracy=float(np.mean(v[:, 0] == y[test]))))
         print('Ede fold', len(folds['ede']), {k: folds[k][-1]['accuracy'] for k in keys}, flush=True)
-    return {k: (results[k], calibrator(raw[k], y, count), statistics(results[k], y, names, folds[k]))
+    return {k: (results[k], calibrator(raw[k][eligible], y[eligible], count), statistics(results[k], y, names, folds[k]))
             for k in keys}
 
 
@@ -208,33 +313,50 @@ def main():
     features = np.load(args.cache / 'features.npy', mmap_mode='r')
     if info['records'] != source_digest(data) or features.shape != (sum(map(len, data.values())), len(columns)):
         raise ValueError('Inventories changed. Run ede_tree_photos.py first.')
-    names, ids, y = labelled(data['inventory'], read_packed('assets/ede-tree-types.json.gz')['groups'])
+    registry = read_packed('assets/ede-tree-types.json.gz')
+    names, ids, y = labelled(data['inventory'], registry['groups'])
     xy, x = data['inventory'][ids, :2], features[ids]
+    old, eligible = reference_masks(registry, xy, x, columns)
+    previous, supplement = mor_references(args.cache, registry['geovisia'], xy, eligible)
+    raw_columns = columns
+    x, columns = crown_features(x, raw_columns)
+    print('MOR references', supplement, flush=True)
+    print('Training references', int(eligible.sum()), 'including earlier', int((eligible & old).sum()), flush=True)
     extra, registers = None, None
     if args.external:
         frame = Frame(load_scene_metadata()['lonLatAffine'])
         rd = np.column_stack(frame.scene_to_rd(*xy.T))
-        ext, labels, registers = training_data(args.cache / 'external', names, columns, rd, BUFFER, SEED)
-        extra = (ext, labels)
+        ext, labels, registers = training_data(args.cache / 'external', names, raw_columns, rd, BUFFER, SEED)
+        extra = (crown_features(ext, raw_columns)[0], labels)
         print('Training only:', {k: v['used'] for k, v in registers['layers'].items()}, flush=True)
-    experiments = evaluate(x, y, xy, names, columns, extra)
+    experiments = evaluate(x, y, xy, names, columns, extra, eligible)
     for k, (_, _, stats) in experiments.items():
         print(k, stats['all'], 'accepted', stats['accepted'], 'macro recall', stats['macroRecall'], flush=True)
     mode = 'combined' if args.external else 'ede'
     validation, calibration, metrics = experiments[mode]
-    models = fit_models(x, y, extra)
+    calibration = (*calibration[:2], deployment_mask(calibration[2], metrics, names))
+    paired = paired_comparison(x, y, xy, names, extra, old, eligible, validation)
+    print('Paired comparison', paired, flush=True)
+    incremental = paired_comparison(x, y, xy, names, extra, previous, eligible, validation)
+    print('MOR comparison', incremental, flush=True)
+    models = fit_models(x[eligible], y[eligible], extra)
     joblib.dump(dict(forest=models['ede'], regionalForest=models.get('pooled'), mode=mode,
-                     calibration=calibration, columns=columns, labels=names, registers=registers),
+                     calibration=calibration, columns=columns, rawColumns=raw_columns, labels=names, registers=registers),
                 args.cache / 'ede-species.joblib', compress=3)
     result = np.empty((len(features), 2), dtype=np.uint8)
     for first in range(0, len(features), 50000):
-        batch = features[first:first+50000]
+        batch, _ = crown_features(features[first:first+50000], raw_columns)
         v = proposals(models, batch, len(names))[mode]
         out = result[first:first+len(batch)]
         out[:, 0] = v[:, 0]
         out[:, 1] = scores(calibration, v, batch, columns)
     # Registered trees get an independent prediction, never an in-sample score of 100%.
     result[ids] = validation
+    # Never substitute a different AI species for a registered genus without a 3D profile.
+    registered = {tuple(p) for p in np.asarray(registry['geovisia']['rows']).reshape(-1, 5)[:, :2]}
+    protected = np.array([tuple(p) in registered for p in np.rint(data['inventory'][:, :2]*5).astype(int)])
+    protected[ids] = False
+    result[np.flatnonzero(protected), 1] = np.minimum(result[np.flatnonzero(protected), 1], 69)
     unknown = np.ones(len(features), dtype=bool)
     unknown[ids] = False
     top = result[unknown, 0]
@@ -248,6 +370,10 @@ def main():
                   predictions={k: dict(all=int((top == i).sum()), aboveThreshold=int((top[accepted] == i).sum()))
                                for i, k in enumerate(names)})
     report['mode'] = mode
+    report['features'] = dict(raw=len(raw_columns), total=len(columns), derived=columns[len(raw_columns):])
+    report['trainingEligible'] = dict(zip(names, np.bincount(y[eligible], minlength=len(names)).tolist()))
+    report['geovisia'] = dict(registry['geovisia']['source'], paired=paired)
+    report['mor'] = dict(supplement, paired=incremental)
     if args.external:
         report['registers'] = registers
         report['comparison'] = {k: stats for k, (_, _, stats) in experiments.items() if k != mode}

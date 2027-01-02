@@ -3,6 +3,7 @@ import { CivicBatch, makeGroup } from './ede-civic-landmarks.js';
 import { EDE_SKYLINE_LANDMARKS, SKYLINE_SHELLS } from './ede-skyline-survey.js';
 import { createSurveyLandmark, surveyOpeningFits, surveyPanel, surveyWindow } from './ede-survey-landmark.js';
 import { surveyedWindowBatch, surveyPanelTexture, texturedSurveyPanel } from './ede-survey-panel-texture.js';
+import { GalleryLights } from './ede-gallery-lights.js';
 import { getTerrain, terrainHeightAt } from './terrain.js';
 
 const concrete = 0xbcb6a9;
@@ -106,7 +107,7 @@ function langenhorstEnd(wall, surfaces) {
   return 0x374650;
 }
 
-function photographedFacade(wall, site, photo, surfaces, windows) {
+function photographedFacade(wall, site, photo, surfaces, windows, lights) {
   const { shell, trim, width, base, low, high, normal } = wall;
   const groenendaal = site.id.startsWith('groenendaal-');
   const langenhorst = site.id === 'langenhorst';
@@ -141,6 +142,9 @@ function photographedFacade(wall, site, photo, surfaces, windows) {
   const bay = width / bays;
   const rail = groenendaal && normal.x < 0 ? 0x98a5a0 : photo.rail;
   const slabThickness = 0.24;
+  // The stair cores project on the east faces of Groenendaal and Veldzicht
+  // and on the recessed north side of Langenhorst.
+  const gallery = langenhorst ? recessed : normal.x > 0;
   for (let course = 0; course < photo.floors; course++) {
     const floor = plinth + course * pitch;
     if (!surveyOpeningFits(wall, 0.12, width - 0.12, floor + 0.05, floor + 1.03)) continue;
@@ -151,6 +155,8 @@ function photographedFacade(wall, site, photo, surfaces, windows) {
     surveyPanel(onShell, 0.05, width - 0.05, floor + 0.92, floor + 0.97, 0x4e5c58, depth + 0.022);
     for (let i = 0; i < bays; i++) {
       const u = bay * i;
+      if (gallery) lights.add(wall, u + bay * 0.5, floor + slabThickness / 2 + 0.012,
+        floor + pitch - slabThickness / 2, { depth, span: bay, covered: course + 1 < photo.floors });
       const from = u + bay * 0.07, to = u + bay * 0.81, lo = floor + 0.22, hi = floor + pitch - 0.28;
       if (surveyOpeningFits(wall, from, to, lo, hi)) windows.add(wall, from, to, lo, hi, (i + course * 3) % glazing.length);
       if (groenendaal) {
@@ -170,7 +176,7 @@ function photographedFacade(wall, site, photo, surfaces, windows) {
   return groenendaal ? 0x9e8a78 : photo.brick;
 }
 
-function housingFacade(wall, site) {
+function housingFacade(wall, site, lights) {
   const [body, deck, accent] = galleryColors[site.id] ?? [0xc4bcaa, 0xb1a99c, 0x928578];
   const { width, base, high, low, normal, a, b, shell, trim } = wall;
   const pointBlock = site.style === 'point';
@@ -182,6 +188,8 @@ function housingFacade(wall, site) {
   if (low > base + 7 || high < plinth + 2.2) return tint;
 
   const balconySide = pointBlock || (Math.abs(b.x - a.x) > Math.abs(b.z - a.z) ? normal.z > 0 : normal.x > 0);
+  const gallery = (site.style === 'gallery' || site.id === 'groot-derxsgoed') && !balconySide;
+  const depth = gallery ? 1.12 : pointBlock ? 0.78 : 0.63;
   const bayCount = Math.max(1, Math.round(width / (pointBlock ? 3.7 : 4.35)));
   const bay = width / bayCount;
   if (bay < 1.2) return tint;
@@ -189,13 +197,25 @@ function housingFacade(wall, site) {
     const floor = plinth + course * pitch;
     const start = 0.17, end = width - 0.17;
     if (!surveyOpeningFits(wall, start, end, floor + 0.06, floor + 0.72)) continue;
+    // The short returns between the tower wings face the common stair core.
+    // Light a landing here instead of putting galleries around private balconies.
+    if (pointBlock && !longFace) {
+      if (width >= 2.4) {
+        const first = trim.vertices.length;
+        surveyWindow(wall, width * .27, width * .73, floor + .84, floor + 2.15,
+          { color: glazing[1], frame: 0xcac9c4, columns: 2 });
+        trim.markApartment(first, true);
+      }
+      continue;
+    }
     surveyPanel({ ...wall, trim: shell }, start, end, floor + 0.07, floor + 0.42, deck, 0.027);
-    if (balconySide) {
-      const depth = pointBlock ? 0.78 : 0.63;
+    if (balconySide || gallery) {
       surveyedBox(trim, wall, width / 2, floor - 0.02, depth / 2, width - 0.28, 0.18, depth, deck);
-      surveyPanel(wall, start, end, floor + 0.09, floor + 0.93, accent, depth, 0.19);
+      surveyPanel(wall, start, end, floor + 0.09, floor + (gallery ? 0.52 : 0.93), accent, depth, 0.19);
       surveyPanel(wall, start, end, floor + 0.89, floor + 0.96, deck, depth + 0.012);
     }
+    const covered = gallery && floor + pitch + 2.22 < high &&
+      surveyOpeningFits(wall, start, end, floor + pitch + 0.06, floor + pitch + 0.72);
     for (let i = 0; i < bayCount; i++) {
       const u = bay * i;
       surveyWindow(wall, u + bay * 0.12, u + bay * (balconySide ? 0.83 : 0.70), floor + (balconySide ? 0.53 : 0.80),
@@ -205,13 +225,19 @@ function housingFacade(wall, site) {
         surveyPanel(wall, u + bay * 0.95, u + bay * 0.97, floor + 0.11, floor + 0.92, deck, (pointBlock ? 0.78 : 0.63) + 0.024);
       } else {
         surveyPanel(wall, u + bay * 0.74, u + bay * 0.93, floor + 0.62, floor + 2.28, accent, 0.038);
+        if (gallery) {
+          surveyPanel(wall, u + 0.18, u + 0.23, floor + 0.51, floor + 0.94, deck, depth);
+          lights.add(wall, u + bay * 0.83, floor + 0.08, floor + pitch - 0.11, { depth, covered });
+        }
       }
     }
   }
   if (width > 12 && high > plinth + 5) {
     const mid = width / 2;
+    const first = trim.vertices.length;
     surveyWindow(wall, mid - 1.65, mid + 1.65, base + 0.24, base + 2.23,
       { color: 0x394d53, frame: 0x888b83, columns: 3, rows: 2 });
+    trim.markApartment(first, true);
   }
   return tint;
 }
@@ -219,12 +245,14 @@ function housingFacade(wall, site) {
 function housing(site) {
   const shells = SKYLINE_SHELLS[site.id].map(part => ({ ...part, wallColor: concrete, roofColor: 0x5c5d5c }));
   const photo = photographedFlats[site.id];
+  const lights = new GalleryLights();
   const surfaces = [];
   const windows = photo && surveyedWindowBatch({ columns: 3, frame: '#c1bdb0',
     glazing: glazing.map(color => `#${color.toString(16).padStart(6, '0')}`) });
   const model = createSurveyLandmark(site, shells, photo
-    ? wall => photographedFacade(wall, site, photo, surfaces, windows)
-    : wall => housingFacade(wall, site));
+    ? wall => photographedFacade(wall, site, photo, surfaces, windows, lights)
+    : wall => housingFacade(wall, site, lights));
+  lights.attach(model);
   for (const surface of surfaces) model.add(surface);
   if (windows) model.add(windows.mesh());
   for (const mesh of model.children) {
@@ -276,7 +304,9 @@ function leeuwenhorst(site) {
           shell.polygon([[point(...p), point(...q), point(...q, -depth), point(...p, -depth)]], side % 2 ? 0x97867a : 0x706c67);
         }
         surveyPanel(onShell, from, to, lo, hi, 0x655e57, -depth);
+        const start = wall.trim.vertices.length;
         surveyPanel(wall, from + 0.16, to - 0.12, lo + 0.10, hi - 0.30, glazing[floor % glazing.length], -depth + 0.03, 0.7);
+        wall.trim.markApartment(start);
         if (floor > 0) {
           surveyPanel(onShell, from, to, lo, lo + 0.24, 0xb4aaa0, 0.035);
           surveyPanel(onShell, from + 0.055, to - 0.055, lo + 0.25, lo + 0.95, 0x839190, 0.032, 0.55);
@@ -357,7 +387,9 @@ function proeftuin(site) {
         const span = coreW / length;
         for (let i = 0; i < length; i++) {
           const u = -coreW / 2 + (i + 0.5) * span;
+          const start = close.vertices.length;
           box(close, span * 0.80, floorHeight * 0.74, 0.085, u, y + floorHeight * 0.49, v, glazing[(i + floor) % glazing.length]);
+          close.markApartment(start);
           box(close, 0.09, floorHeight * 0.74, 0.11, u, y + floorHeight * 0.49, v + side * 0.025, mullion);
         }
         for (const u of [-1, 1]) {
@@ -377,8 +409,10 @@ function proeftuin(site) {
           for (let i = 1; i < 4; i++) {
             box(close, 0.075, floorHeight * 0.80, 0.10, end - u * (2.8 + i * 0.32), y + floorHeight * 0.51, v, timber);
           }
+          const start = close.vertices.length;
           box(close, 0.07, floorHeight * 0.74, coreD * 0.34, u * coreW / 2, y + floorHeight * 0.50,
             side * coreD * 0.22, glazing[(floor + partIndex) % glazing.length]);
+          close.markApartment(start);
         }
       }
     }

@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bronnengids · Ede in 3D</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#143e37;--rule:#d6e0d9;--green:#006554;--muted:#506962;--paper:#f6f7f2}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.53 system-ui,sans-serif}
+header{background:#123e36;color:white}
+header>div,main{max-width:1190px;margin:auto;padding:0 clamp(16px,4vw,48px)}
+header>div{display:flex;align-items:center;gap:15px;min-height:75px}
+header b{font-size:19px;letter-spacing:-.4px}
+header span{border-left:1px solid #679087;padding-left:15px;font-size:17px}
+header small{margin-left:auto;color:#c9e8dd}
+main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:clamp(24px,4vw,64px);padding-top:32px;padding-bottom:50px}
+aside{position:sticky;top:15px;align-self:start;display:flex;flex-direction:column;max-height:calc(100vh - 35px)}
+a{color:var(--green);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #c67516;outline-offset:2px}
+button,input{font:inherit;color:inherit}
+input{width:100%;border:1px solid #aebfb7;border-radius:8px;padding:10px 12px;background:white}
+nav{display:flex;margin:14px 0;padding:4px;background:#e4eae4;border-radius:9px}
+button{border:none;background:none;cursor:pointer;flex:1;font-size:14px;font-weight:600;padding:9px 5px}
+button[aria-pressed=true]{background:var(--ink);border-radius:6px;color:white}
+#list{overflow:auto;padding-right:6px;overscroll-behavior:contain}
+#list a{display:block;color:var(--ink);text-decoration:none;padding:9px 10px;font-size:14px;border-radius:6px;margin:2px 0}
+#list a:hover{background:#e8eee8}
+#list a[aria-current]{background:#d4ede1;color:#084638;font-weight:650}
+#list small{float:right;color:var(--muted)}
+#list b{display:block;padding:7px 10px;font-size:13px}
+article{min-width:0}
+.label{font-size:12px;letter-spacing:1.6px;color:var(--green);font-weight:750;text-transform:uppercase}
+h1{font-size:clamp(32px,4vw,46px);letter-spacing:-1.6px;line-height:1.1;margin:8px 0 12px}
+h2{font-size:21px;letter-spacing:-.45px;margin:26px 0 10px}
+p{margin:8px 0 14px;max-width:78ch}
+.subtitle,footer,#list p{color:var(--muted);font-size:14px}
+.rows{background:white;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(135px,28%) 1fr;gap:18px;border-top:1px solid var(--rule);padding:16px 18px;font-size:15px}
+.row:first-child{border-top:none}
+.row>a{font-weight:650;text-decoration:none}
+.row>a:hover{text-decoration:underline}
+.row>a:after{content:" ↗";font-weight:400}
+.row small{display:block;font-size:13px;margin-top:8px;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:5px}
+code,.pills a{font:13px/1.5 ui-monospace,monospace;background:#e5eee7;padding:4px 8px;overflow-wrap:anywhere;border-radius:4px}
+footer{padding-top:18px;border-top:1px solid var(--rule);margin-top:32px}
+@media(max-width:760px){
+ header>div{min-height:58px}header small{display:none}
+ main{display:block;padding-top:16px}aside{position:static;max-height:none}
+ nav{margin:8px 0}#list{display:flex;gap:3px;white-space:nowrap;max-height:170px;padding-bottom:6px}
+ #list.searching{display:block;white-space:normal}
+ #list a{background:#e8eee8}#list small{display:none}
+ article{padding-top:16px}.row{display:block;padding:14px}.row>a{display:block;margin-bottom:4px}
+}
+@media print{aside{display:none}main{display:block}header>div{color:var(--ink)}.row{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div><b>Ede in 3D</b><span>Bronnengids</span><small id="totals"></small></div></header>
+<main>
+<aside aria-label="Kies een ingang">
+<input type="search" id="search" placeholder="Zoek op bron of onderwerp" aria-label="Zoek op bron of onderwerp">
+<nav aria-label="Weergave"><button id="themes">Onderwerpen</button><button id="sources">Bronnen</button></nav>
+<div id="list"></div>
+</aside>
+<article id="content" aria-live="polite"></article>
+</main>
+<!-- refs[id] = [name, provider, link, description].
+     topics[id] = [name, method, {source ID: usage}, scripts, assets, article].
+     The source index is computed from these same links. -->
+<script type="application/json" id="catalog">
+{
+  "refs": {
+    "kunst": [
+      "Kunst in Ede",
+      "Gemeente Ede · Kunst en gedenktekens · 30 december 2026",
+      "https://geo.ede.nl/?@Kunst-in-Ede",
+      "Titel, maker, jaar, materiaal, afmetingen en locatie. Foto’s, links van makers en beschrijvende teksten zijn weggelaten."
+    ],
+    "acvkaart": [
+      "ACV Containers",
+      "Gemeente Ede · Uitvoering en afvalstromen · 30 december 2026",
+      "https://geo.ede.nl/?@OpenData",
+      "Locatienummer, containertype, uitvoering, categorie, zuil en inworp. Dezelfde plek kan meerdere inzamelstromen hebben."
+    ],
+    "fietsparkeren": [
+      "Fietsparkeerlocaties",
+      "Gemeente Ede · Ede Centrum · 30 december 2026",
+      "https://geo.ede.nl/?@Fietsparkeerlocaties",
+      "Contour, nummer en capaciteit per vak. De capaciteit beschrijft het aantal plaatsen, zonder actuele bezettingsmeting."
+    ],
+    "terrassen": [
+      "Terrassen extern",
+      "Gemeente Ede · Terrascontouren · 30 december 2026",
+      "https://geo.ede.nl/?@OpenData",
+      "Bedrijfsnaam, adres, status en oppervlakte op eigen en gemeentegrond. Het oppervlak geldt voor de registratie."
+    ],
+    "zitbanken": [
+      "Zitbanken",
+      "Gemeente Ede · GeoVisia · Meubilair · 30 december 2026",
+      "https://geo.ede.nl/?@OpenData",
+      "De laag bevat zitbanken en picknicktafels. Sommige punten hebben geen type. De bron vermeldt geen betrouwbare oriëntatie."
+    ],
+    "laadpalen": [
+      "Openbare laadpalen",
+      "Gemeente Ede · Locaties en plannen · 30 december 2026",
+      "https://geo.ede.nl/?@Openbare_laadpalen",
+      "Locatie, status, exploitant en aantal gereserveerde parkeervakken. Er zijn geen livegegevens over bezetting of beschikbaarheid."
+    ],
+    "cultuurkaart": [
+      "Cultuurhistorische waardenkaart",
+      "Gemeente Ede · Historische objecten en landschappen · 30 december 2026",
+      "https://geo.ede.nl/?@Cultuurhistorische_waardenkaart_extern",
+      "Bouwperioden en functies, rijksmonumentnummers, historische woning- en boerderijlocaties, grondgebruik van erven en ouderdom van aarden wallen."
+    ],
+    "gemeenteroutes": [
+      "Recreatieve routes",
+      "Gemeente Ede · Wandel-, fiets- en ruiternetwerk · 30 december 2026",
+      "https://geo.ede.nl/?@Recreatieve_Routes",
+      "Wandelroutes met naam en markering, MTB-tracés inclusief aanrijroutes, ruiterpaden en fietsknooppunten. Oudere geometrie kan afwijken van de huidige bewegwijzering."
+    ],
+    "dooradering": [
+      "Groen-blauwe dooradering",
+      "Gemeente Ede · NEO · Landschapselementen · 30 december 2026",
+      "https://geo.ede.nl/?@OpenData",
+      "Vorm, indeling en waar beschikbaar boomhoogte en kroonoppervlakte. De kaart toont landschapselementen. Solitaire kroonpunten zijn geen nieuwe stamregistraties."
+    ],
+    "bag": [
+      "BAG",
+      "Kadaster · Basisregistratie Adressen en Gebouwen",
+      "https://api.pdok.nl/kadaster/bag/ogc/v2/collections",
+      "Pand en verblijfsobject (VBO) hebben eigen identificaties. De koppeling verloopt via het pand-ID en zo nodig via de ligging van het VBO."
+    ],
+    "bgt": [
+      "BGT",
+      "Kadaster · Basisregistratie Grootschalige Topografie",
+      "https://api.pdok.nl/kadaster/bgt/ogc/v1/collections",
+      "De fysieke inrichting van de buitenruimte. Bij kruisingen telt ook het relatieve hoogteniveau. De toegestane rijrichting komt uit andere bronnen."
+    ],
+    "3dbag": [
+      "3DBAG",
+      "TU Delft en 3DGI · CC BY 4.0",
+      "https://docs.3dbag.nl/en/",
+      "Gebouwgeometrie in drie dimensies. De koppeling met gebruik, bouwjaar en woningen loopt via BAG-identificaties. Een gebouw kan uit verschillende delen bestaan."
+    ],
+    "osm": [
+      "OpenStreetMap",
+      "OSM-bijdragers · ODbL",
+      "https://www.openstreetmap.org/copyright",
+      "Gedeelde knopen leggen verbindingen vast. Een geometrische kruising alleen maakt in het spel nog geen kruispunt."
+    ],
+    "brk": [
+      "BRK percelen",
+      "Kadaster · Kadastrale Kaart",
+      "https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/collections",
+      "Percelen helpen bij het afbakenen van tuinen en het koppelen van woningen. De in het spel geschatte erfgrens is geen kadastrale grens."
+    ],
+    "ahn": [
+      "AHN en AHN6",
+      "Actueel Hoogtebestand Nederland · PDOK",
+      "https://www.ahn.nl/dataroom",
+      "Maaiveld (DTM), bovenkant van het oppervlak (DSM) en losse laserpunten. Hoogtes worden ten opzichte van NAP of het lokale maaiveld verwerkt."
+    ],
+    "foto": [
+      "Luchtfoto RGB",
+      "Beeldmateriaal Nederland · PDOK · 2025 en 2026",
+      "https://www.pdok.nl/-/hoge-resolutie-luchtfoto-2026-nu-beschikbaar-bij-pdok",
+      "Zichtbare kleuren en ligging van objecten. De gebruikte opname verschilt per toepassing. Handmatige controle en automatische metingen hebben elk een eigen rol."
+    ],
+    "cir": [
+      "Luchtfoto infrarood",
+      "Beeldmateriaal Nederland · PDOK · 2025",
+      "https://service.pdok.nl/hwh/luchtfotocir/wms/v1_0?SERVICE=WMS&REQUEST=GetCapabilities",
+      "Twee seizoenen met nabij-infrarood, rood en groen. De kleurwaarden komen uit JPEG-beelden en zijn geen absolute reflectiemetingen."
+    ],
+    "geovisia": [
+      "GeoVisia",
+      "Gemeente Ede · Bomen – Openbaar · 30 december 2026",
+      "https://geo.ede.nl/?@OpenData",
+      "105 overlappende kaartvakken leveren 91.277 unieke bomen binnen GM0228. De lokale import schrijft koppelingen.csv met per GeoVisia-ID de RD-positie, afstand, inventarisrij en eerdere en nieuwe soortgroep. Straat, wijk en buurt blijven buiten de AI. De openbare laag vermeldt geen afzonderlijke hergebruiklicentie."
+    ],
+    "mor": [
+      "MOR Ede",
+      "Gemeente Ede · GeoServer WFS",
+      "https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&version=2.0.0&request=GetCapabilities",
+      "Locaties van beheerobjecten. De numerieke waarden van meerdere lagen zijn RD New ondanks de aanduiding EPSG:4326. De import controleert dit met bekende objecten."
+    ],
+    "monument": [
+      "Monumentale bomen",
+      "Gemeente Ede · monumentale-bomen",
+      "https://data.overheid.nl/dataset/39339aa2-a7dc-4f52-bcdb-f1eff423b69f",
+      "De oudere bomeninventaris levert onder meer soortnamen en afmetingen. Deze registratie blijft leidend bij een afwijkende nieuwe koppeling."
+    ],
+    "provincie": [
+      "Gelderland · wegbomen",
+      "Provincie Gelderland · laag 673",
+      "https://geoportaal.gelderland.nl/gisserver/rest/services/Overig/Mobiliteit/MapServer/673",
+      "Bomen langs de N224, N304 en N781. De selectie gebruikt bestaande objecten op maaiveldniveau."
+    ],
+    "extern": [
+      "Bomen Arnhem en Utrecht",
+      "Gemeentelijke registers · alleen training",
+      "../tools/ede_tree_registers.py",
+      "De gemeentelijke registers van Arnhem en Utrecht leveren uitsluitend trainingsvoorbeelden. De Edese toets bevat geen bomen uit deze steden."
+    ],
+    "rhs": [
+      "Boomsoorten en bladbehoud",
+      "Royal Horticultural Society",
+      "https://www.rhs.org.uk/plants/14264/quercus-ilex/details",
+      "De soortbeschrijvingen helpen wintergroene loofbomen en bladverliezende naaldbomen te herkennen. De bomendocumentatie verwijst naar de afzonderlijke soorten."
+    ],
+    "naaldverlies": [
+      "Seizoensgebonden naaldverlies",
+      "Iowa State University Extension",
+      "https://yardandgarden.extension.iastate.edu/encyclopedia/seasonal-needle-loss",
+      "Ook wintergroene naaldbomen verliezen de oudste naalden. De verkleuring zit vooral binnen in de kroon."
+    ],
+    "natuurkalender": [
+      "De Natuurkalender",
+      "Nature Today",
+      "https://www.naturetoday.com/intl/nl/observations/natuurkalender",
+      "Achtergrond voor de geschatte timing van uitlopen, verkleuring en bladval in de viewer."
+    ],
+    "kroon": [
+      "Boomkroonbedekking",
+      "Friedenau Society en Klimaateffectatlas",
+      "https://www.klimaateffectatlas.nl/nl/boomkroonbedekking",
+      "Een vlakdekkend beeld van bladerdek en open plekken naast de inventaris van individuele stammen."
+    ],
+    "natuur": [
+      "Natuurbeheerplan",
+      "Provincie Gelderland · beheergebieden",
+      "https://geoportaal.gelderland.nl/gisserver/rest/services/Natuurbeheerplan/Natuurbeheerplan/MapServer/96",
+      "Vegetatie en beheertypen helpen het landschap in te delen. De uiteindelijke plaats van een dier is een simulatie."
+    ],
+    "brp": [
+      "BRP Gewaspercelen",
+      "RVO · definitieve opgave 2025",
+      "https://api.pdok.nl/rvo/gewaspercelen/ogc/v1/collections/brpgewas",
+      "Perceelgeometrie en gewascodes uit één teeltjaar. Een volgend jaar kan op dezelfde grond een ander gewas staan."
+    ],
+    "beeld": [
+      "Gevel- en straatfoto’s",
+      "Mapillary, Panoramax en lokale fotobronnen",
+      "../assets/ede-facades.SOURCES.md",
+      "Afmetingen en vormen worden afgeleid uit gedateerde beelden. De fotobron, gebruiksvoorwaarden en controles staan bij het betreffende gebouw of kruispunt."
+    ],
+    "cbs": [
+      "CBS buurten",
+      "Centraal Bureau voor de Statistiek · 2025",
+      "https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart-2025",
+      "Buurtnamen en grenzen groeperen lokale gegevens in de kaart en de gevelprofielen."
+    ],
+    "liander": [
+      "Liander",
+      "Alliander Open Data Elektra",
+      "https://www.arcgis.com/home/item.html?id=11b7bcf1b78b4462b91db0dff234cf78",
+      "Een stationpunt kan in een groter gebouw liggen. Alleen een passende, gecontroleerde contour leidt tot een vrijstaand transformatorhuis."
+    ],
+    "nwb": [
+      "NWB en WKD",
+      "Rijkswaterstaat · wegvakken en wegkenmerken",
+      "https://docs.ndw.nu/handleidingen/wkd/",
+      "Wegvakken worden op basis van richting, naam, afstand en overlap gekoppeld aan de rijlijnen."
+    ],
+    "1gis": [
+      "1GIS",
+      "Rijkswaterstaat · areaalregistratie",
+      "https://geo.rijkswaterstaat.nl/arcgis/rest/services/GDR/geografische_areaalregistratie/MapServer",
+      "Objecten en lijnen langs rijkswegen. De gegevens zijn vooral van belang bij de A12 en A30. Waar beschikbaar gebruiken we de hoogte in NAP."
+    ],
+    "ndw": [
+      "NDW",
+      "Nationaal Dataportaal Wegverkeer",
+      "https://opendata.ndw.nu/",
+      "Verkeersborden en wegkenmerken zijn vooraf verwerkt. Actuele snelheden en afsluitingen komen via de optionele lokale server."
+    ],
+    "strooikaart": [
+      "Strooikaart",
+      "Rijkswaterstaat",
+      "https://rijkswaterstaatstrooit.nl/",
+      "De verkeersserver selecteert alleen wagens die volgens de kaart actief strooien binnen de gemeente Ede. Een meting vervalt na tien minuten."
+    ],
+    "nbd": [
+      "NBd",
+      "Nationale Bewegwijzeringsdienst",
+      "https://downloads.rijkswaterstaatdata.nl/bewegwijzering/",
+      "Wegwijzers en bestemmingen worden aan de passende rijrichting en draagconstructie gekoppeld."
+    ],
+    "park": [
+      "Parkeeronderzoek Ede",
+      "Gemeente Ede · centrum en Parkweg",
+      "../tools/data/ede-parking-demand.md",
+      "Tellingen op bepaalde dagen en tijdstippen, aangevuld met aannames over verblijfsduur en dagritme."
+    ],
+    "npr": [
+      "Nationaal Parkeer Register",
+      "NPR en RDW · parkeerfaciliteiten",
+      "https://www.nationaalparkeerregister.nl/downloads/certificaten-en-aanvraagformulieren",
+      "Een actuele telling geldt alleen voor de gekoppelde garage en zolang de meting voldoende recent is."
+    ],
+    "gtfs": [
+      "OVapi en GTFS",
+      "Dienstregeling en ritwijzigingen",
+      "https://gtfs.ovapi.nl/nl/",
+      "De dienstregeling werkt lokaal. Vertragingen en ritwijzigingen worden waar beschikbaar via de lokale server aangevuld."
+    ],
+    "halte": [
+      "Haltes Gelderland",
+      "Provincie Gelderland · laag 123",
+      "https://geoportaal.gelderland.nl/gisserver/rest/services/Infra/Infra/MapServer/123",
+      "Haltekenmerken helpen bij de inrichting van het perron. Vrije ruimte op de ondergrond bepaalt waar een abri past."
+    ],
+    "prorail": [
+      "ProRail",
+      "Basiskaart spoor",
+      "https://maps.prorail.nl/arcgis/rest/services/ProRail_basiskaart/FeatureServer",
+      "Referentie voor sporen, perrons en de controle van spoorwegovergangen."
+    ],
+    "ndov": [
+      "NDOV Loket",
+      "Positieberichten voor het spoor",
+      "https://www.ndovloket.nl/",
+      "Actuele treinposities worden met de geplande rit en de gemodelleerde spoorlijn gecombineerd."
+    ],
+    "water": [
+      "Waterschap Vallei en Veluwe",
+      "IMWA via PDOK en lokale peilmeters",
+      "https://api.pdok.nl/hwh/waterschappen-kunstwerken-imwa/ogc/v2/collections",
+      "Stuwen en waterlopen uit de vaste kaart en twee afzonderlijke peilmetingen bij Frankeneng."
+    ],
+    "acv": [
+      "ACV",
+      "Afvalinzameling · brenglocaties",
+      "https://acv-groep.nl/kliko-s-containers-en-pmd-zakken/brenglocaties",
+      "Gegevens van de inzamelaar en de gemeentelijke aanwijzing geven extra informatie over een deel van de gemeentelijke punten."
+    ],
+    "centrum": [
+      "Levendig centrum",
+      "Gemeente Ede · levendig-centrum",
+      "../tools/data/ede-centrum.sources.md",
+      "Tien standplaatsen met locatiecodes en gebruiksvensters. Dit register bevat geen actuele boekingen."
+    ],
+    "weer": [
+      "Open-Meteo",
+      "Weermodel voor Ede",
+      "https://open-meteo.com/",
+      "De simulatie vraagt modelwaarden voor de omgeving van de Oude Kerk op. Wolken en weersverschijnselen ontstaan in de renderer."
+    ],
+    "p2000": [
+      "P2000",
+      "Openbare meldingen via 112-nu.nl",
+      "https://112-nu.nl/regio/gemeente-ede/alles/0/rss",
+      "Recente meldingen in de buurt kunnen een gesimuleerde hulpdienst activeren."
+    ],
+    "benzine": [
+      "CBS en ANWB",
+      "Landelijke brandstofprijzen en lokale steekproef",
+      "../tools/data/ede-fuel-prices.sources.md",
+      "CBS-tabel 80416ENG geeft een landelijk gemiddelde. De lokale correcties zijn afgeleid uit een steekproef van zestien stations."
+    ],
+    "clubs": [
+      "Verenigingen en lokale opnamen",
+      "Clubsites, plattegronden en veldcontroles",
+      "../tools/data/ede-sports.sources.md",
+      "De clubinformatie vult de geometrie van sportvelden aan met onder andere teamkleuren en terreingebruik."
+    ],
+    "rivm": [
+      "Geluidkaarten RIVM",
+      "RIVM · landelijke geluidbelasting",
+      "https://data.rivm.nl/geo/alo/wcs?service=WCS&request=GetCapabilities",
+      "Langjarig gemiddelde geluidbelasting (Lden) vormt de basis voor omgevingsgeluid. Afzonderlijke voertuigen en treinen hebben eigen geluiden."
+    ],
+    "kadgrens": [
+      "Gemeentegrens GM0228",
+      "Kadaster · bestuurlijke gebieden 2026",
+      "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/gemeentegebied",
+      "Het grensvlak bepaalt welke bronpunten binnen de gemeente vallen. De reisstrook van 500 m en het zichtbare terrein daarbuiten hebben aparte grenzen."
+    ]
+  },
+  "topics": {
+    "kaartlagen": [
+      "Kaartlagen van Ede",
+      "Open de stadsatlas met M en kies Lagen. Zoek binnen de actieve laag en klik op een punt, lijn of vlak. Met de pijlen loop je door de resultaten. Elke registratie heeft een bron-ID. De gegevens worden per laag geladen.",
+      {
+        "kunst": "156 punten met maker, materiaal en afmetingen waar beschikbaar.",
+        "acvkaart": "1.109 registraties. Via de oorspronkelijke MOR-coördinaten krijgen 321 generieke containers een specifieke uitvoering in 3D.",
+        "fietsparkeren": "17 parkeervlakken met samen 1.682 plaatsen in het centrum. De contouren laten zien waar de plaatsen liggen.",
+        "terrassen": "296 vlakken met bedrijfsnaam, status en oppervlakte. Eén bedrijf kan meer dan één terras hebben.",
+        "zitbanken": "1.501 banken, 211 picknicktafels en vier punten zonder type. De kaart laat ze zien naast de bestaande BGT-inventaris.",
+        "laadpalen": "Binnen de gemeentegrens zijn 534 locaties als gerealiseerd geregistreerd. De overige 247 staan in een aparte laag.",
+        "cultuurkaart": "Vijf lagen met 1.211 historische objecten, 951 woningen of boerderijen, 2.566 erven, 224 rijksmonumenten en 4.976 aarden wallen. De registraties kunnen elkaar overlappen.",
+        "gemeenteroutes": "12 wandelroutes, zeven MTB-records, 321 ruitertrajecten met geometrie en 62 fietsknooppunten. Deze kaartlijnen passen de navigatie niet aan.",
+        "dooradering": "166.354 elementen verdeeld over houtwallen, bos en bomenrijen, solitaire kronen, water en overige elementen. Grotere elementen die vakgrenzen overschrijden kunnen ontbreken.",
+        "kadgrens": "Punten moeten binnen of op de grens van GM0228 vallen. Lijnen en vlakken die de gemeente raken behouden hun volledige vorm, ook buiten de grens."
+      },
+      [
+        "tools/ede_atlas_sources.py",
+        "tools/build-ede-atlas.py",
+        "js/ede-atlas.js"
+      ],
+      [
+        "assets/ede-atlas/bronnen.json",
+        "assets/ede-municipal-detail.json.gz"
+      ],
+      "docs/kaartlagen.md"
+    ],
+    "bomen": [
+      "Bomen en boomkronen",
+      "De 127.224 stammen houden hun bronpositie als sleutel. Handmatige metingen gaan voor. Naast de 83.413 strikte koppelingen binnen 75 cm gebruikten we een reconstructie van MOR en elf afzonderlijk beoordeelde bomen.",
+      {
+        "bgt": "Actieve boompunten leveren de basisposities. Wegdelen, panden en water begrenzen de plaatsing. De bosindeling helpt bij onbekende boomsoorten en ontbrekende kroonpunten.",
+        "mor": "mor_bomen levert extra stamposities. Vlak bij een bestaande boom worden gegevens samengevoegd.",
+        "osm": "Biedt aanvullende bomen, bosgebieden, boomkenmerken en controle van de ruimte langs paden.",
+        "monument": "Geregistreerde soorten en afmetingen van monumentale en waardevolle bomen gaan voor op schattingen.",
+        "provincie": "Wegbomen vullen soorten en grootteklassen langs de provinciale wegen aan.",
+        "geovisia": "88.197 punten gekoppeld, waarvan 72.657 nieuwe en 8.449 bevestigde soortgroepen. Voor 4.451 andere stammen is de naam bekend zonder passend profiel. Bij 74 verschillen blijft de eerdere groep behouden. 2.566 koppelingen missen een soortnaam.",
+        "ahn": "AHN6 levert hoogte en kroonbreedte voor 47.018 bestaande stammen en 1.310.397 extra kroonpunten. Een kroonpunt is een detectie, geen gemeentelijke registratie.",
+        "kroon": "Bedekking en hoogte geven het bos op afstand zijn vorm. De kroonoppervlakken, registraties en aanvaarde AI-schattingen bepalen per 10 meter de mix van seizoensprofielen.",
+        "rhs": "De botanische naam bepaalt onder meer dat steeneiken en hulst groen blijven en dat lariksen hun naalden verliezen.",
+        "naaldverlies": "In het najaar kleuren enkele oudere naalden warmer terwijl de buitenste kroon groen blijft.",
+        "natuurkalender": "Zeven bladverliezende en negen wintergroene profielen sturen de voorjaarsgroei, herfstkleur en bladval. De datums zijn benaderingen voor Ede.",
+        "kadgrens": "De GeoVisia-import knipt na ontdubbeling alle punten op de officiële gemeentegrens."
+      },
+      [
+        "tools/build-ede-trees.py",
+        "tools/ede_tree_expansion.py",
+        "tools/ede_geovisia.py",
+        "tools/ede_geovisia_review.py",
+        "tools/ede_tree_mor.py",
+        "tools/ede_tree_types.py",
+        "tools/build-ede-lidar-trees.py",
+        "tools/build-ede-tree-seasons.mjs",
+        "js/ede-tree-types.js",
+        "js/tree-seasons.js",
+        "tools/ede_street_clearance.py"
+      ],
+      [
+        "assets/ede-trees-expanded.bin",
+        "assets/ede-tree-types.json.gz",
+        "assets/ede-lidar-trees/manifest.json",
+        "assets/ede-woodland.bin.gz",
+        "assets/ede-forest-canopy/seasons.bin.gz",
+        "assets/ede-street-clearance.json.gz"
+      ],
+      "docs/bomen.md"
+    ],
+    "boomcontrole": [
+      "Ontbrekende bomen",
+      "Van de oorspronkelijk 7.864 niet-gekoppelde punten zijn 11 als nieuwe stam geplaatst en 4.773 aan bestaande stammen gekoppeld. Er blijven 3.080 ongekoppeld, inclusief 17 mogelijke plaatsingen voor extra controle.",
+      {
+        "geovisia": "Het gemeentelijke ID, de stampositie, de soortnaam en het aanlegjaar verbinden het onderzoek met de bron. Een ontbrekende soortkoppeling zegt weinig over de aanwezigheid van de stam.",
+        "mor": "Alle 7.864 hebben hetzelfde ID en vrijwel dezelfde positie in mor_bomen. Van 4.860 onderzochte paren leverden 4.046 een nieuwe groep, 359 een bevestiging en 368 alleen een naam met kenmerken. De overige 87 vielen af.",
+        "bgt": "Een actief boompunt binnen 75 cm ondersteunt de eerste selectie. Wegvlakken begrenzen de ruimte naast de rijbaan en het fietspad.",
+        "osm": "Bij 213 van de 217 plekken viel de stam binnen de geschatte wegbreedte bij de eerdere import. We vergelijken die schatting met de gemeten verharding.",
+        "ahn": "We vermijden bestaande kroonpunten en brede kronen. Het hoogteverschil tussen oppervlak en terrein op een raster van 50 cm helpt een afzonderlijke kroon te herkennen.",
+        "cir": "De infraroodbeelden van 2025 toetsen begroeiing bij de stam en beschikbaarheid van beide seizoenen.",
+        "foto": "Bij de 217 onderzochte locaties toont het lokale verslag de RGB-luchtfoto van 2026 met de bestaande bomen en de dichtstbijzijnde hoogtepiek."
+      },
+      [
+        "tools/ede_geovisia_review.py",
+        "tools/ede_tree_mor.py",
+        "tools/ede_street_clearance.py",
+        "tools/ede_tree_photos.py"
+      ],
+      [
+        "assets/ede-trees-expanded.bin",
+        "assets/ede-lidar-trees/manifest.json",
+        "assets/ede-street-clearance.json.gz"
+      ],
+      "docs/bomen.md#ontbrekende-bomen"
+    ],
+    "boomai": [
+      "AI voor boomsoorten",
+      "We trainen op 65.151 geschikte Edese referenties. Per toetsronde blijven hele kilometervakken en een buffer van 25 meter buiten de training. Van de 28 soortgroepen komen eik, beuk, Amerikaanse eik en grove den vanaf score 75 in aanmerking voor automatische toepassing. Registraties gaan voor.",
+      {
+        "geovisia": "Soortnamen leveren de soortgroepen. Aanlegjaren vanaf 2025 en tegenstrijdige registraties sluiten een trainingsvoorbeeld uit. Stamdiameter en aanlegjaar zijn geen invoer voor het model.",
+        "mor": "2.464 nieuwe voorbeelden zijn op de stampositie én het gemeentepunt getoetst aan hoogte en luchtbeelden. De elf geplaatste bomen doen ook mee.",
+        "monument": "Levert samen met Gelderland de eerdere 13.755 referenties waarmee we de uitbreiding vergelijken.",
+        "provincie": "Levert geregistreerde soortgroepen uit de berminventaris voor lokale voorbeelden.",
+        "cir": "De beelden 2025_orthoHRIR en 2025_ortho25IR leveren kleur, textuur, contrast en seizoensverschillen tot vijf meter van de stam.",
+        "ahn": "Het verschil tussen maaiveld en oppervlak geeft hoogte, reliëf en dichtheid in drie zones tot acht meter van de stam.",
+        "extern": "13.704 bomen uit Arnhem en 22.463 uit Utrecht vullen de training aan. Klasse en locatie bepalen de steekproef. De ruimtelijke toets blijft geheel in Ede."
+      },
+      [
+        "tools/ede_tree_photos.py",
+        "tools/ede_tree_registers.py",
+        "tools/ede_tree_ai.py",
+        "tools/export-ede-tree-ai.py"
+      ],
+      [
+        "assets/ede-tree-ai/inventory.bin.gz",
+        "assets/ede-tree-ai/lidar.bin.gz",
+        "assets/ede-tree-ai/report.json"
+      ],
+      "assets/ede-tree-ai/vergelijking.html"
+    ],
+    "gebouwen": [
+      "Gebouwen en daken",
+      "Het pand-ID verbindt de registratie met het 3D-model. De viewer gebruikt waar mogelijk een gedetailleerd gebouw. Ontbreekt het model, dan blijft de lokale gebouwcontour zichtbaar. Bijzondere gebouwen hebben soms een handgemaakt model met eigen uitsluitingen.",
+      {
+        "cultuurkaart": "De historische laag toont bouwperioden en functies naast de huidige kaart. Een eerdere functie bepaalt niet automatisch het huidige gebouwtype.",
+        "bag": "Actieve pandcontouren, pand-ID en oorspronkelijk bouwjaar. In de randstrook gebruiken we volledige panden en binnenplaatsen voor de botsingscontrole.",
+        "3dbag": "Wanden, dakvlakken, gebouwonderdelen en dakhoogte. De onderdelen worden per pand gegroepeerd. Dakvorm en oriëntatie sturen de aansluiting van extra details.",
+        "osm": "Levert de lokale gebouwvlakken, functies en aanvullende hoogtetags, ook als de 3D-tegels ontbreken.",
+        "ahn": "Het maaiveld bepaalt waar de onderrand van een gebouw op het terrein komt te staan.",
+        "foto": "Dak- en gevelkleuren op luchtfoto’s en controle van aanbouwen en dakobjecten.",
+        "kadgrens": "Bepaalt onder andere de selectie van grijze contextgebouwen in de strook van 500 m."
+      },
+      [
+        "tools/build-ede-building-years.py",
+        "tools/build-ede-bag-exterior.py",
+        "tools/build-ede-roof-profiles.py",
+        "js/bag3d.js"
+      ],
+      [
+        "assets/ede-building-years.json.gz",
+        "assets/ede-bag-exterior/",
+        "assets/ede-roof-profiles-v1.json"
+      ],
+      "assets/ede-bag-exterior/SOURCES.md"
+    ],
+    "woningen": [
+      "Woningen, gevels en verlichting",
+      "Eén pand kan meerdere woningen bevatten en één verblijfsobject kan aan meerdere panden gekoppeld zijn. Een woonpunt kan hooguit één woning in het model opleveren. Deuren, ramen en de tijden waarop licht brandt zijn deels geschat.",
+      {
+        "bag": "Verblijfsobject-ID, gebruiksdoel, representatief punt en bijbehorende panden bepalen woningaantallen en gebruik van ramen. Het VBO-punt is geen gemeten voordeur. Bouwjaar en pandvorm helpen bij de keuze van een gevelprofiel.",
+        "brk": "Afzonderlijke grondpercelen helpen rijwoningen binnen één gebouwvlak te herkennen.",
+        "3dbag": "Vorm en richting van de buitenwanden geven de ruimte voor ramen en deuren.",
+        "osm": "Pandtype, hoogte, weg en toegangscontext helpen bij het schatten van de straatzijde.",
+        "beeld": "Zichtbare raamopeningen, materiaal en verdiepingen zijn gemeten of geschat uit beelden. De viewer krijgt gevelparameters.",
+        "cbs": "Buurten verbinden algemene gevelprofielen aan de lokale bebouwing."
+      },
+      [
+        "tools/build-ede-residential-units.py",
+        "tools/build-ede-housing-profiles.py",
+        "tools/build-ede-window-uses.py",
+        "tools/build-ede-facades.py"
+      ],
+      [
+        "assets/ede-residential-units.json.gz",
+        "assets/ede-housing-profiles.json.gz",
+        "assets/ede-window-uses.json.gz",
+        "assets/ede-facades.json"
+      ],
+      "assets/ede-residential-units.SOURCES.md"
+    ],
+    "erven": [
+      "Erven en stallen",
+      "Nabijheid, inritten en terreingrenzen groeperen panden tot mogelijke erven. De kaart laat onzekerheid zien. Alleen de streng getoetste stalregel schakelt automatisch woonramen en woonlicht uit.",
+      {
+        "cultuurkaart": "De atlas toont historische erven, woningen en boerderijen ter vergelijking met de actuele indeling van erven.",
+        "bag": "Pand-ID en woonregistratie. Een woonfunctie is tegenbewijs voor automatische behandeling als stal.",
+        "3dbag": "Dakhelling, goothoogte, dakdelen en omtrek leveren vormkenmerken voor de gebouwindeling.",
+        "bgt": "Voedersilo’s, inritten, terreinen en water geven aanwijzingen voor het gebruik en de samenhang van gebouwen.",
+        "osm": "Bestaande gebouwfuncties en toegangswegen vullen de perceelcontext aan.",
+        "brp": "De verwerkte veldlaag geeft de afstand tot landbouwgrond. De erfgrens is een schatting.",
+        "foto": "Kleurmetingen uit 2025 zijn modelinvoer. Beelden uit 2026 zijn apart gebruikt voor visuele controle.",
+        "ahn": "Aanvullende gebouwhoogten uit laserpunten op twee beschikbare bladen, met 3DBAG als basis."
+      },
+      [
+        "tools/ede_yard_sources.py",
+        "tools/ede_yards.py",
+        "tools/build-ede-yards.py"
+      ],
+      [
+        "assets/ede-yards-v1.json",
+        "assets/ede-yards-review-v1.json.gz",
+        "docs/ede-yards-report.json"
+      ],
+      "docs/erven.md"
+    ],
+    "tuinen": [
+      "Tuinen en nutsvoorzieningen",
+      "Het kadastrale perceel, het gebouw en de werkelijke terreininrichting worden over elkaar gelegd. Een los stationpunt krijgt pas een huisje als het bij een gecontroleerd vrijstaand gebouw hoort.",
+      {
+        "brk": "Perceelringen begrenzen tuinvlakken en buitenruimte bij de woning.",
+        "bag": "Pandgeometrie begrenst tuinen en identificeert kleine vrijstaande gebouwen bij elektriciteitsstations.",
+        "bgt": "Begroeid en onbegroeid terrein, inritten en elektriciteitskasten. Vastgelegde toegang krijgt voorrang.",
+        "osm": "Gebouwtags en toegangswegen ondersteunen de selectie en voorkomen dubbel getekende huisjes.",
+        "liander": "Stations- en kastpunten geven kandidaten voor de locatie van de voorzieningen.",
+        "3dbag": "Dakhoogte en dakvorm voor gekoppelde elektriciteitshuisjes.",
+        "foto": "Onderscheid tussen een zelfstandig dak, een inpandige installatie en een kast."
+      },
+      [
+        "tools/build-ede-parcel-detail.py",
+        "tools/build-ede-utility-detail.py"
+      ],
+      [
+        "assets/ede-parcel-detail.json.gz",
+        "assets/ede-utility-detail.json.gz"
+      ],
+      "tools/data/ede-utility-detail.sources.md"
+    ],
+    "wegen": [
+      "Wegen en rijstroken",
+      "De verbindingen bepalen waar je kunt rijden. Wegvlakken, markeringen en hoogteprofielen bepalen vervolgens waar de rijstrook op het scherm ligt. Een tijdelijk afgesloten weg kan deel blijven uitmaken van de basiskaart.",
+      {
+        "osm": "Knooppunten, wegen, fietspaden, eenrichtingsverkeer, toegang en afslagbeperkingen vormen de routegraaf.",
+        "bgt": "Wegdeel en ondersteunend wegdeel leveren verharding, functie, fysieke breedte en grenzen van stoep, berm en fietspad.",
+        "nwb": "Rijrichtingen, maximumsnelheden en tijdvakken, voertuigbeperkingen en rijstrookaantallen waar de koppeling betrouwbaar is.",
+        "1gis": "Gemeten belijning op snelwegen begrenst de rijstroken en geleiding bij aansluitingen.",
+        "foto": "Controle van rijstroken, kruisingen en zebrapaden. Alleen beoordeelde correcties verschuiven de bestaande lijn.",
+        "ndw": "Verkeersborden helpen bij beperkingen. Actuele snelheden en afsluitingen sturen het gesimuleerde verkeer."
+      },
+      [
+        "tools/build-ede-geodata.mjs",
+        "tools/build-ede-bgt-roads.py",
+        "tools/build-ede-fitted-lanes.py",
+        "tools/build-ede-posted-speeds.py",
+        "tools/ede_ndw.py"
+      ],
+      [
+        "assets/ede-map-v1.json.gz",
+        "assets/ede-road-surfaces.json.gz",
+        "assets/ede-fitted-lanes.json.gz",
+        "assets/ede-posted-speeds.json"
+      ],
+      "tools/data/ede-traffic-sources.md"
+    ],
+    "verkeer": [
+      "Verkeerslichten, borden en lichtmasten",
+      "Een installatiepunt identificeert een kruispunt. Afzonderlijke lantaarns en hun rijrichtingen worden bepaald met geometrie en zichtbare aanwijzingen. De regeling in de simulatie is lokaal berekend.",
+      {
+        "mor": "mor_verkeersinstallaties levert nummers en referentiepunten van gemeentelijke installaties.",
+        "bgt": "Paalpunten en relatieve niveaus plaatsen lichtmasten en wegwijzers. De wegvlakken begrenzen de voet van een mast.",
+        "1gis": "Lichtpunten, armaturen, portalen en wegmeubilair vullen de ligging en ophanghoogte langs rijkswegen aan.",
+        "ndw": "Bordcode, richting, onderbord en voorwaarden sturen de zichtbare borden en enkele verkeersregels.",
+        "nbd": "Richtingspanelen, teksten en doelen op en langs de weg.",
+        "beeld": "Onder andere Panoramax-beelden controleren pijlen en de richting van lantaarns.",
+        "foto": "Bovenaanzicht van portalen, steunpunten en stopstrepen helpt lantaarns aan rijstroken te koppelen."
+      },
+      [
+        "tools/ede_vri.py",
+        "tools/build-ede-signal-hardware.py",
+        "tools/build-ede-nbd-signs.py",
+        "tools/build-ede-lamps.py"
+      ],
+      [
+        "assets/ede-signal-hardware.json",
+        "assets/ede-nbd-signs.json.gz",
+        "assets/ede-lamps.bin.gz"
+      ],
+      "tools/data/ede-vri.md"
+    ],
+    "parkeren": [
+      "Parkeerplaatsen en fietsenstallingen",
+      "De bouwstap past vakken in beschikbare vlakken. Een gemeten capaciteit en het aantal passende 3D-voertuigen kunnen verschillen. Tijdstip en herkomst van de telling bepalen de gesimuleerde bezetting.",
+      {
+        "fietsparkeren": "De capaciteiten en begrenzing in het centrum zijn doorzoekbaar in de atlas. Ze wijzigen de gesimuleerde bezetting niet.",
+        "laadpalen": "Gereserveerde vakken staan per locatie op de kaart. Plannen zijn gescheiden van gerealiseerde laadpunten.",
+        "bgt": "Parkeervlakken en fietsenrekken geven fysieke ruimte. Voetpaden en fietspaden moeten vrij blijven.",
+        "osm": "Parkeerterreinen, afzonderlijke vakken, rijpaden, toegangsregels en aanvullende fietsparkeerplekken.",
+        "nwb": "WKD Parkeervakken ondersteunt de wegzijde en lengte van parkeerstroken.",
+        "park": "Lokale tellingen en parkeernormen bepalen het bezettingsprofiel per omgeving.",
+        "npr": "Faciliteiten, capaciteit en waar beschikbaar actuele bezetting. Verouderde metingen vallen terug op de simulatie."
+      },
+      [
+        "tools/build-ede-parking.py",
+        "tools/ede_live_parking.py",
+        "js/ede-bike-parking-sites.js"
+      ],
+      [
+        "assets/ede-parking-spaces.json.gz",
+        "assets/ede-parking-facilities.json"
+      ],
+      "tools/data/ede-parking-demand.md"
+    ],
+    "straat": [
+      "Straatmeubilair en speelplekken",
+      "De gemeente levert veel puntlocaties. Voor elk object controleren we de beschikbare ruimte. Een punt bij een speeltuin geeft op zichzelf onvoldoende informatie om alle afzonderlijke toestellen te tekenen.",
+      {
+        "zitbanken": "De gemeentelijke zitplekken zijn als aparte kaartlaag beschikbaar. Op deze punten plaatsen we geen extra 3D-objecten.",
+        "bgt": "Banken, hekwerken, afvalbakken, containers, hagen, kolken en terreinvlakken. Objecten die met de gemeentelijke inventaris samenvallen kunnen worden vervangen.",
+        "mor": "mor_afvalbakken, mor_acv_containers en mor_speelplekken leveren punten. Containers met verschillende afvalstromen kunnen op dezelfde plek staan.",
+        "acv": "Afvalstromen en eerdere types komen uit de inzamelkaart en de gemeentelijke aanwijzing.",
+        "acvkaart": "De nieuwe laag levert het model voor 223 bovengrondse, 76 ondergrondse en 22 halfondergrondse containers. Zes generieke objecten blijven ongemoeid.",
+        "osm": "Speeltuincontouren, poorten en ingangen voor de plaatsingscontrole.",
+        "foto": "Twee onderzochte speelplekken hebben afzonderlijk ingepaste toestellen en ondergronden."
+      },
+      [
+        "tools/build-ede-bgt-detail.py",
+        "tools/ede_municipal_detail.py",
+        "tools/build-ede-acv-profiles.py"
+      ],
+      [
+        "assets/ede-bgt-detail.json.gz",
+        "assets/ede-municipal-detail.json.gz"
+      ],
+      "tools/data/ede-municipal-detail.sources.md"
+    ],
+    "waterpeil": [
+      "Water, oevers en stuwen",
+      "De watervlakken volgen lokale oevers en het terrein. Bij Frankeneng sturen twee peilmetingen aparte stukken water aan. Als de metingen ontbreken of te oud zijn, keren beide delen terug naar vaste niveaus.",
+      {
+        "water": "IMWA levert de stuwen en waterloopgeometrie. WS000610 en WS000611 leveren de boven- en benedenstroomse peilen.",
+        "bgt": "Waterdeel en oeverlijnen begrenzen de zichtbare wateroppervlakken. Bij Frankeneng is het benedenstroomse vlak rond de meter uitgesneden.",
+        "osm": "De bestaande watergeometrie vormt het uitgangspunt voor de oevercorrecties.",
+        "ahn": "De hoogtes van de oevers sturen de overgang tussen land en water."
+      },
+      [
+        "tools/build-ede-water-works.py",
+        "tools/build-ede-shorelines.py",
+        "tools/build-ede-pond-levels.py",
+        "js/ede-water-levels.js"
+      ],
+      [
+        "assets/ede-water-works.json.gz",
+        "assets/ede-shorelines.json.gz",
+        "assets/ede-pond-edges.bin.gz"
+      ],
+      "docs/simulation.md#frankeneng-water-levels"
+    ],
+    "terrein": [
+      "Terrein, trappen, bruggen en tunnels",
+      "Het hoogtemodel levert de grond. Bovenliggende brugdekken en onderdoorgangen krijgen afzonderlijke profielen zodat routes elkaar op verschillende hoogtes kunnen passeren.",
+      {
+        "dooradering": "De NEO-laag laat houtwallen, bomenrijen, oevers en waterlopen zien ter vergelijking met de bodem- en begroeiingskaart.",
+        "ahn": "Grondhoogtes en aansluiting van bruggen op het terrein. Hoogteverschillen langs een trap helpen de stijging en het aantal treden te schatten.",
+        "bgt": "Overbruggingsdelen, ondersteuningen en perrons leveren de contouren. De aanduidingen ‘voetpad op trap’ en ‘toegangstrap’ bepalen waar trappen komen.",
+        "1gis": "Hoogtes en onderdelen van viaducten en geleiderails op de snelwegcorridors.",
+        "osm": "Brug-, tunnel- en laagtags bepalen welke paden dezelfde verbinding gebruiken.",
+        "foto": "Aard- en verhardingskleuren voor de terreinweergave.",
+        "kadgrens": "Gebiedsgrens en afgeleide buffers bepalen de uitsnede voor terrein, bebouwing en reizen."
+      },
+      [
+        "tools/build-ede-terrain-tiles.py",
+        "tools/build-ede-stairs.py",
+        "tools/build-ede-grade.py",
+        "tools/build-ede-bgt.py",
+        "tools/build-ede-1gis.py"
+      ],
+      [
+        "assets/ede-terrain-tiles/",
+        "assets/ede-stairs.json.gz",
+        "assets/ede-bgt.json",
+        "assets/ede-grade.json",
+        "assets/ede-1gis-detail.json.gz"
+      ],
+      "docs/map-and-assets.md#refresh-structures-and-grade-separated-routes"
+    ],
+    "natuurveld": [
+      "Landbouw, natuur en dieren",
+      "Gewasvlakken en natuurbeheergebieden sturen begroeiing en leefgebied. Zichtbare bloei en ontmoetingen met dieren worden gesimuleerd en veranderen met het seizoen.",
+      {
+        "brp": "Gewascode en perceelvorm leveren de basis voor de landbouwvelden, waaronder gras en maïs.",
+        "natuur": "Beheertypen helpen heide, bos, gras en andere leefgebieden van elkaar te onderscheiden.",
+        "bgt": "Ondersteunend wegdeel en terreinsoorten helpen bermen en de heidebedekking af te bakenen.",
+        "brk": "Kadastrale vlakken helpen benoemde bloemrijke percelen te lokaliseren.",
+        "osm": "Paden, poelen, heide, zand en bosgrenzen vullen de leefgebieden aan."
+      },
+      [
+        "tools/build-ede-fields.py",
+        "tools/build-ede-nature-habitats.py",
+        "tools/build-ede-woodland.py"
+      ],
+      [
+        "assets/ede-fields-v1/index.json",
+        "assets/ede-nature-habitats.bin.gz",
+        "assets/ede-woodland.bin.gz"
+      ],
+      "tools/data/ede-wildlife.sources.md"
+    ],
+    "ov": [
+      "Bussen en treinen",
+      "De dienstregeling vertelt welke rit wanneer hoort te rijden. De route volgt de lokale wegen en sporen. Zonder actuele berichten blijft de dienstregeling de basis voor de gesimuleerde positie.",
+      {
+        "gtfs": "Halte-ID, rit, route, stopvolgorde, kalender en tijden. Realtimeberichten vullen onder meer vertragingen en uitval aan.",
+        "halte": "Richting van de halte, aanwezigheid van een abri, reclame en zitplaats.",
+        "prorail": "Spoorligging, perrons en controle van de spoorwegovergangen.",
+        "osm": "Rijdbare wegen, spoorlijnen, wissels en halteaansluitingen.",
+        "bgt": "Perronvlakken en vrije ruimte voor de plaatsing van abri’s.",
+        "ndov": "NS-positiegegevens op de hoofdspoorlijn. Voor de Valleilijn gebruiken we onder meer ritwijzigingen van OVapi."
+      },
+      [
+        "tools/import-ede-gtfs.py",
+        "tools/build-ede-bus-routes.mjs",
+        "tools/import-ede-trains.py",
+        "tools/ede_live_trains.py"
+      ],
+      [
+        "assets/ede-bus-routes.json",
+        "assets/ede-train-timetable.json"
+      ],
+      "docs/simulation.md#passenger-trains"
+    ],
+    "sport": [
+      "Sport en recreatieve routes",
+      "Sportvelden krijgen een indeling op basis van hun vorm en gebruik. Voor recreatie volgen we de volgorde en richting van de gemarkeerde routes in het bestaande netwerk.",
+      {
+        "gemeenteroutes": "De gemeentelijke lijnen en knooppunten zijn per activiteit te bekijken naast de bestaande routelaag.",
+        "osm": "Sportvlakken, ondergrond, MTB-relaties, fietsknooppunten en het Doesburgermolenpad.",
+        "clubs": "Toewijzing van teams aan terreinen en kleuren van sporttenues.",
+        "foto": "Controle van de ligging van banen en de oriëntatie van honk- en softbalvelden."
+      },
+      [
+        "tools/build-ede-sports.py",
+        "tools/build-ede-recreation-routes.py",
+        "tools/build-ede-mtb-routes.mjs"
+      ],
+      [
+        "assets/ede-sports.json"
+      ],
+      "tools/data/ede-sports.sources.md"
+    ],
+    "leven": [
+      "Centrum, weer en live gegevens",
+      "De Edese klok stuurt dagritmes en seizoenen. We onderscheiden geregistreerde plaatsen, actuele metingen en gesimuleerde gebeurtenissen. De lokale server levert een deel van de actuele gegevens.",
+      {
+        "kunst": "De atlas verbindt kunst en gedenktekens aan maker en locatie.",
+        "terrassen": "Contouren en bedrijfsnamen zijn in de atlas te vergelijken met het gemodelleerde centrum.",
+        "centrum": "Plaats en tijdvenster voor kramen en optredens. Het programma en de drukte ontstaan in de simulatie.",
+        "weer": "Temperatuur, bewolking, neerslag en wind voor de omgeving en het rijgedrag.",
+        "rivm": "Weg- en spoorbelasting stuurt de sterkte van omgevingsgeluid in cellen van 64 meter.",
+        "p2000": "Type en globale locatie van een melding sturen een fictieve rit. Het spel volgt geen individuele hulpverleners.",
+        "strooikaart": "In Live bepalen positie en rijrichting op welke rijbaan van de A12 of A30 een strooiwagen kan verschijnen. Daarna simuleert het spel de rit. In andere standen kan bij sneeuw of ijzel af en toe een strooiwagen passeren.",
+        "benzine": "Landelijk gemiddelde plus een groepscorrectie geeft een geschatte prijs op de borden bij tankstations.",
+        "ndw": "Recente reistijden, snelheden en afsluitingen waar de verbinding met een wegrichting lukt."
+      },
+      [
+        "js/ede-centrum-schedule.js",
+        "tools/ede_weather.py",
+        "tools/build-ede-ambient-noise.py",
+        "tools/ede_p2000.py",
+        "tools/ede_spreaders.py",
+        "tools/serve-ede.py"
+      ],
+      [
+        "assets/ede-ambient-noise.bin.gz"
+      ],
+      "docs/simulation.md"
+    ]
+  }
+}
+</script>
+<script>
+const {refs,topics}=JSON.parse(document.getElementById('catalog').textContent);
+const byId=id=>document.getElementById(id);
+const search=byId('search'), list=byId('list'), page=byId('content');
+const ids=Object.keys;
+const themes=ids(topics), sources=ids(refs).sort((a,b)=>refs[a][0].localeCompare(refs[b][0],'nl'));
+const usage=id=>themes.filter(t=>Object.hasOwn(topics[t][2],id));
+let current,showSources;
+byId('totals').textContent=themes.length+' onderwerpen · '+sources.length+' bronnen';
+function el(parent,tag,value,cls){
+ const node=document.createElement(tag);
+ if(value) node.textContent=value;
+ if(cls) node.className=cls;
+ parent.append(node);
+ return node;
+}
+function link(parent,label,url){
+ const a=el(parent,'a',label);
+ a.href=url;
+ return a;
+}
+function catalog(){
+ const query=search.value.toLocaleLowerCase('nl').trim();
+ list.replaceChildren();
+ list.classList.toggle('searching',Boolean(query));
+ byId('sources').setAttribute('aria-pressed',String(showSources));
+ byId('themes').setAttribute('aria-pressed',String(!showSources));
+ const first=Object.hasOwn(refs,query)?true:Object.hasOwn(topics,query)?false:showSources;
+ for(const isSource of [first,!first]){
+  if(!query && isSource!==showSources) continue;
+  const items=isSource?sources:themes, data=isSource?refs:topics;
+  const contains=text=>text.toLocaleLowerCase('nl').includes(query);
+  const matches=items.filter(k=>contains(k+' '+data[k][0])).sort((a,b)=>Number(b===query)-Number(a===query));
+  if(query) for(const key of items){
+   if(matches.includes(key)) continue;
+   const entry=data[key];
+   const details=isSource ? [entry[3],...usage(key).map(t=>topics[t][2][key])] : Object.values(entry[2]);
+   if(contains([entry[1],...details].join(' '))) matches.push(key);
+  }
+  if(query && matches.length) el(list,'b',isSource?'Bronnen':'Onderwerpen');
+  for(const key of matches){
+   const a=link(list,data[key][0],'#'+key);
+   if(key===current) a.setAttribute('aria-current','page');
+   el(a,'small',String(isSource?usage(key).length:ids(topics[key][2]).length));
+  }
+ }
+ if(!list.children.length) el(list,'p','Geen resultaten. Probeer bijvoorbeeld BAG of bomen.');
+}
+function files(label,paths,clickable){
+ el(page,'h2',label);
+ const wrap=el(page,'div',null,'pills');
+ for(const path of paths){
+  if(clickable) link(wrap,path,'../'+path);
+  else el(wrap,'code',path);
+ }
+}
+function render(){
+ const key=location.hash.slice(1);
+ current=themes.includes(key) || sources.includes(key) ? key : 'bomen';
+ showSources=sources.includes(current);
+ search.value='';
+ catalog();
+ page.replaceChildren();
+ const data=showSources?refs[current]:topics[current];
+ el(page,'div',showSources?'Bron':'Onderwerp','label');
+ el(page,'h1',data[0]);
+ if(showSources) el(page,'p',data[1],'subtitle');
+ el(page,'p',data[showSources?3:1]);
+ if(showSources) link(page,'Bekijk de bron ↗',data[2]);
+ else link(page,'Bekijk de onderbouwing ↗','../'+data[5]);
+ const related=showSources?usage(current):ids(data[2]);
+ el(page,'h2',showSources?'Waar gebruiken we deze gegevens?':'Welke bronnen combineren we?');
+ const group=el(page,'div',null,'rows');
+ for(const id of related){
+  const row=el(group,'div',null,'row');
+  const topic=topics[showSources?id:current], source=showSources?current:id;
+  link(row,showSources?topic[0]:refs[id][0],'#'+id);
+  const detail=el(row,'div',topic[2][source]);
+  if(showSources) el(detail,'small','Bestanden bij dit onderwerp · '+topic[4].map(f=>f.replace('assets/','')).join(' · ')).style.overflowWrap='anywhere';
+ }
+ if(!showSources){
+  files('Verwerking',data[3],true);
+  files('Bestanden in het project',data[4],false);
+ }
+ el(page,'footer','Deze gids beschrijft de belangrijkste gegevensstromen. Kies een naam in de tabel voor de omgekeerde weergave. Bijgewerkt op 30 december 2026.');
+ list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+ window.scrollTo(0,0);
+}
+function switchList(sources){
+ showSources=sources;
+ search.value='';
+ catalog();
+ list.scrollTo(0,0);
+}
+byId('themes').onclick=()=>switchList(false);
+byId('sources').onclick=()=>switchList(true);
+search.oninput=catalog;
+search.addEventListener('keydown',e=>{if(e.key==='Enter') list.querySelector('a')?.click()});
+list.onclick=e=>{if(e.target.closest('a')?.hash==='#'+current) render()};
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>

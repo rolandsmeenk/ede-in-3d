@@ -4,6 +4,7 @@ const { join } = require('node:path');
 const test = require('node:test');
 const { gunzipSync } = require('node:zlib');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 function load(name, imports) {
   return loadModule(readFileSync(join(__dirname, '../js/', name), 'utf8'), { imports, filename: name });
@@ -26,10 +27,9 @@ test('Lunteren church surveys replace their matching outlines and build finite b
   const field = terrainModule.decodeTerrain(heights.buffer.slice(heights.byteOffset, heights.byteOffset + heights.byteLength));
   const terrain = { terrainHeightAt: (x, z) => terrainModule.sampleTerrain(field, x, z) };
   const materials = { createFacadeSurfaceTexture: () => ({ texture: new three.DataTexture() }) };
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': { EDE_DATA: {} },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': materials,
+    './ede-facade-material.js': materials,
   });
   const coordinates = load('ede-scene-coordinates.js');
   const clocks = load('ede-clock-model.js', {

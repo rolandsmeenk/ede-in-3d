@@ -1,9 +1,11 @@
 // Ede map in local metres around Oude Kerk. © OpenStreetMap contributors (ODbL).
 import { beginStartup } from './startup-profile.js';
 import { applyHouseUnits } from './ede-house-doors.js';
+import { applyHousingProfiles } from './ede-housing-profiles.js';
 import { edeCoverage } from './ede-coverage.js';
 import { EDE_ROAD_TAGS } from './ede-road-tags.js';
 import { EDE_FUEL_FALLBACK_FOOTPRINTS } from './ede-fuel-sites.js';
+import { ZONNEOORD_POND } from './ede-fountain-sites.js';
 import { FRANKENENG_DOWNSTREAM } from './ede-water-levels.js';
 
 const mapUrl = new URL('../assets/ede-map-v1.json.gz', import.meta.url);
@@ -12,6 +14,7 @@ const yearsUrl = new URL('../assets/ede-building-years.json.gz', import.meta.url
 const northUrl = new URL('../assets/ede-north-v1.json.gz?v=20261122-municipal', import.meta.url);
 const corridorsUrl = new URL('../assets/ede-corridors-v1.json.gz', import.meta.url);
 const houseUnitsUrl = new URL('../assets/ede-residential-units.json.gz', import.meta.url);
+const housingProfilesUrl = new URL('../assets/ede-housing-profiles.json.gz', import.meta.url);
 const windowUsesUrl = new URL('../assets/ede-window-uses.json.gz', import.meta.url);
 const municipalityUrl = new URL('../assets/ede-municipality-v1.json.gz?v=20261122-municipal', import.meta.url);
 const completionUrl = new URL('../assets/ede-complete-v1.json.gz', import.meta.url);
@@ -273,6 +276,10 @@ async function loadMap() {
       if (municipality) applyMunicipalCoverage(data, municipality);
     }
   }
+  if (data.meta.north) {
+    data.water.push(ZONNEOORD_POND);
+    data.meta.counts.water = data.water.length;
+  }
   const windowUses = await readMapAsset(windowUsesUrl, true).catch(error => {
     console.warn('[Ede building uses] using OSM tags:', error);
     return null;
@@ -287,6 +294,11 @@ async function loadMap() {
       const use = uses.get(building.id);
       if (use) building.bagUse = use;
     }
+  }
+  try {
+    applyHousingProfiles(data, await readMapAsset(housingProfilesUrl, true), compactMap);
+  } catch (error) {
+    console.warn('[Ede housing] using neighbourhood defaults:', error);
   }
   // The compact renderer can place doors from the footprint without the municipality-wide address join.
   if (compactMap) return data;

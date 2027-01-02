@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { regionalTreeProfiles, estimatedTreeModel } from './ede-tree-types.js';
+import { hashPos, regionalTreeProfiles, treeModelResolver } from './ede-tree-types.js';
 import { packTreeStyle } from './tree-seasons.js';
 import { createTreeMaterial } from './tsl-materials.js';
 import { polygonBoxOverlaps } from './building-collision.js';
@@ -392,7 +392,7 @@ function coverageMips(level0, size, tiles, cutoff = 128) {
 // =====================================================================================================================
 const FAMILIES = [
   { // 0: London plane: tall clear trunk and leader with heavy ascending limbs, a broad rounded crown of big leaves
-    name: 'plane', tile: 0, crownRatio: 0.7,
+    tile: 0,
     trunk: { r: 0.3, top: 8.6, lean: 0.04, segs: 8 },
     limbs: { n: 6, y: [3.4, 7.4], tilt: [1.0, 0.36], len: [4.6, 2.8], r: 0.62, up: 0.07, out: 0, droop: 0, jitter: 0.07, segs: 6 },
     branches: { n: 4, t: [0.3, 0.98], angle: [0.55, 0.95], len: [0.62, 0.42], up: 0.06, out: 0.02, droop: 0, jitter: 0.1, segs: 4 },
@@ -401,7 +401,7 @@ const FAMILIES = [
     tints: [0x4b6a29, 0x5a7a2f, 0x3f5e25]
   },
   { // 1: Honey locust: slim trunk forking into spreading, zigzag limbs, an open layered crown of feathery fronds
-    name: 'locust', tile: 1, crownRatio: 0.75,
+    tile: 1,
     trunk: { r: 0.19, top: 5.4, lean: 0.07, segs: 7 },
     limbs: { n: 5, y: [2.6, 5.0], tilt: [1.12, 0.55], len: [4.2, 2.8], r: 0.68, up: 0.04, out: 0, droop: 0, jitter: 0.16, segs: 6 },
     branches: { n: 4, t: [0.3, 0.98], angle: [0.6, 1.05], len: [0.6, 0.42], up: 0.03, out: 0.03, droop: 0.02, jitter: 0.16, segs: 4 },
@@ -410,7 +410,7 @@ const FAMILIES = [
     tints: [0x7b8c33, 0x8d9b3d, 0x6c7f2d]
   },
   { // 2: American elm: trunk forking low into upright limbs that arch outward, a tall vase with drooping twigs
-    name: 'elm', tile: 2, crownRatio: 0.57,
+    tile: 2,
     trunk: { r: 0.28, top: 4.3, lean: 0.03, segs: 6 },
     limbs: { n: 5, y: [3.3, 4.1], tilt: [0.36, 0.22], len: [7.4, 7.0], r: 0.6, up: 0, out: 0.075, droop: 0, jitter: 0.06, segs: 7 },
     branches: { n: 5, t: [0.35, 1.0], angle: [0.5, 0.85], len: [0.44, 0.3], up: 0, out: 0.05, droop: 0.07, jitter: 0.1, segs: 4 },
@@ -419,7 +419,7 @@ const FAMILIES = [
     tints: [0x44622a, 0x53702e, 0x3a5724]
   },
   { // 3: Conifer: single slender leader with progressively shorter, nearly horizontal boughs
-    name: 'conifer', tile: 1, crownRatio: 0.38,
+    tile: 1,
     trunk: { r: 0.24, top: 11.4, tip: 0.04, lean: 0.012, segs: 10 },
     limbs: { n: 14, y: [2.45, 10.7], tilt: [1.43, 1.1], len: [1.95, 0.28], r: 0.35, up: 0.08, out: 0, droop: 0, jitter: 0.08, segs: 4 },
     branches: { n: 2, t: [0.25, 0.98], angle: [0.4, 0.68], len: [0.4, 0.27], up: 0.04, out: 0.02, droop: 0.025, jitter: 0.08, segs: 2 },
@@ -428,7 +428,7 @@ const FAMILIES = [
     tints: [0x354e33, 0x3e5739, 0x315049]
   },
   { // 4: Scots pine: clear stem with spreading, irregular branches high in the crown
-    name: 'scots-pine', tile: 1, crownRatio: 0.5,
+    tile: 1,
     trunk: { r: 0.27, top: 15.2, tip: 0.08, lean: 0.024, segs: 9 },
     limbs: { n: 7, y: [9.6, 14.7], tilt: [1.45, 0.72], len: [3.6, 1.55], r: 0.42, up: 0.14, out: 0, droop: 0.02, jitter: 0.17, segs: 5 },
     branches: { n: 3, t: [0.42, 0.98], angle: [0.43, 0.82], len: [0.49, 0.29], up: 0.13, out: 0.02, droop: 0.02, jitter: 0.13, segs: 3 },
@@ -443,14 +443,7 @@ const FAMILIES = [
 // =====================================================================================================================
 
 const SPECIES = regionalTreeProfiles(FAMILIES);
-const modelIndex = new Map(SPECIES.map(({ name }, i) => [name, i]));
-
-function regionalModel(family, x, z, height, width, woodland, group) {
-  const cell = woodland ? 80 : 45;
-  const stand = hashPos(Math.floor(x / cell), 2.4, Math.floor(z / cell));
-  const name = estimatedTreeModel(family, height, width, woodland, stand, hashPos(x, 6.7, z), group);
-  return modelIndex.get(name) ?? family;
-}
+const models = treeModelResolver(SPECIES);
 
 // Unit vector `angle` off `dir`, turned `azimuth` round it
 function deflect(dir, angle, azimuth) {
@@ -912,11 +905,6 @@ function createAutoCanopy(level = 0) {
   };
 }
 
-function hashPos(x, y, z) {
-  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-}
-
 const hasMeasuredHeight = (t) => Number.isFinite(t.height) && t.height > 0;
 
 // Placement checks run once, against nearby buildings and bridge structures.
@@ -1042,11 +1030,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
   sites.forEach((t) => {
-    const family = Math.min(FAMILIES.length - 1, Math.max(0, t.species || 0));
-    const named = regional && !t.priority ? modelIndex.get(t.model) : undefined;
-    const estimate = regional && !t.priority && (t.generatedWoodland || hasMeasuredHeight(t));
-    const predicted = regional && !t.priority ? modelIndex.get(t.aiModel) : undefined;
-    const sp = named ?? predicted ?? (estimate ? regionalModel(family, t.x, t.z, t.height, t.crownWidth, t.generatedWoodland, t.recordedGroup) : family);
+    const { sp, named, predicted, seasonProfile } = models.site(t, regional);
     const profile = SPECIES[sp];
     const r1 = hashPos(t.x, 1.3, t.z);
     const r2 = hashPos(t.z, 7.1, t.x);
@@ -1083,8 +1067,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
     if (named !== undefined) stats.namedStems++;
     else if (predicted !== undefined) stats.predictedStems++;
     const style = profile.style;
-    const seasonGroup = t.recordedGroup ?? (estimate || named !== undefined ? profile.season : t.seasonGroup);
-    data.set([tint.r, tint.g, tint.b, season ? packTreeStyle(style, r2, seasonGroup) : style + r2 * 0.999], i * 4);
+    data.set([tint.r, tint.g, tint.b, season ? packTreeStyle(style, r2, seasonProfile) : style + r2 * 0.999], i * 4);
     keep[i] = hashPos(t.x, 11.1, t.z);
     priority[i] = Number(Boolean(t.priority));
     if (generated) generated[i] = Number(Boolean(t.generatedWoodland));
@@ -1669,7 +1652,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
       (x, y, z, height, width, family, distance, model) => {
         if (distance > 120 && canopyCovers?.(x, z)) return;
         const level = distance < 32 * profile.reach ? 0 : distance < 105 * profile.reach ? 1 : 2;
-        const sp = regional ? modelIndex.get(model) ?? regionalModel(family, x, z, height, width, true) : family;
+        const sp = regional ? models.lidar(family, x, z, height, width, model) : family;
         const mi = meshIndex[sp];
         const type = (level === 0 ? mi.l0 : level === 1 ? mi.l1 : mi.l2)[0];
         let mesh = lidarBatches.get(type);
@@ -1695,7 +1678,7 @@ function createTreeField(_scene, sites, colliders = [], { quality = 'legacy', se
         attr[offset] = tint.r;
         attr[offset + 1] = tint.g;
         attr[offset + 2] = tint.b;
-        attr[offset + 3] = season ? packTreeStyle(style, random, SPECIES[sp].season) : style + random * 0.999;
+        attr[offset + 3] = season ? packTreeStyle(style, random, SPECIES[sp].seasonProfile) : style + random * 0.999;
         return true;
       });
     for (const [type, mesh] of lidarBatches) {

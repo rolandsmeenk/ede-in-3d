@@ -1,5 +1,7 @@
 # Map, assets and data
 
+[Bronnengids per onderwerp en per bron](bronnen.html) · [Bomen en boomsoortherkenning](bomen.md)
+
 Run the rebuild commands from the repository root. [Map and terrain](#refresh-the-ede-map) · [Roads and markings](#refresh-road-materials-and-lanes) · [Buildings and landmarks](#landmarks) · [License and data](#license-and-data)
 
 ## Data sources at a glance
@@ -448,6 +450,21 @@ Review is needed for 291 sign matches and 105 partial crossing matches. The asse
 
 The review covered the C3 sign on Notaris Fischerstraat, the raised zebra on Klinkenbergerweg, both carriageways at the signal-controlled refuge on Kastelenlaan, and the 4.2 m clearance sign at Keesomtunnel. In a headless Chromium WebGPU run, the layer added about 8–40 draw calls in the tested views. Median frame times generally stayed in the same 16.7 or 33.3 ms refresh interval. The final sign and supplementary-text atlases used 17.9 MiB of texture memory and building the layer took 209 ms.
 
+## Refresh the BGT stairs
+
+The 30 December 2026 [PDOK BGT](https://api.pdok.nl/kadaster/bgt/ogc/v1/collections) snapshot contains 291 active `wegdeel` polygons with `functie=voetpad op trap`. Of these, 245 intersect Ede and 46 lie in the 500 m border. The same query area yielded no additional `gebouwinstallatie` objects with `plus_type=toegangstrap`. The compact map loads only the flights within the town grid.
+
+`tools/build-ede-stairs.py` samples the 0.5 m AHN ground raster for 285 ground-level flights and the surface raster for six raised flights. It fits the direction to the footprint axes, estimates the rise from the two ends and cuts the actual polygons into 2,071 tread bands. The BGT has no per-tread survey. Counts use a nominal 15.5 cm rise and a minimum 23.5 cm run. The asset flags 76 low-confidence rises with `-estimated`, including all three at the Raadhuis. The `-nearby` flag records use of neighbouring returns, with the search distance in `radius`.
+
+The bake matches the steps with `assets/ede-bgt.json` and trims four walls at stair entrances. The renderer fits the end heights to paths, tunnel floors, bridge decks and platforms. Steep approaches use local AHN samples at 1.5 m spacing in town and 0.625 m on the outer grid. Each tread shares its geometry with the walking surface. Ground flights cut through paving and terrain, while raised flights leave the level below intact. Use `?perf=1&stairs=off` to compare with the original scene.
+
+Rebuild `assets/ede-stairs.json.gz` with a writable cache outside the repository. Preserve the cache for exact reproduction because the AHN service supplies the current raster.
+
+```sh
+uv run --python 3.12 --with pyproj==3.8.0 --with 'shapely>=2.1' --with rasterio python tools/build-ede-stairs.py /tmp/ede-stairs --date 2026-12-30
+node --test tests/ede-stairs.test.cjs
+```
+
 ## Refresh BGT street detail and 1GIS motorway infrastructure
 
 The town-wide BGT bake fits vegetation, boundaries, street furniture, roadside barriers, drains and banks to the existing scene. It checks mapped gates, paths, driveways, boarding corridors, existing trees and civil structures. The land-cover mask distinguishes woodland, heath, grass, planting beds and courtyards and combines their materials with the existing aerial tint. The shoreline bake reconciles compatible BGT and OSM water polygons and cuts out ground-level park and square overlaps offline. The map, world and movement use those same outlines. Both bakes use the current Oude Kerk frame and 12 m AHN runtime grid. [PDOK BGT collections](https://api.pdok.nl/lv/bgt/ogc/v1/collections?f=html) · [BGT source notes](../tools/data/ede-bgt-detail.sources.md) · [Shoreline audit](../tools/data/ede-shorelines.md)
@@ -687,9 +704,13 @@ uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.1.2 --with numpy \
 
 ### Tree shapes and street clearance
 
+[Seasonal behaviour and examples](bomen.md#seizoenen) cover the shared rules for registered trees, predicted species, generated woodland and AHN6. Rebuild the 10 m canopy season grid after updating these inputs, forest coverage or the model profiles. Run `node tools/build-ede-tree-seasons.mjs --check` to compare with the shipped grid.
+
 Ede uses 29 procedural tree profiles. Nearby models vary trunk taper, branching, crown spread, droop, foliage and seasonal behaviour. Five shared silhouettes limit distant drawing costs. Measured height and crown width take precedence at every distance. The four bark styles and original EDT family codes remain compatible.
 
-The 29 December 2026 build matched 13,755 existing stems to named records from [Gemeente Ede, monumentale-bomen](https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&request=GetCapabilities) and [Provincie Gelderland, roadside trees](https://geoportaal.gelderland.nl/gisserver/rest/services/Overig/Mobiliteit/MapServer/673). Matching uses mutual nearest neighbours in RD New with a 30 cm ambiguity margin. Within an existing source the maximum distance is 2.5 m for municipal trees and 2 m for provincial trees. Other matches require a distance of at most 75 cm. Conflicting models are withheld. Many species share a genus-level model. For the remaining trees, including streamed AHN6 crowns, shape is an estimate based on available family, dimensions, stand and seasonal group. The AHN measurements do not identify species.
+The [29 December 2026 baseline](../tools/data/ede-tree-types-base.json.gz) matched 13,755 existing stems to named records from [Gemeente Ede, monumentale-bomen](https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&request=GetCapabilities) and [Provincie Gelderland, roadside trees](https://geoportaal.gelderland.nl/gisserver/rest/services/Overig/Mobiliteit/MapServer/673). Matching uses mutual nearest neighbours in RD New with a 30 cm ambiguity margin. Within an existing source the maximum distance is 2.5 m for municipal trees and 2 m for provincial trees. Other matches require a distance of at most 75 cm. Conflicting models are withheld. Many species share a genus-level model. For the remaining trees, including streamed AHN6 crowns, shape is an estimate based on available family, dimensions, stand and seasonal group. The AHN measurements do not identify species.
+
+The 30 December 2026 [GeoVisia import](../tools/ede_geovisia.py) uses 91,277 unique [municipal points](https://geo.ede.nl/?@OpenData) in GM0228 from 105 tiles. It matched 83,413 stems within 75 cm and kept earlier groups at 74 disputed positions. A [replay of MOR assignments](../tools/ede_tree_mor.py) recovered 4,773 links among 4,860 candidates. Eleven reviewed BGT stems were appended with AHN crown measurements. All 127,213 original rows retained their IDs. The 68,600 initial groups, 4,046 recovered groups and 11 additions bring the total to 86,412. The viewer shows names, planting years and diameter classes when available. [Matching rules, counts and reuse notes](bomen.md)
 
 The street correction bake compares ground-level stems, poles and oriented furniture footprints with BGT traffic polygons and uncovered OSM road and cycleway segments. It tries short shifts within 2 m and reserves at least 12 cm beyond the footprint at a new position. Buildings, water, railways, walking routes, parking, access surfaces and other inventory objects constrain the search. If no candidate fits, the display omits that object. The source inventories stay intact. Surveyed stems, fitted or surveyed lamps, traffic controls and explicit manual corrections retain priority. A separate check removes only isolated inferred hedge segments shorter than 1.5 m, including checks across tile boundaries.
 
@@ -702,6 +723,7 @@ mkdir -p /tmp/ede-tree-sources
 curl -fL 'https://geo.ede.nl/geoserver/Ede/wfs?service=WFS&request=GetFeature&version=2.0.0&typeNames=Ede:monumentale-bomen&outputFormat=application%2Fjson&srsName=EPSG%3A4326' -o /tmp/ede-tree-sources/monumental.geojson
 uv run --with pyproj==3.8.0 --with shapely==2.2.0 python -B tools/fetch-ede-trees.py /tmp/ede-tree-sources --date 2026-12-29 --expansion-only --playable
 uv run --with pyproj==3.8.0 --with shapely==2.2.0 --with scipy==1.18.1 python -B tools/ede_tree_types.py /tmp/ede-tree-sources/monumental.geojson /tmp/ede-tree-sources/gelderland-2026-12-29.geojson
+# Rebuild the GeoVisia overlay from this updated baseline using the next section.
 uv run --with pyproj==3.8.0 --with shapely==2.2.0 python -B tools/ede_street_clearance.py
 uv run --with pyproj==3.8.0 --with shapely==2.2.0 --with scipy==1.18.1 python -B tests/test_ede_street_clearance.py
 node --test tests/ede-street-clearance.test.cjs tests/trees.test.cjs
@@ -713,9 +735,9 @@ Open **Map → Bomen** and click a dot. **Voorbeeld Ede** selects a registered o
 
 ![Selecting a tree in the Ede atlas](../assets/screenshots/ede-tree-ai.jpg)
 
-The [validation report](../assets/ede-tree-ai/report.json) covers 1,449,452 source records, including 127,213 inventory stems, 498 northern records, 11,344 northern crown samples and 1,310,397 AHN6 crowns. Ten additional records coincide with other positions. The output preserves each source row. Detection counts can differ from the actual number of living trees.
+The [validation report](../assets/ede-tree-ai/report.json) covers 1,449,463 source records, including 127,224 inventory stems, 498 northern records, 11,344 northern crown samples and 1,310,397 AHN6 crowns. Ten additional records coincide with other positions. The output preserves each source row. Detection counts can differ from the actual number of living trees.
 
-**Inputs.** Training uses the 13,755 matches to named municipal and provincial records in `ede-tree-types.json.gz`. The 24 labels range from species to broader groups such as oak and maple. Feature extraction measures the same 80 inputs at every position. It samples two 2025 colour-infrared orthophotos at 50 cm per pixel, in a 2 m inner disc and an outer ring to 5 m. Channel means, variation, texture and seasonal differences are image statistics. The JPEG colours cannot supply calibrated reflectance. Local AHN surface minus terrain measurements on a 2 m grid describe the centre, slope and extent of each crown out to 8 m. Inventory-specific dimensions, species codes, coordinates and neighbouring labels are excluded from the classifier.
+**Inputs.** Of 86,412 stems with groups in `ede-tree-types.json.gz`, 65,151 qualify for training and calibration after checking crown evidence, imagery, register conflicts and known planting years before 2025. Unknown years are allowed. The 28 labels range from species to broader groups such as oak and maple. The same 80 raw measurements plus 30 relative colour, seasonal and crown-shape features are used at every location. New MOR labels require usable imagery at both point positions. It samples two 2025 colour-infrared orthophotos at 50 cm per pixel, in a 2 m inner disc and an outer ring to 5 m. Channel means, variation, texture and seasonal differences are image statistics. The JPEG colours cannot supply calibrated reflectance. Local AHN surface minus terrain measurements on a 2 m grid describe the centre, slope and extent of each crown out to 8 m. Inventory-specific dimensions, species codes, coordinates and neighbouring labels are excluded from the classifier.
 
 - [PDOK aerial imagery, 2025](https://www.pdok.nl/-/luchtfoto-2025-nu-beschikbaar-bij-pdok) · © Beeldmateriaal Nederland, CC BY 4.0. The CIR WMS layers are `2025_orthoHRIR` (early spring) and `2025_ortho25IR` (late spring and summer).
 - [PDOK AHN WCS](https://service.pdok.nl/rws/ahn/wcs/v1_0?service=WCS&request=GetCapabilities) · © AHN. The model uses `dtm_05m` and `dsm_05m` at 0.25 scale. The individual tree locations use the separate AHN6 method below.
@@ -725,45 +747,50 @@ The [validation report](../assets/ede-tree-ai/report.json) covers 1,449,452 sour
 
 | Register | Source rows | Matched label, year and spacing | Passed image and height checks | Used |
 | --- | ---: | ---: | ---: | ---: |
-| [Gemeente Arnhem, Bomenkaart](https://www.arcgis.com/home/item.html?id=4d988cd7848049d3a574fcbd477985be) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 46,778 | 37,683 | 20,909 | 13,462 |
-| [Gemeente Utrecht, park and street trees](https://open.utrecht.nl/dataset/bomen/24462069-4993-4106-9e69-a52d5e56baac) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 136,889 | 96,692 | 45,766 | 18,176 |
-| [Gemeente Utrecht, bosplantsoen](https://services-eu1.arcgis.com/SMnoOtmU2UWf0vRp/arcgis/rest/services/bomenkaart_2026/FeatureServer/1) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 25,505 | 13,524 | 11,084 | 3,736 |
+| [Gemeente Arnhem, Bomenkaart](https://www.arcgis.com/home/item.html?id=4d988cd7848049d3a574fcbd477985be) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 46,778 | 38,446 | 21,162 | 13,704 |
+| [Gemeente Utrecht, park and street trees](https://open.utrecht.nl/dataset/bomen/24462069-4993-4106-9e69-a52d5e56baac) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 136,889 | 98,498 | 46,364 | 18,653 |
+| [Gemeente Utrecht, bosplantsoen](https://services-eu1.arcgis.com/SMnoOtmU2UWf0vRp/arcgis/rest/services/bomenkaart_2026/FeatureServer/1) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 25,505 | 13,607 | 11,133 | 3,810 |
 
-The importer maps Latin names to the same 24 groups and accepts recorded planting years from 1500 through 2024. It excludes stems with another register point within 4 m, including duplicate or unknown records across layers. The same PDOK sampling code checks height, vegetation, crown density, spring imagery and AHN coverage. The checks are proxies for a living crown at the stem. They cannot rule out every replacement or neighbouring tree. The seeded sample keeps up to three examples per group per 100 m square and 2,000 per group per city. The closest selected point is 1,222 m from an Ede reference. The report stores register hashes and per-layer counts. Keep the cached snapshots and [checksums of the 418 extra photos and 138 rasters](../tools/data/ede-tree-ai-external.sha256) for reproduction.
+The importer maps Latin names to the same 28 groups and accepts recorded planting years from 1500 through 2024. It excludes stems with another register point within 4 m, including duplicate or unknown records across layers. The same PDOK sampling code checks height, vegetation, crown density, spring imagery and AHN coverage. The checks are proxies for a living crown at the stem. They cannot rule out every replacement or neighbouring tree. The seeded sample keeps up to three examples per group per 100 m square and 2,000 per group per city. The closest selected point is 1,222 m from an Ede reference. The report stores register hashes and per-layer counts. Keep the cached snapshots and [checksums of the 418 extra photos and 138 rasters](../tools/data/ede-tree-ai-external.sha256) for reproduction.
 
-**Validation.** Each balanced Extra Trees classifier has 160 trees. One learns from Ede, the other from Ede plus 35,374 external trees. The combined model averages their probabilities after aligning class IDs. All variants use identical Ede splits. Five outer folds keep 1 km blocks together and exclude training stems within 25 m of test points. Each fold fits separate logistic calibrators on three inner spatial folds using the winning class, its vote and the margin over the runner-up. Only Ede records enter calibration or evaluation.
+**Validation.** Each balanced Extra Trees classifier has 160 trees. One learns from Ede, the other from Ede plus 36,167 external trees. The combined model averages their probabilities after aligning class IDs. All variants use identical Ede splits. Five outer folds keep 1 km blocks together and exclude training stems within 25 m of test points. Each fold fits separate logistic calibrators on three inner spatial folds using the winning class, its vote and the margin over the runner-up. Only Ede records enter calibration or evaluation.
 
-| Model | Correct out of 13,755 | Mean recall across groups | Score ≥ 75 | Precision at ≥ 75 |
+| Model | Correct out of 86,412 | Mean recall across groups | Score ≥ 75 | Precision at ≥ 75 |
 | --- | ---: | ---: | ---: | ---: |
-| Ede | 9,301 (67.62%) | 15.62% | 6,084 | 88.31% |
-| Pooled training | 8,906 (64.75%) | 18.15% | 6,268 | 87.56% |
-| Combined, used in viewer | 9,371 (68.13%) | 16.92% | 6,300 | 88.25% |
+| Ede | 39,733 (45.98%) | 19.18% | 15,178 | 85.75% |
+| Pooled training | 38,917 (45.04%) | 20.08% | 15,236 | 84.67% |
+| Combined, used in viewer | 40,241 (46.57%) | 20.03% | 15,549 | 85.31% |
 
-The combined model improved overall accuracy in each of the five folds. Pooling alone gave higher mean recall but reduced overall accuracy. These figures compare methods on the same spatial folds. There is no separate final test set. Mature avenue and monumental trees dominate the Ede sample. Estimates for rare species and dense woodland remain uncertain.
+These figures include all registered groups, even where crown evidence is weak. Across 65,151 eligible references the full GeoVisia training set raises combined accuracy from 51.35% to 55.15% and macro recall from 14.02% to 21.56% on identical folds. On the 12,643 earlier eligible references accuracy falls from 69.61% to 69.06%. Holding the feature set fixed at 110 and withholding only the extra 2,464 MOR and 11 new tree examples yields 35,831 correct versus 35,932 with them. The 80-feature run scored 35,881 versus 35,843. Feature selection used these same folds. There is no separate final test. Estimates for rare species and dense woodland remain uncertain.
 
-Low vegetation evidence, sparse class support or missing elevation data cap scores at 49. High scores require at least 25 high-scoring calibration examples for that label with at least 75% correct. Other labels are capped at 69. Registered stems keep the independent score from their own fold, including 13 high-scoring red oak suggestions (9 correct). Only oak and beech passed the final eligibility check for automatic use.
+Low vegetation evidence, sparse class support or missing elevation data cap scores at 49. High scores require at least 25 high-scoring calibration examples for that label with at least 75% correct. Other labels are capped at 69. Registered stems keep the independent score from their own fold. Automatic use also requires the same minimum support and accuracy on held-out blocks. Oak, beech, red oak and Scots pine passed both checks.
 
-**Use in 3D.** 87,134 unlabelled records reached 75, including 55,423 oak and 31,711 beech proposals. Known tree types, manual placements and mapped conifer stands retain priority. Other low-scoring trees keep the previous procedural appearance. The viewer reads precomputed results without a Python backend. In the console, `window.__slopwaw.treeAI.inventory.at(115.6, -25)` returns a proposal by original scene coordinates.
+**Use in 3D.** 337,350 records without a registered group reached 75, including 33,108 oak, 13,017 beech, 178 red oak and 291,047 Scots pine proposals. The latter two groups had only 36/48 and 216/282 correct at this threshold. These totals count candidate predictions before scene filters. Registered names without matching 3D profiles, known tree types, manual placements and mapped conifer stands retain priority. Other low-scoring trees keep the previous procedural appearance. The viewer reads precomputed results without a Python backend. In the console, `window.__slopwaw.treeAI.inventory.at(115.6, -25)` returns a proposal by original scene coordinates.
 
-**Rebuild.** Run the following from the repository root after refreshing the Ede sources. The first two commands fetch missing inputs. Omit `--download` for offline use. The cache holds rasters, matrices, external snapshots and the trained model. Its `forest` and `regionalForest` entries are the two classifiers. Pass both through `proposals` and use the combined votes with the stored calibration. Only load trusted model files.
+**Rebuild.** Run the following from the repository root after refreshing the Ede sources. The first three scripts fetch missing inputs. Use a fresh dated GeoVisia directory for a new snapshot. Omit `--download` for offline use. The cache holds rasters, matrices, external snapshots and the trained model. Its `forest` and `regionalForest` entries are the two classifiers. First use `crown_features(x, rawColumns)` and check its result against the saved `columns`. Pass both classifiers through `proposals` and use the combined votes with the stored calibration. Only load trusted model files.
+
+The default build uses frozen [MOR decisions](../tools/data/ede-mor-links.json.gz) and [reviewed placements](../tools/data/ede-geovisia-placements.json). It stops if the inventory or GeoVisia snapshot differs. For a full replay, retain `mor-compare-2026-12-30.geojson` from the [review](bomen.md#onderzoek-herhalen) and `mor-replay/pdok.geojson` from `tools/fetch-ede-trees.py "$EDE_TREE_CACHE/mor-replay" --date 2026-11-18 --playable`. Run `tools/ede_tree_mor.py "$EDE_TREE_CACHE"` before the GeoVisia import. Recheck placements and links before substituting new snapshots. The order of the later rebuild steps matters because the image matrix and predictions depend on the appended rows.
 
 ```sh
-export EDE_TREE_CACHE=/tmp/ede-botany-2025
+export EDE_TREE_CACHE="$HOME/.cache/ede-in-3d/botany-2025"
 run_ede_tree_python() {
   uv run --python 3.12 --with pyproj==3.8.0 --with shapely==2.2.0 --with numpy==2.6.0 \
     --with scipy==1.18.1 --with scikit-learn==1.10.0 --with pillow==13.0.0 python -B "$@"
 }
+run_ede_tree_python tools/ede_geovisia.py "$EDE_TREE_CACHE/geovisia-2026-12-30" --download
 run_ede_tree_python tools/ede_tree_photos.py "$EDE_TREE_CACHE" --download
 run_ede_tree_python tools/ede_tree_registers.py "$EDE_TREE_CACHE" --download
 run_ede_tree_python tools/ede_tree_ai.py "$EDE_TREE_CACHE" --external
+node tools/build-ede-tree-seasons.mjs
 mkdir -p exports
 cp "$EDE_TREE_CACHE/ede-species.joblib" exports/ede-species.joblib
 run_ede_tree_python tools/export-ede-tree-ai.py exports/ede-boomsoorten.zip
+run_ede_tree_python tests/test_ede_geovisia.py
 run_ede_tree_python tests/test_ede_tree_ai.py
 node --test tests/ede-tree-ai.test.cjs tests/ede-lidar-trees.test.cjs tests/trees.test.cjs
 ```
 
-The two gzip assets under `assets/ede-tree-ai/` start with `ETA1`, a little-endian uint32 JSON length and the UTF-8 header. Inventory rows store signed int32 X and Z in decimetres and two bytes for label index and score. AHN6 rows use only those two bytes, ordered by the tile list. Tile length and CRC32 must match the source ELT1 tile before the viewer uses its predictions. For a GIS export, load the zipped CSV using `rd_x` and `rd_y` in EPSG:28992. The ZIP also includes the validation report.
+The two gzip assets under `assets/ede-tree-ai/` start with `ETA1`, a little-endian uint32 JSON length and the UTF-8 header. Inventory rows store signed int32 X and Z in decimetres and two bytes for label index and score. AHN6 rows use only those two bytes, ordered by the tile list. Tile length and CRC32 must match the source ELT1 tile before the viewer uses its predictions. For a GIS export, load the zipped CSV using `rd_x` and `rd_y` in EPSG:28992. The ZIP also includes the validation report and a row-level MOR audit.
 
 ### Individual trees from AHN6
 
@@ -941,7 +968,7 @@ The 500 m playable border has measured BGT paving, ground cover, water, structur
 | OpenStreetMap | 85,395 interior building footprints, 23,250 road and path ways across the playable area, 314 signal locations and 396 sports pitches, courts and tracks |
 | PDOK BGT paving | 27,804 outer municipal surfaces and 9,725 additional surfaces in the playable border |
 | PDOK BGT structures and lighting | 1,651 structure placements and 22,902 lamps, including 299 structures and 1,689 lamps in the border strip |
-| BGT, Ede and Gelderland trees | 127,213 imported trees, including 23,082 beyond the former map rectangle |
+| BGT, Ede and Gelderland trees | 127,224 trees, including 11 reviewed GeoVisia additions |
 | Signal hardware and WKD speeds | 249 signal heads and 13,404 directed speed profiles, including 707 timed limits |
 | Rijkswaterstaat 1GIS | 4,269 motorway markings, barriers, gantries and hectometre markers |
 | Parking | 26,543 spaces, 2,191 areas and 349 aisle ways |

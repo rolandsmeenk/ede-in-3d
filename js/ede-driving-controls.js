@@ -57,8 +57,9 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
   }
   for (const zebra of zebras) {
     const track = reviewed.get(zebra.id);
-    if (track && !zebra.layer && !zebra.bridge && !zebra.tunnel && track.crossing.wayIds.includes(zebra.wayId) &&
-        !zebra.edges.some(e => e.way === zebra.wayId && e.modes & MOTOR && !e.layer && e.confidence >= 0.85)) {
+    // Even a high-confidence reference can point to an obsolete edge
+    // after a roundabout split. Prefer the actual edge match below.
+    if (track && !zebra.layer && !zebra.bridge && !zebra.tunnel && track.crossing.wayIds.includes(zebra.wayId)) {
       add(projections, zebra.wayId, zebra);
     }
     if (!completeZebra(zebra)) continue;
@@ -125,8 +126,11 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
       if (crossings.some(c => c.id === zebra.id)) continue;
       const dx = zebra.x - edge.sx, dz = zebra.z - edge.sz;
       const s = dx * edge.dx + dz * edge.dz;
-      if (s + start < 0 || s + start > edge.span || Math.abs(dx * edge.dz - dz * edge.dx) > 2 ||
+      if (s + start < 0 || s + start > edge.span ||
           Math.abs(edge.dx * zebra.tangent[0] + edge.dz * zebra.tangent[1]) < 0.9) continue;
+      // Some wide stripes span an offset one-way carriageway.
+      if (Math.abs(dx * edge.dz - dz * edge.dx) > 2 && !(zebra.ends?.length === 2 &&
+          distanceToLine(edge.sx + s * edge.dx, edge.sz + s * edge.dz, zebra.ends) < 0.5)) continue;
       const modes = edge.modes & MOTOR & (zebra.affectedModes ?? MOTOR);
       if (!modes) continue;
       crossings.push({ id: zebra.id, from: s - zebra.length / 2, to: s + zebra.length / 2, modes });
@@ -278,9 +282,9 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
   const boundYieldSigns = [...handledSigns].filter(id => !signedStops.has(id)).length;
   const zebraIntents = new Set();
   if (tracks.length) {
-    // A roundabout approach can have a new edge key after its junction was
-    // split. Recover a stale reference only on the same uniquely identified
-    // ground-level road through the surveyed crossing (Proosdijerveldweg).
+    // Preserving a roundabout changes the endpoints of its approaches.
+    // Recover a stale key only for one ground-level segment through the
+    // surveyed zebra, including its reverse if the road is two-way.
     for (const track of tracks) for (const id of track.crossing?.featureIds ?? EMPTY) {
       if (boundZebras.has(id)) continue;
       const zebra = features.byId?.(id);
@@ -296,11 +300,15 @@ export function createEdeDrivingControls(features, network, evidence = EDE_DRIVI
         const modes = ref?.modes & edge.modes & MOTOR;
         if (modes) matches.push({ edge, s, modes });
       }
-      if (matches.length !== 1) continue;
-      const [{ edge, s, modes }] = matches;
-      if (!roads.has(edge)) roads.set(edge, { bumps: [], crossings: [] });
-      roads.get(edge).crossings.push({ id, from: s - zebra.length / 2, to: s + zebra.length / 2, modes });
-      boundZebras.add(id);
+      if (matches.length === 2) {
+        const [a, b] = matches.map(m => m.edge);
+        if (a.wayId !== b.wayId || a.from !== b.to || a.to !== b.from) continue;
+      } else if (matches.length !== 1) continue;
+      for (const { edge, s, modes } of matches) {
+        if (!roads.has(edge)) roads.set(edge, { bumps: [], crossings: [] });
+        roads.get(edge).crossings.push({ id, from: s - zebra.length / 2, to: s + zebra.length / 2, modes });
+        boundZebras.add(id);
+      }
     }
     for (const track of tracks) {
       for (const id of pathCrossings(track, 1)) zebraIntents.add(id);

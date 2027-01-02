@@ -4,7 +4,9 @@ import { containsPlayablePoint, constrainToPlayableArea, playableBoundary, playa
 import { GEO } from './nyc-geodata.js';
 import { projectLonLatInto, unprojectScene } from './ede-scene-coordinates.js';
 import { FOOT } from './road-access.js?v=20261122-startup';
+import { fountainSites, FRANKENENG_SITE } from './ede-fountain-sites.js';
 import { EDE_WHITE_BIKE_SITES } from './ede-white-bike-sites.js';
+import { EDE_SHOPS } from './ede-shops.js';
 
 // Ede spatial adapter for mrdoob/slop-newyork's engine, via an irregular-city data path.
 // Legacy export names are retained as API aliases; all visible geography is Ede.
@@ -169,6 +171,13 @@ function blockAt(x, z, includeSidewalk = true) {
   }
   return includeSidewalk ? sidewalkAt(x,z) : null;
 }
+// A mixed BAG use can also mean housing above offices. Only promote a
+// ground floor to a shop display when the shop point is in the footprint.
+for (const [, x, z, kind] of EDE_SHOPS) {
+  if (kind !== 'shop' && kind !== 'pharmacy') continue;
+  const block = blockAt(x, z, false);
+  if (block && !block.park && !block.sidewalk) block.source.hasShop = true;
+}
 const SIDEWALKS = new Map();
 function sidewalkAt(x, z) {
   if (waterAt(x, z) && !roadCrossesWater(x, z)) return null;
@@ -325,6 +334,8 @@ const NYC_LANDMARKS=[
 })) : []).concat(EDE_MODELED_LANDMARKS.map(site => ({
  ...site, short: site.name,
  ...unprojectScene(AFF, site.x, site.z),
+}))).concat([...fountainSites(EDE_DATA.meta), FRANKENENG_SITE].map(site => ({
+ ...site, short: site.name, mapScenic: true, ...unprojectScene(AFF, site.x, site.z),
 }))).concat(EDE_DATA.meta.fullMunicipality ? EDE_WHITE_BIKE_SITES.map(({ rows, ...site }) => ({
  ...site, short: site.name, district: 'Hoge Veluwe', mapScenic: true, focusHeight: 0.65,
  ...unprojectScene(AFF, site.x, site.z),

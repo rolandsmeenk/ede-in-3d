@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { createFlockMesh, createFlyingAnimal, createMammal } from './ede-wildlife-models.js';
 import { createLocalAnimal } from './ede-wildlife-local.js';
+import { loadWildlifeRig, disposeWildlifeAnimal } from './ede-wildlife-rigs.js';
 import { findWildlifeSite, wildlifeActivity, wildlifeHash, WILDLIFE_GUIDE } from './ede-wildlife-activity.js';
 import { EDE_FLOCK_ROUTES, sampleFlock } from './ede-wildlife-routes.js';
 
@@ -30,9 +31,11 @@ function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
     z = site.z + Math.cos(angle) * 64;
     y = 61 + 9 * Math.sin(angle * 2);
     yaw = angle + Math.PI / 2;
-    roll = .18;
+    roll = -.17 - .042 * Math.sin(age * .8);
     pitch = -.26 * Math.cos(angle * 2);
-    lift = .09 + Math.sin(age * TAU * 4.2) * .46 * Math.max(0, Math.sin(age * 1.4)) ** 3;
+    const effort = Math.max(0, Math.sin(age * 1.4)) ** 3;
+    lift = .09 + Math.sin(age * TAU * 4.2) * .46 * effort;
+    model.rig?.fly(age);
   } else if (kind === 'skylark') {
     const cycle = (age + 5) % 48;
     const angle = age * .55;
@@ -41,9 +44,10 @@ function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
     z = site.z + Math.cos(angle) * radius;
     y = 1.5 + 27 * Math.sin(Math.PI * cycle / 48) ** 1.25;
     yaw = angle + Math.PI / 2;
-    roll = .21;
+    roll = -.23 - .055 * Math.sin(age * 1.8);
     pitch = -.21 * Math.cos(Math.PI * cycle / 48);
     lift = Math.sin(age * TAU * 9) * .76;
+    model.rig?.fly(age);
   } else if (kind === 'nightjar') {
     const cycle = age % 33;
     const t = Math.min(1, Math.max(0, (cycle - 12) / 9));
@@ -52,10 +56,13 @@ function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
     x = site.x + 14 * Math.sin(angle) * swing;
     z = site.z + 11 * (1 - Math.cos(angle)) * swing;
     y = .15 + 7.7 * swing + Math.sin(age * 3.1) * .24 * swing;
-    yaw = angle + Math.PI / 2;
-    roll = .22 * swing;
+    // Face the tangent of the changing-radius circuit even on the way home.
+    yaw = Math.PI / 2 - Math.atan2(33 * Math.sin(angle), 14 * (1 + 3 * Math.cos(angle)));
+    roll = .34 * swing;
     pitch = -.17 * Math.cos(t * Math.PI) * swing;
     lift = swing > .02 ? Math.sin(age * TAU * 6) * .58 : 1.26;
+    const spread = THREE.MathUtils.smoothstep(swing, .01, .13);
+    model.rig?.fly(age, spread);
   } else {
     const offsetAge = age + index * 2.7;
     const radius = 1.22 + index * 1.15;
@@ -72,12 +79,14 @@ function fly(kind, model, site, age, index, terrainHeightAt, butterflyAllowed) {
     yaw = local * 1.65 + Math.PI / 2;
     roll = Math.cos(age * 3.1) * .19 * airborne;
     pitch = .15;
-    lift = airborne > .01 ? .42 + Math.sin(age * TAU * (index ? 11 : 9.2)) * .84 : 1.35;
+    const beats = age * (index ? 11 : 9.2);
+    lift = airborne > .01 ? .42 + Math.sin(beats * TAU) * .84 : 1.35;
+    model.rig?.sample(airborne > .01 ? beats : .25);
   }
   const ground = kind === 'peregrine' ? terrainHeightAt(site.x, site.z) : terrainHeightAt(x, z);
   model.group.position.set(x, ground + y, z);
   model.group.rotation.set(pitch, yaw, roll, 'YXZ');
-  model.flap(lift);
+  if (!model.rig) model.flap(lift);
   model.group.updateMatrixWorld(true);
 }
 
@@ -182,16 +191,10 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt, pondLevels)
           const cycle = (slot.age - wait) % (78 + wildlifeHash(activity.seed + 47) * 32);
           if (cycle < 0 || cycle > 18) continue;
           if (slot.species !== activity.mammal) {
-            const old = slot.animals?.[0].group;
-            if (old) {
-              root.remove(old);
-              old.traverse(mesh => {
-                mesh.geometry?.dispose();
-                mesh.material?.dispose();
-              });
-            }
+            if (slot.animals) disposeWildlifeAnimal(slot.animals[0]);
             slot.species = activity.mammal;
             const animal = createMammal(slot.species);
+            loadWildlifeRig(animal, slot.species);
             animal.group.name = WILDLIFE_GUIDE[slot.species].name;
             animal.target = { species: slot.species, position: new THREE.Vector3() };
             slot.animals = [animal];
@@ -203,9 +206,14 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt, pondLevels)
           const wx = x + dx * progress, wz = z + dz * progress;
           if (slot.species === 'wolf' && near(camera, wx, wz, 100)) continue;
           animal.group.visible = true;
-          animal.group.position.set(wx, terrainHeightAt(wx, wz) + .024 * Math.sin(cycle * 12), wz);
+          animal.group.position.set(wx, terrainHeightAt(wx, wz), wz);
           animal.group.rotation.y = heading;
-          animal.walk(cycle, activity.antlers);
+          if (animal.rig) {
+            animal.rig.walk(progress * Math.hypot(dx, dz), 0, activity.antlers);
+          } else {
+            animal.walk(cycle, activity.antlers);
+          }
+          animal.rig?.ground?.(terrainHeightAt);
           animal.group.updateMatrixWorld(true);
           animal.target.position.copy(animal.group.position);
           animal.target.position.y += slot.species === 'red-deer' ? 1.1 : .65;
@@ -213,10 +221,11 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt, pondLevels)
         } else {
           const local = WILDLIFE_GUIDE[kind].site;
           if (!slot.animals) {
-            const count = kind === 'butterfly' || kind === 'gadwall' ? 2 : 1;
+            const count = local?.count ?? (kind === 'butterfly' || kind === 'gadwall' ? 2 : 1);
             slot.animals = Array.from({ length: count }, (_, i) =>
               local ? createLocalAnimal(kind, i) : createFlyingAnimal(kind));
-            for (const animal of slot.animals) {
+            for (const [i, animal] of slot.animals.entries()) {
+              loadWildlifeRig(animal, kind, i);
               animal.group.name = WILDLIFE_GUIDE[kind].name;
               animal.target = { species: kind, position: local ? new THREE.Vector3() : animal.group.position };
               root.add(animal.group);
@@ -226,11 +235,16 @@ export function createEdeWildlife(scene, terrainHeightAt, habitatAt, pondLevels)
             if (local) {
               const level = local.pond && pondLevels?.get(local.pond)?.y;
               const offset = animal.pose(slot.age, slot.site, terrainHeightAt, level);
-              if (offset == null) continue;
+              animal.rig?.ground?.(terrainHeightAt);
               animal.group.updateMatrixWorld(true);
+              if (offset == null) {
+                // A diving kingfisher leaves the branch in view.
+                animal.group.visible = !!animal.perched;
+                continue;
+              }
               animal.target.position.copy(animal.group.position);
               if (animal.perched) animal.target.position.add(animal.perched.position);
-              else animal.target.position.y += offset;
+              animal.target.position.y += offset;
             } else {
               fly(kind, animal, slot.site, slot.age, i, terrainHeightAt, butterflyAllowed);
             }

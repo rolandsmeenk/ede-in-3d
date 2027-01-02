@@ -317,6 +317,22 @@ test('turning Live Weather off cancels an in-flight read and a late response can
   assert.equal(weather.update(10).blend, 0);
 });
 
+test('only snowy or icy wet presets request simulated salt spreaders', async () => {
+  const { createLiveWeather } = await import('../js/ede-weather.js');
+  const weather = createLiveWeather({ page: { hidden: false, addEventListener() {} } });
+  for (const id of ['default', 'clear', 'hoar-frost', 'fog', 'cloudy', 'windy']) {
+    weather.setPreset(id, 'winter');
+    assert.equal(weather.trafficCondition, 'frost', id);
+    assert.equal(weather.spreaderMode, 'off', id);
+  }
+  for (const id of ['snow', 'sunlit-snow', 'rain', 'wind-and-rain']) {
+    weather.setPreset(id, 'winter');
+    assert.equal(weather.spreaderMode, 'simulated', id);
+  }
+  weather.setPreset('rain', 'autumn');
+  assert.equal(weather.spreaderMode, 'off');
+});
+
 test('traffic reacts to preset frost and to fresh snowfall or freezing rain in Live', async t => {
   const { createLiveWeather } = await import('../js/ede-weather.js');
   let sample = { weather_code: 66, temperature_2m: 1 };
@@ -329,16 +345,21 @@ test('traffic reacts to preset frost and to fresh snowfall or freezing rain in L
   assert.equal(weather.trafficCondition, 'rain');
   weather.setPreset('default', 'winter');
   assert.equal(weather.trafficCondition, 'frost');
+  assert.equal(weather.spreaderMode, 'off');
   weather.setEnabled(true);
+  assert.equal(weather.spreaderMode, 'live', 'loading the weather cannot enable simulated spreaders');
   await setImmediate();
   assert.equal(weather.trafficCondition, 'frost');
+  assert.equal(weather.spreaderMode, 'live');
   weather.setEnabled(false);
   sample = { weather_code: 85, temperature_2m: 2 };
   weather.setEnabled(true);
   await setImmediate();
   assert.equal(weather.trafficCondition, 'snow');
+  assert.equal(weather.spreaderMode, 'live');
   weather.setEnabled(false);
   assert.equal(weather.trafficCondition, 'frost');
+  assert.equal(weather.spreaderMode, 'off');
 });
 
 test('preset wind, rain and snow drive the scene offline and return after Live is turned off', async t => {

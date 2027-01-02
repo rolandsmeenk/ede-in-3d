@@ -3,6 +3,7 @@ const amsterdamClock = new Intl.DateTimeFormat('en-GB', {
 });
 const limitValue = value => Number.isFinite(value) && value > 0 && value <= 150;
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
+const SPREADER_MAX_AGE = 10 * 60 * 1000;
 
 function cityClock(ms) {
   const [weekday, , hour, , minute] = amsterdamClock.formatToParts(ms).map(part => part.value);
@@ -43,6 +44,7 @@ export function createEdeRoadTraffic(posted = {}, now = Date.now) {
   const sourceRuns = new Map();
   const states = new WeakMap();
   let observations = [], restrictions = [], busFeedHandler, emergencyFeedHandler;
+  let spreaders = null;
   let timeOfDay = cityClock(now());
   let profile = demandProfile(timeOfDay);
   let lastRefresh = now();
@@ -152,6 +154,16 @@ export function createEdeRoadTraffic(posted = {}, now = Date.now) {
     }
     if (Array.isArray(snapshot.buses?.vehicles)) busFeedHandler?.(snapshot.buses);
     if (Array.isArray(snapshot.emergency)) emergencyFeedHandler?.(snapshot.emergency);
+    const report = snapshot.spreaders;
+    if (!Number.isFinite(report?.observedAt) || !Array.isArray(report.vehicles) || report.observedAt > now()) {
+      spreaders = null;
+    } else if (!spreaders || report.observedAt >= spreaders.observedAt) {
+      spreaders = {
+        observedAt: report.observedAt,
+        vehicles: report.vehicles.filter(v => typeof v?.id === 'string' && v.id &&
+          Number.isFinite(v.x) && Number.isFinite(v.z) && Number.isFinite(v.heading) && v.heading >= 0 && v.heading <= 360)
+      };
+    }
     refresh();
     return true;
   }
@@ -161,6 +173,9 @@ export function createEdeRoadTraffic(posted = {}, now = Date.now) {
     onBusFeed(handler) { busFeedHandler = handler; },
     onEmergencyFeed(handler) { emergencyFeedHandler = handler; },
     get profile() { return profile; },
+    get spreaders() {
+      return spreaders && now() - spreaders.observedAt < SPREADER_MAX_AGE ? spreaders : null;
+    },
     isClosed: edge => states.get(edge)?.closed === true,
     hasObservedFlow: edge => {
       const flow = accepted.get(states.get(edge))?.flowPerHour;

@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 const file = path => readFileSync(join(__dirname, '..', path));
 const load = (name, imports) => loadModule(file('js/' + name).toString(), { imports, filename: name });
@@ -16,10 +17,8 @@ test('Westhoffhuis keeps its exact building collision and usable approach treads
   const field = decodeTerrain(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength));
   const terrainHeightAt = (x, z) => sampleTerrain(field, x, z);
   const terrain = { terrainHeightAt, getTerrain: () => field };
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': { EDE_DATA: {} },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
   });
   const survey = await import('../js/ede-westhoffhuis-survey.js');
   const { WESTHOFFHUIS_SURVEY, EDE_WESTHOFFHUIS_LANDMARK: site } = survey;

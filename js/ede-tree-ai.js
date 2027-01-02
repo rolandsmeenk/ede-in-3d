@@ -97,7 +97,7 @@ export function decodeTreeLidarAI(buffer) {
 }
 
 async function read(name, decode) {
-  const url = new URL(`../assets/ede-tree-ai/${name}.bin.gz?v=1`, import.meta.url);
+  const url = new URL(`../assets/ede-tree-ai/${name}.bin.gz?v=20261230-mor`, import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Tree AI ${name} unavailable (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());

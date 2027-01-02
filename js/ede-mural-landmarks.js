@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CivicBatch, faceWindow } from './ede-civic-landmarks.js';
+import { GalleryLights } from './ede-gallery-lights.js';
 
 function buildingBatch() {
   const parts = [];
@@ -92,6 +93,9 @@ export function createAstrant() {
 export function createPegasusFlat() {
   const group = new THREE.Group();
   const batch = buildingBatch(), windows = new CivicBatch();
+  const lights = new GalleryLights();
+  // The stair tower and its connecting passage are on the local +X side.
+  const access = { width: 103.4, trim: windows, point: (u, y, d) => [5.79 + d, y, 51.7 - u] };
   const brick = 0x8f6662, concrete = 0xd7d1c3, rail = 0x677a82, salmon = 0xb56c5c;
   batch.box(0, 18.36, 0, 11.58, 37.48, 104.2, brick);
   batch.box(0, 36.94, 0, 11.75, 0.4, 104.4, 0x3f4140);
@@ -112,6 +116,9 @@ export function createPegasusFlat() {
       batch.box(x + 1.15 * side, y + 1.00, 0, 0.15, 0.085, 103.2, rail);
       for (let bay = 0; bay < 24; bay++) {
         const z = 49.0 - bay * 4.26;
+        if (side > 0 && Math.abs(z + 14.2) > 2.3) {
+          lights.add(access, 51.7 - z, y + 0.13, y + 2.75, { depth: 1.11, covered: floor < 11 });
+        }
         batch.facade(x + 0.014 * side, y + 1.36, z, 3.08, 1.99, side, concrete);
         faceWindow(windows, { x, z: z - 1.4 }, { x, z: z + 1.4 }, { x: side, z: 0 }, 0, 1, y + 0.64, y + 2.28, {
           color: glass[(bay + floor * 3 + (side === 1 ? 2 : 0)) % glass.length],
@@ -119,11 +126,16 @@ export function createPegasusFlat() {
         }, 0.027);
       }
     }
-    batch.facade(13.34, 2.75 + floor * 2.87, -14.2, 3.1, 1.69, 1, glass[(floor + 1) % glass.length]);
+    const first = windows.vertices.length;
+    const sill = 1.905 + floor * 2.87;
+    faceWindow(windows, { x: 13.34, z: -15.75 }, { x: 13.34, z: -12.65 }, { x: 1, z: 0 }, 0, 1, sill, sill + 1.69,
+      { color: glass[(floor + 1) % glass.length], frame: concrete, border: [0.04, 0.04], columns: 2 }, 0);
+    windows.markApartment(first, true);
   }
 
   const glazing = windows.mesh();
   glazing.castShadow = false;
   group.add(batch.mesh(), glazing);
+  lights.attach(group);
   return group;
 }

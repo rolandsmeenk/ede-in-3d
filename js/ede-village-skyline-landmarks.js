@@ -94,7 +94,7 @@ function maalderijFacade(wall) {
       const windowBottom = y + (groundFloor ? 0.21 : tall ? 1.23 : 0.48);
       const windowTop = Math.min(y + (groundFloor ? 3.11 : tall ? 2.75 : 2.98), high - 0.16);
       surveyWindow(wall, u - half, u + half, windowBottom, windowTop,
-        { color: glazing[(i + level * 3) % glazing.length], frame, columns: tall ? 1 : 2, rows: groundFloor || rear ? 3 : 2 });
+        { color: glazing[(i + level * 3) % glazing.length], frame, storefront: groundFloor, columns: tall ? 1 : 2, rows: groundFloor || rear ? 3 : 2 });
     }
     if (groundFloor) break;
   }

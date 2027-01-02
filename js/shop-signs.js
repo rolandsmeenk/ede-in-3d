@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { EDE_SHOPS } from './ede-shops.js';
 import { waterAt } from './city-config.js';
 import { terrainHeightAt } from './terrain.js';
+import { windowLightKey } from './ede-window-lights.js';
 
 const CELL_W = 256, CELL_H = 40, COLS = 16, MAX_NAMES = 1400;
 const MAX_WALL_DISTANCE = 25, MIN_WALL_LENGTH = 3, SIGN_Y = 3.4, MIN_SPACING = 2.5;
@@ -78,7 +79,7 @@ function nearestWall(grid, x, z) {
       if (len < MIN_WALL_LENGTH) continue;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (len * len)));
       const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
-      if (d < MAX_WALL_DISTANCE && (!best || d < best.d)) best = { d, ax, az, dx, dz, len, t, dir: r.dir, ground: r.ground, custom: r.custom };
+      if (d < MAX_WALL_DISTANCE && (!best || d < best.d)) best = { d, ax, az, dx, dz, len, t, dir: r.dir, ground: r.ground, custom: r.custom, source: r.source };
     }
   }
   return best;
@@ -124,13 +125,13 @@ export function createShopSigns(buildings, buildingGrounds, hasCustomFront = () 
       minX = Math.min(minX, r[i]); maxX = Math.max(maxX, r[i]);
       minZ = Math.min(minZ, r[i + 1]); maxZ = Math.max(maxZ, r[i + 1]);
     }
-    rings.push({ pts: r, minX, maxX, minZ, maxZ, dir: Math.sign(area) || 1, ground: buildingGrounds?.get(b), custom: CUSTOM_STOREFRONT_BUILDINGS.has(b.id) });
+    rings.push({ pts: r, minX, maxX, minZ, maxZ, dir: Math.sign(area) || 1, ground: buildingGrounds?.get(b), custom: CUSTOM_STOREFRONT_BUILDINGS.has(b.id), source: b });
   }
 
   // Reuse one atlas cell for identical text and colours, including repeated branches.
   const labels = new Map();
   const sites = EDE_SHOPS.filter(([name, x, z]) => !CUSTOM_STOREFRONTS.has(name) && !hasCustomFront(name, x, z))
-    .map(([name, x, z]) => {
+    .map(([name, x, z, kind]) => {
       const local = Object.hasOwn(LOCAL_SIGN_COLORS, name) ? LOCAL_SIGN_COLORS[name] : null;
       const useLocal = local && Math.hypot(x - local[0], z - local[1]) < 20;
       const [bg, fg] = useLocal ? local.slice(2)
@@ -138,7 +139,7 @@ export function createShopSigns(buildings, buildingGrounds, hasCustomFront = () 
       const key = `${name}/${bg}/${fg}`;
       if (!labels.has(key)) labels.set(key, { name, bg, fg, count: 0 });
       labels.get(key).count++;
-      return { name, x, z, key };
+      return { name, x, z, key, kind };
     });
   const keys = [...labels.keys()].sort((a, b) => labels.get(b).count - labels.get(a).count).slice(0, MAX_NAMES);
   if (!keys.length) return null;
@@ -146,8 +147,8 @@ export function createShopSigns(buildings, buildingGrounds, hasCustomFront = () 
   const { tex, rows } = drawAtlas(keys.map(key => labels.get(key)));
 
   const ringGrid = buildRingGrid(rings);
-  const positions = [], uvs = [], indices = [], placed = [];
-  for (const { name, x: sx, z: sz, key } of sites) {
+  const positions = [], uvs = [], indices = [], placed = [], ranks = [], lights = [];
+  for (const { name, x: sx, z: sz, key, kind } of sites) {
     const cell = cellOf.get(key);
     if (cell === undefined) continue;
     const wall = nearestWall(ringGrid, sx, sz);
@@ -167,6 +168,16 @@ export function createShopSigns(buildings, buildingGrounds, hasCustomFront = () 
     const u0 = (cell % COLS) / COLS, u1 = u0 + 1 / COLS;
     const v1 = 1 - Math.floor(cell / COLS) / rows, v0 = v1 - 1 / rows;
     const base = positions.length / 3;
+    const lightKey = kind === 'shop' || kind === 'pharmacy' ? windowLightKey(wall.source, cx, cz) : 0;
+    const rank = lightKey ? lightKey % 1 : -1;
+    ranks.push(rank, rank, rank, rank);
+    // A sign can be matched from 25 m away. Require a closer retail wall
+    // before lighting the pavement below it.
+    const use = Math.floor(lightKey) % 8;
+    if (wall.d < 8 && (use === 3 || use >= 6)) {
+      lights.push({ x: cx + nx * 0.39, y: y - 0.65, z: cz + nz * 0.39,
+        tx: cx + nx * 1.65, ty: y - SIGN_Y, tz: cz + nz * 1.65, rank, intensity: Math.min(10, w * 2.4) });
+    }
     for (const [s, up] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       positions.push(cx + tx * s * w / 2, y + up * h / 2, cz + tz * s * w / 2);
     }
@@ -178,10 +189,12 @@ export function createShopSigns(buildings, buildingGrounds, hasCustomFront = () 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('shopRank', new THREE.Float32BufferAttribute(ranks, 1));
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicNodeMaterial({ map: tex }));
   mesh.name = 'EdeShopSigns';
   mesh.userData.signCount = placed.length;
+  mesh.userData.displayLights = lights;
   return mesh;
 }

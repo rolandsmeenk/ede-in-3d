@@ -142,6 +142,8 @@ export async function loadTerrain({ expanded = false, compact = false } = {}) {
       optionalPatch(`../assets/ede-motorway-${site}.bin.gz`, site)),
   ]);
   terrain = town;
+  stairCells.clear();
+  outerStairCells.clear();
   expansion = edition;
   patches = town.step === 12 ? [EDER_KUIL_TERRAIN, ...localPatches.filter(Boolean)] : [];
   return terrain;
@@ -171,9 +173,54 @@ export function sampleTerrain(field, x, z) {
   return field.datum === undefined ? height : (height - field.datum) / 100;
 }
 
-export const getTerrainPatches = () => patches;
+// Each refined AHN cell inherits the original triangle diagonal and edge
+// heights. Share updated edge samples with every neighbour, even at corners.
+const stairCells = new Map(), outerStairCells = new Map();
+const stairCellKey = (x, z, span) => Math.floor(x / span) * 65536 + Math.floor(z / span);
+
+export function setStairTerrain(samples, protectedPoint) {
+  stairCells.clear();
+  outerStairCells.clear();
+  if (terrain?.step !== 12 || !samples?.length) return [];
+  for (const [x, z, y, weight] of samples) {
+    const town = x > terrain.minX && x < terrain.maxX && z > terrain.minZ && z < terrain.maxZ;
+    const field = town ? terrain : expansion?.field;
+    if (!town && (field?.step !== 5 || !coversBounds(field, [x - 5, z - 5, x + 5, z + 5]) ||
+        (expansion.detail && coversBounds(expansion.detail, [x, z, x, z])))) continue;
+    const cells = town ? stairCells : outerStairCells;
+    const span = field.step, step = span / 8, size = 9;
+    if (!Number.isInteger(x / step) || !Number.isInteger(z / step)) continue;
+    if (patches.some(p => x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) || protectedPoint(x, z)) continue;
+    const base = sampleTerrain(field, x, z);
+    if (Math.abs(base - y) > 3.5) continue;
+    for (let u = Math.floor(x / span) * span; u >= x - span; u -= span) {
+      for (let v = Math.floor(z / span) * span; v >= z - span; v -= span) {
+        const key = stairCellKey(u, v, span);
+        let patch = cells.get(key);
+        if (!patch) {
+          const heights = Float32Array.from({ length: size * size }, (_, i) =>
+            sampleTerrain(field, u + i % size * step, v + Math.floor(i / size) * step));
+          patch = { columns: size, rows: size, step, minX: u, minZ: v, maxX: u + span, maxZ: v + span, heights };
+          cells.set(key, patch);
+        }
+        patch.heights[((z - v) * size + x - u) / step] = base + (y - base) * weight;
+      }
+    }
+  }
+  // The town mesh already skips refined cells. The streamed outer tiles
+  // need explicit cutouts for these same cells, separate from paving cuts.
+  return Array.from(outerStairCells.values(), ({ minX, minZ, maxX, maxZ }) => ({
+    minX, minZ, maxX, maxZ, planes: [[1, 0, minX], [-1, 0, -maxX], [0, 1, minZ], [0, -1, -maxZ]],
+  }));
+}
+
+export const getTerrainPatches = () => [...patches, ...stairCells.values(), ...outerStairCells.values()];
 
 export function getTerrainPatch(x, z, candidates = patches) {
+  if (candidates === patches && stairCells.size) {
+    const cell = stairCells.get(stairCellKey(x, z, 12));
+    if (cell) return cell;
+  }
   for (const patch of candidates) {
     if (x >= patch.minX && x < patch.maxX && z >= patch.minZ && z < patch.maxZ) return patch;
   }
@@ -187,8 +234,10 @@ export function expansionSeamOffset(x, z, town = terrain, field = expansion?.fie
   return blend ? blend * (sampleTerrain(town, edgeX, edgeZ) - sampleTerrain(field, edgeX, edgeZ)) : 0;
 }
 
-export function getExpansionTerrainPatch(x, z, detail = expansion?.detail) {
+export function getExpansionTerrainPatch(x, z, detail = expansion?.detail, candidates = patches) {
   if (detail && x >= detail.minX && x < detail.maxX && z >= detail.minZ && z < detail.maxZ) return detail;
+  if (candidates === patches) return outerStairCells.get(stairCellKey(x, z, 5));
+  return getTerrainPatch(x, z, candidates);
 }
 
 export function terrainHeightAt(x, z, context) {
@@ -197,7 +246,7 @@ export function terrainHeightAt(x, z, context) {
   const localExpansion = context ? context.expansion : expansion;
   const field = localExpansion?.field;
   if (field && (x < town.minX || x > town.maxX || z < town.minZ || z > town.maxZ)) {
-    const detail = getExpansionTerrainPatch(x, z, localExpansion.detail ?? null);
+    const detail = getExpansionTerrainPatch(x, z, localExpansion.detail ?? null, localPatches);
     if (detail) return sampleTerrain(detail, x, z);
     const sampler = localExpansion.overviewField && !coversBounds(field, [x, z, x, z]) ? localExpansion.overviewField : field;
     return sampleTerrain(sampler, x, z) + expansionSeamOffset(x, z, town, field);
@@ -261,7 +310,7 @@ export function captureTerrainContext(bounds, smoothGround = false) {
   const overlaps = field => field && field.minX <= east && field.maxX >= west && field.minZ <= south && field.maxZ >= north;
   return {
     terrain: cropTerrain(terrain, seamBounds, smoothGround),
-    patches: patches.filter(overlaps).map(patch => cropTerrain(patch, bounds, smoothGround)),
+    patches: getTerrainPatches().filter(overlaps).map(patch => cropTerrain(patch, bounds, smoothGround)),
     expansion: expansion ? {
       field: cropTerrain(expansion.field, seamBounds, smoothGround),
       detail: overlaps(expansion.detail) ? cropTerrain(expansion.detail, bounds, smoothGround) : null,
@@ -276,7 +325,7 @@ export function createTerrainSampler(context) {
     getTerrain: () => town,
     getExpansionTerrain: () => localExpansion,
     getTerrainPatch: (x, z) => getTerrainPatch(x, z, localPatches),
-    getExpansionTerrainPatch: (x, z) => getExpansionTerrainPatch(x, z, localExpansion?.detail ?? null),
+    getExpansionTerrainPatch: (x, z) => getExpansionTerrainPatch(x, z, localExpansion?.detail ?? null, localPatches),
     terrainHeightAt: (x, z) => terrainHeightAt(x, z, context),
     expansionSeamOffset: (x, z) => expansionSeamOffset(x, z, town, localExpansion?.field ?? null),
   };

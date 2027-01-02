@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="nl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ontbrekende bomen · Ede in 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163d34;background:#f6f7f2;font:16px/1.5 system-ui,sans-serif}
+header{background:#123e36;color:white}header>div,main{max-width:1230px;padding:18px 30px;margin:auto}
+header>div,nav,.line{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+nav{margin-left:auto}nav a{color:white;font-size:14px}h1,h2{line-height:1.15;letter-spacing:-.04em;margin:12px 0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:24px}p{margin:8px 0 16px}
+.grid{display:grid;grid-template-columns:255px minmax(0,1.4fr) minmax(250px,1fr);gap:24px;margin-top:24px}
+aside{display:flex;flex-direction:column;gap:9px;min-width:0}select,input{font:inherit;width:100%;border:1px solid #bdcdc6;border-radius:6px;padding:10px;background:white;color:inherit}
+#list{max-height:490px;overflow:auto}#list a{display:block;color:inherit;padding:9px 10px;text-decoration:none;font-size:14px;border-radius:5px}
+#list a[aria-current]{background:#c9e8dc}#list a:hover{background:#e2eee7}small,#list span{display:block;color:#537165;font-size:13px}
+figure{margin:0}svg{display:block;width:100%;background:#c7d6ce;border-radius:10px}label{cursor:pointer;display:flex;gap:6px;align-items:center;font-size:14px}input[type=checkbox]{width:auto}
+.legend{display:flex;gap:6px 13px;font-size:13px;flex-wrap:wrap;margin:10px 0}.legend b{font-size:18px;vertical-align:middle}
+#tag{font-weight:bold;font-size:13px;color:#07634c;letter-spacing:.04em;text-transform:uppercase}
+dl{font-size:14px;margin:16px 0}dl div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #d5dfd8}
+dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650;text-align:right}#detail{overflow-wrap:anywhere}
+footer{margin:24px 0 8px;padding:16px 0;border-top:1px solid #d5dfd8;font-size:14px}footer a{color:inherit}
+@media(max-width:980px){.grid{grid-template-columns:220px 1fr}#detail{grid-column:2}#list{max-height:330px}}
+@media(max-width:680px){main,header>div{padding:14px 16px}.grid{display:block}figure{margin:16px 0}#list{max-height:135px}nav{margin:0}header>div{gap:4px}select,input{padding:8px}}
+</style>
+<header><div><b>Ede in 3D &nbsp; / &nbsp; GeoVisia</b><nav><a href="onderzoek.csv">Alle punten · CSV</a><a href="kandidaten.geojson">Kandidaten · GeoJSON</a><a href="controle.geojson">Extra controle · GeoJSON</a></nav></div></header>
+<main>
+<h1>Waar ontbreekt mogelijk een boom?</h1>
+<p id="summary"></p>
+<div class="grid">
+<aside>
+<select id="filter" aria-label="Selectie"></select>
+<input type="search" id="search" aria-label="Zoek in de selectie" placeholder="Straat, soort of ID">
+<div id="list"></div>
+</aside>
+<figure>
+<svg viewBox="-15 -15 30 30" aria-label="Luchtfoto van 30 bij 30 meter met het noorden boven" role="img">
+<image id="photo" width="130" height="130"/>
+<g id="overlay" stroke="#15272b" stroke-width=".08"></g>
+<g fill="white" font-size=".85" stroke="black" stroke-width=".14" paint-order="stroke"><text x="-14" y="13.7">5 m</text><text x="12.8" y="-13">N ↑</text></g>
+<path d="M-14 14 h5" stroke="white" stroke-width=".16"/>
+</svg>
+<div class="legend"><span><b style="color:#008b93">◎</b> GeoVisia en 5 m</span><span><b style="color:#b37500">◆</b> AHN-top</span><span><b style="color:#c33750">●</b> Bestaande stam</span><span><b style="color:#7737af">●</b> Kroonpunt</span><span>○ Ander GeoVisia-punt</span></div>
+<label><input id="toggle" type="checkbox" checked> Toon markeringen</label>
+<small>© Beeldmateriaal Nederland 2026 via PDOK · CC BY 4.0</small>
+</figure>
+<article id="detail"></article>
+</div>
+<footer>De afstanden horen bij de inventaris vóór de aanvulling en gelden vanaf het gemeentelijke punt, tenzij anders aangegeven. Ook afzonderlijke AHN6-kroonpunten en verplaatste stammen tellen mee. De luchtfoto toont het voorjaar van 2026. Een kroon kan meerdere stammen bedekken. De elf geselecteerde bomen staan nu in de inventaris.
+<p><a href="https://geo.ede.nl/?@OpenData">Gemeente Ede · GeoVisia en MOR</a> · <a href="https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/vegetatieobject_punt?f=html&amp;lang=nl">BGT</a> · <a href="https://www.ahn.nl/dataroom">AHN</a> · <a href="https://www.pdok.nl/-/hoge-resolutie-luchtfoto-2026-nu-beschikbaar-bij-pdok">Luchtfoto’s via PDOK</a> · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-bijdragers</a></p></footer>
+</main>
+<script type="application/json" id="data">@@JSON@@</script>
+<script>
+const $=id=>document.getElementById(id);
+const {rows,context,total}=JSON.parse($('data').textContent);
+const labels={kandidaat:'Toegevoegd',controle:'Extra controle',ruimte:'Weinig ruimte of overlap',beeld:'Beeld of hoogte onzeker',handmatig:'Eerder beoordeeld',herzien:'Herzien'};
+const reasons={
+ kandidaat:'De BGT bevestigt de locatie. Er is een eigen hoogtepiek en de dichtstbijzijnde bestaande boom of kroon ligt buiten de cirkel. Controleer de stam en de vrije ruimte in 3D.',
+ controle:'Er zijn aanwijzingen voor een afzonderlijke boom. Een eenduidig BGT-boompunt binnen 75 cm ontbreekt.',
+ ruimte:'De gemeten vrije ruimte, afronding of scheiding van bestaande kronen voldoet niet aan alle voorwaarden.',
+ beeld:'De combinatie van begroeiing, aanlegjaar en hoogte geeft onvoldoende zekerheid over een afzonderlijke boom.',
+ handmatig:'Deze locatie is bij eerder onderzoek apart beoordeeld en blijft uitgesloten.',
+ herzien:'De reden voor de eerdere uitsluiting vraagt nader onderzoek.'
+};
+const counts=g=>rows.filter(r=>r.groep===g).length;
+$('summary').textContent='Van '+total.toLocaleString('nl-NL')+' niet-gekoppelde punten zijn '+rows.length+' locaties in detail bekeken. '+counts('kandidaat')+' voldoen aan alle selectiecriteria. Voor '+counts('controle')+' andere locaties is extra controle nodig.';
+for(const [id,title] of Object.entries(labels)) if(counts(id)) $('filter').add(new Option(title+' · '+counts(id),id));
+$('filter').add(new Option('Alle locaties · '+rows.length,''));
+function add(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el}
+function shape(tag,opts){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(opts))el.setAttribute(k,v);
+ $('overlay').append(el);
+}
+function show(r){
+ const x=r.rd_x,y=r.rd_y,tx=Math.floor(x/100)*100,ty=Math.floor(y/100)*100;
+ $('photo').setAttribute('href','beelden/'+tx+'_'+ty+'.jpg');
+ $('photo').setAttribute('x',tx-15-x);$('photo').setAttribute('y',y-ty-115);
+ $('overlay').replaceChildren();
+ for(const [group,fill] of [['other','none'],['inventory','#ff4667'],['canopy','#cf87ff']]){
+  for(const [e,n] of context[r.id][group])shape('circle',{cx:e-x,cy:y-n,r:group==='other' ? .45 : .31,fill,stroke:group==='other'?'white':'#21102c','stroke-width':.1});
+ }
+ shape('circle',{cx:0,cy:0,r:5,stroke:'#57faff',fill:'none','stroke-dasharray':'.42 .32'});
+ shape('circle',{cx:0,cy:0,r:.53,stroke:'#57faff',fill:'none','stroke-width':.15});
+ if(r.hoogte_top)shape('rect',{x:-.27,y:-.27,width:.54,height:.54,fill:'#ffe43b',transform:'translate('+(r.top_x-x)+' '+(y-r.top_y)+') rotate(45)'});
+ const detail=$('detail');detail.replaceChildren();
+ add(detail,'div',labels[r.groep]+' · '+r.id).id='tag';
+ add(detail,'h2',r.straat||r.wijk||'Ede');
+ add(detail,'b',r.soort||r.naam||'Soort onbekend');
+ add(detail,'small',[r.naam,r.jaar&&'Aanleg '+r.jaar,r.stamklasse].filter(Boolean).join(' · '));
+ add(detail,'p',r.id===9775?'Bij De Vuurvogel is deze boom al handmatig ingemeten. De registratie ligt ruim vijf meter verderop, binnen dezelfde kroon.':reasons[r.groep]);
+ const dl=add(detail,'dl','');
+ function line(k,v){const d=add(dl,'div','');add(d,'dt',k);add(d,'dd',v)}
+ const metres=v=>v==null?'—':v.toFixed(2).replace('.',',')+' m';
+ line('Inventarisstam',metres(r.stam_m));line('Dichtstbijzijnde boom of kroon',metres(r.bezet_m));line('Ander GeoVisia-punt',metres(r.buur_m));
+ line('BGT-boompunt',r.bgt_afstand<=15?metres(r.bgt_afstand):'> 15 m');
+ line('Rand BGT-rijbaan of fietspad',metres(r.bgt_weg));
+ line('Afstand tot AHN-top',r.hoogte_top?metres(r.afstand_top):'Geen binnen 4 m');
+ line('Hoogte van de top',r.hoogte_top?metres(r.hoogte_top):'—');
+ add(detail,'small','RD New · '+x.toFixed(2)+' / '+y.toFixed(2));
+ if(r.bgt_aantal===1)add(detail,'small','BGT · '+r.bgt_id);
+}
+function render(id){
+ const q=$('search').value.toLowerCase().trim(), filter=$('filter').value;
+ const matches=rows.filter(r=>(!filter||r.groep===filter)&&[r.id,r.naam,r.soort,r.straat,r.wijk].join(' ').toLowerCase().includes(q));
+ const list=$('list'),selected=matches.find(r=>r.id===id)||matches[0];
+ list.replaceChildren();
+ for(const r of matches){
+  const a=add(list,'a',r.straat||r.wijk||'Ede');a.href='#'+r.id;
+  add(a,'span',r.id+' · '+(r.soort||r.naam||'Onbekend'));
+  if(r===selected)a.setAttribute('aria-current','page');
+  a.onclick=()=>{if(location.hash===a.hash)render(r.id)};
+ }
+ $('detail').hidden=document.querySelector('figure').hidden=!selected;
+ if(selected){show(selected);list.querySelector('[aria-current]').scrollIntoView({block:'nearest'})}
+ else add(list,'p','Geen resultaat in deze selectie.');
+}
+function navigate(){
+ const id=Number(location.hash.slice(1)),r=rows.find(item=>item.id===id);
+ if(r&&$('filter').value&&$('filter').value!==r.groep){$('filter').value=r.groep;$('search').value=''}
+ render(id);
+}
+$('toggle').onchange=()=>{$('overlay').style.display=$('toggle').checked?'':'none'};
+$('filter').onchange=()=>{$('search').value='';render()};
+$('search').oninput=()=>render();
+window.onhashchange=navigate;
+navigate();
+</script>
+</html>

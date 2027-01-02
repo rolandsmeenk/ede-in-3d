@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 function load(name, imports) {
   return loadModule(readFileSync(join(__dirname, '../js', name), 'utf8'), { imports, filename: name });
@@ -16,10 +17,10 @@ test('memorials have registered map approaches and terrain-fitted geometry', asy
   const bytes = gunzipSync(readFileSync(join(__dirname, '../assets/ede-terrain-tiles/collision.bin.gz')));
   const field = decodeTerrain(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const terrain = { terrainHeightAt: (x, z) => sampleTerrain(field, x, z) };
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] }, './ede-geodata.js': {},
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-grade.js': { buildingPassageOpenings: () => [] },
+    './ede-geodata.js': {},
   });
   const { EDE_DATA } = await import('../js/ede-geodata.js');
   const { EDE_MODELED_LANDMARKS, modeledLandmarkFootprints } = await import('../js/ede-landmark-sites.js');

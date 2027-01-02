@@ -9,6 +9,7 @@ const asset = name => JSON.parse(gunzipSync(readFileSync(join(__dirname, '..', '
 test('the corrected shoreline is shared by map layers, park geometry and movement', async () => {
   const { EDE_DATA, pointInPoly, roadCrossesWater, toPts, waterAt, waterAtExact } = await import('../js/city-config.js');
   const { GEO } = await import('../js/nyc-geodata.js');
+  const { ZONNEOORD_POND } = await import('../js/ede-fountain-sites.js');
   const { FRANKENENG_DOWNSTREAM } = await import('../js/ede-water-levels.js');
   const { water, land } = asset('ede-shorelines.json.gz');
   const original = asset('ede-map-v1.json.gz');
@@ -17,7 +18,9 @@ test('the corrected shoreline is shared by map layers, park geometry and movemen
   const playableWater = activeWater.flatMap(row => changes.get(row.id) ?? [row]);
   assert.deepEqual(EDE_DATA.water.slice(0, playableWater.length), playableWater);
   assert.equal(EDE_DATA.meta.counts.water, EDE_DATA.water.length);
-  assert.ok(EDE_DATA.water.slice(playableWater.length).every(feature =>
+  assert.equal(EDE_DATA.water.at(-1), ZONNEOORD_POND);
+  assert.ok(waterAtExact(91.9, -2549.1));
+  assert.ok(EDE_DATA.water.slice(playableWater.length, -1).every(feature =>
     /^(?:(?:corridor|north)-water|osm-water-)/.test(feature.id) || (feature.fringe && feature.id.startsWith('bgt-fringe-water-'))));
   assert.ok(EDE_DATA.water.filter(feature => feature.fringe).length > 2000);
   assert.equal(waterAtExact(-3458, 783), false);

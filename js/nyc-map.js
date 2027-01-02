@@ -747,12 +747,36 @@ class NYCMapSystem {
     const walkStart = document.getElementById('fullmap-walk-start');
     const yardToggle = document.getElementById('yard-toggle');
     const treeToggle = document.getElementById('tree-toggle');
+    const atlasToggle = document.getElementById('atlas-toggle');
+    if (atlasToggle && GEO.ede?.meta.fullMunicipality) {
+      atlasToggle.hidden = false;
+      const panel = document.getElementById('atlas-panel');
+      atlasToggle.addEventListener('click', async () => {
+        const opening = panel.hidden;
+        if (opening && this.inspectTrees) treeToggle.click();
+        if (opening && this.inspectYards) yardToggle.click();
+        this.inspectAtlas = opening;
+        panel.hidden = !opening;
+        atlasToggle.setAttribute('aria-pressed', String(opening));
+        this.fullStaticKey = '';
+        this.elHoverInfo.textContent = opening ? 'Klik op een gekleurd object' : 'Click to teleport · Drag to pan · Scroll to zoom';
+        if (opening && !this.atlasInspector) {
+          try {
+            const { createAtlasInspector } = await import('./ede-atlas.js?v=20261230');
+            if (this.inspectAtlas && !this.atlasInspector) this.atlasInspector = createAtlasInspector(this);
+          } catch {
+            document.getElementById('atlas-count').textContent = 'Kaartlagen niet beschikbaar';
+          }
+        }
+      });
+    }
     if (treeToggle && this.treeAI) {
       treeToggle.hidden = false;
       const panel = document.getElementById('tree-panel');
       treeToggle.addEventListener('click', async () => {
         const opening = panel.hidden;
         if (opening && this.inspectYards) yardToggle.click();
+        if (opening && this.inspectAtlas) atlasToggle.click();
         this.inspectTrees = opening;
         panel.hidden = !opening;
         treeToggle.setAttribute('aria-pressed', String(opening));
@@ -764,7 +788,7 @@ class NYCMapSystem {
         }
         this.viewZoom = Math.max(this.viewZoom, 2.5);
         try {
-          const { createTreeInspector } = await import('./ede-tree-inspector.js');
+          const { createTreeInspector } = await import('./ede-tree-inspector.js?v=20261230-mor');
           if (!this.inspectTrees) return;
           this.treeInspector ??= createTreeInspector(this, this.treeAI, this.treeTypes);
           this.treeInspector.load();
@@ -790,6 +814,7 @@ class NYCMapSystem {
         const opening = panel.hidden;
         panel.hidden = !opening;
         if (opening && this.inspectTrees) treeToggle.click();
+        if (opening && this.inspectAtlas) atlasToggle.click();
         yardToggle.setAttribute('aria-pressed', String(opening));
         this.inspectYards = opening;
         if (opening && !this.yardInspector) {
@@ -931,6 +956,10 @@ class NYCMapSystem {
         if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
           const wPos = this.screenToWorld(mx, my, rect.width, rect.height);
           if (this.elHoverInfo) {
+            if (this.inspectAtlas) {
+              this.elHoverInfo.textContent = 'Klik op een gekleurd object';
+              return;
+            }
             if (this.inspectTrees || this.inspectYards) {
               this.elHoverInfo.textContent = this.inspectTrees ? 'Klik op een boom' : 'Klik op een erf of gebouw';
               return;
@@ -961,6 +990,10 @@ class NYCMapSystem {
           const my = e.clientY - rect.top;
           if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
             const point = this.screenToWorld(mx, my, rect.width, rect.height);
+            if (this.inspectAtlas) {
+              this.atlasInspector?.select(point);
+              return;
+            }
             if (this.inspectTrees) {
               this.treeInspector?.select(point);
               return;
@@ -1828,6 +1861,7 @@ class NYCMapSystem {
 
     if (this.inspectYards) this.yardInspector?.draw(ctx, v);
     if (this.inspectTrees) this.treeInspector?.draw(ctx, v);
+    if (this.inspectAtlas) this.atlasInspector?.draw(ctx, v);
     // 6. Scale bar (true metres); the true-north compass sits with the map controls (index.html)
     this.drawScaleBar(ctx, v);
     ctx.restore();

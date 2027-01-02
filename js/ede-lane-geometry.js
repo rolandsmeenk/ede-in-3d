@@ -1,5 +1,5 @@
 import { EDE_DRIVING_CONTROL_EVIDENCE } from './ede-driving-control-evidence.js';
-import { junctionGuides, junctionInsets, laneSections } from './ede-lane-sections.js';
+import { cycleBorders, junctionGuides, junctionInsets, laneSections } from './ede-lane-sections.js';
 
 // Geometry is baked in scene metres. Stations remain in the existing directed edge frame.
 const STRIDE = 5;
@@ -17,12 +17,12 @@ async function loadGeometry(url) {
 
 export async function loadEdeFittedLanes() {
   const [asset, extra, aerial, markings] = await Promise.all([
-    loadGeometry(new URL('../assets/ede-fitted-lanes.json.gz?v=20261229-lane-curves', import.meta.url)),
-    loadGeometry(new URL('../assets/ede-lane-fallbacks.json.gz?v=20261229-junctions', import.meta.url))
+    loadGeometry(new URL('../assets/ede-fitted-lanes.json.gz?v=20261230-lane-spacing', import.meta.url)),
+    loadGeometry(new URL('../assets/ede-lane-fallbacks.json.gz?v=20261230-lane-spacing', import.meta.url))
       .catch(error => console.warn('Ede fallback lanes unavailable', error)),
     loadGeometry(new URL('../assets/ede-lane-ai.json.gz?v=20261229-aerial', import.meta.url))
       .catch(error => console.warn('Ede aerial lane profiles unavailable', error)),
-    loadGeometry(new URL('../assets/ede-markings.json.gz?v=20261229-ramps', import.meta.url))
+    loadGeometry(new URL('../assets/ede-markings.json.gz?v=20261230-lane-spacing', import.meta.url))
       .catch(error => console.warn('Ede road markings unavailable', error)),
   ]);
   if (asset.version !== 1 || !asset.edges || Array.isArray(asset.edges)) throw new Error('Invalid Ede lane geometry');
@@ -92,6 +92,10 @@ function pointOn(path, s, out, extend = false) {
   out.width = samples[a + 4] * (1 - t) + samples[b + 4] * t;
   out.stationScale = scale;
   return out;
+}
+
+export function fittedBikeBorderPoint(edge, station, out) {
+  return pointOn(edge.bikeBorder, station + (edge.fittedStationOffset ?? 0), out, true);
 }
 
 export function fittedLanePoint(edge, lane, station, out) {
@@ -294,7 +298,7 @@ export function sectionLanes(edge, profile, pinned) {
       const x = edge.sx + edge.dx * along + edge.rx * o;
       const z = edge.sz + edge.dz * along + edge.rz * o;
       if (j) distance += Math.hypot(x - samples.at(-4), z - samples.at(-3));
-      samples.push(s, x, z, distance, edge.driveLanes[lane].width);
+      samples.push(s, x, z, distance, profile.width ?? edge.driveLanes[lane].width);
     }
     const result = compile(samples, edge.len);
     if (result) result.mapped = true;
@@ -306,6 +310,12 @@ export function sectionLanes(edge, profile, pinned) {
 function bindMappedLanes(byKey, pinned, fallbacks, repairs) {
   for (const [key, edge] of byKey) {
     const reviewed = laneSections[key];
+    // Measure cycle paint independently. Extrapolating out from the car
+    // centres fails where a single strip is shared by opposing vehicles.
+    const border = reviewed?.bikeBorder ?? cycleBorders[key];
+    if (border && edge.driveLanes && edge.laneDefinition.bikes.length) {
+      edge.bikeBorder = sectionLanes({ ...edge, lanes: [0] }, border)?.[0];
+    }
     if (!edge.driveLanes || (edge.fittedLanes && !reviewed?.replaceFit) || edge.roadName === 'Apeldoornseweg') continue;
     // Only explicit measurements may shape a motorway or signal approach.
     // The last section must still meet the surveyed stop bar exactly.
@@ -906,7 +916,8 @@ export function bindEdeFittedLanes(network, asset, edgeKey) {
     if (ROUNDABOUTS.has(edge.wayId)) edge.roundabout = true;
     const runtime = byKey.get(edgeKey(edge));
     if (runtime?.signalInsets) edge.signalInsets = runtime.signalInsets;
-    if (!runtime?.fittedLanes || edge.lanes.length !== runtime.lanes.length) continue;
+    if (!(runtime?.fittedLanes || runtime?.bikeBorder) || edge.lanes.length !== runtime.lanes.length) continue;
+    edge.bikeBorder = runtime.bikeBorder;
     edge.fittedLanes = runtime.fittedLanes;
     edge.sharedApproach = runtime.sharedApproach;
     edge.fittedStationOffset = (edge.sx - runtime.sx) * edge.dx + (edge.sz - runtime.sz) * edge.dz;

@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { CivicBatch } from './ede-civic-landmarks.js';
 import { oval, rod, wingPanels } from './ede-wildlife-models.js';
+import { createForestAnimal } from './ede-wildlife-encounters.js';
 
 const SIDES = [-1, 1];
 const BLACK = 0x211e20, WHITE = 0xf3edda;
@@ -77,22 +78,35 @@ function walker(kind) {
   return {
     group,
     pose(t, site, heightAt) {
-      // Traverse a short path in both directions, slowing at either end.
-      const a = t * (fox ? .27 : roe ? .093 : .17);
+      // Join both directions with walking turns. The distance is continuous
+      // across each end, so the animal never freezes on one raised paw.
       const dx = site.dx ?? (roe ? 1 : fox ? 10 : 9);
       const dz = site.dz ?? (roe ? 5 : fox ? 4 : -1);
-      const u = .5 * sin(a) + (site.dx == null ? 0 : .5);
-      const x = site.x + u * dx, z = site.z + u * dz;
-      const stride = Math.abs(cos(a)) * (roe ? .28 : 1);
-      const phase = t * (fox ? 10 : roe ? 3 : 8);
+      const length = Math.hypot(dx, dz), radius = roe ? .72 : fox ? .53 : .42;
+      const straight = length - 2 * radius, leg = straight + PI * radius;
+      const speed = fox ? 1.07 : roe ? .59 : .54;
+      const travelled = speed * t + (roe ? .39 * (cos(.62 * t) - 1) : .084 * sin(t * 1.05));
+      const distance = travelled + (site.dx == null ? straight * .5 : 0);
+      const direction = distance % (2 * leg) < leg ? 1 : -1;
+      const along = distance % leg, turn = Math.max(0, (along - straight) / radius);
+      const middle = site.dx == null ? 0 : .5;
+      const u = middle + direction * (Math.min(along, straight) - straight * .5 + radius * sin(turn)) / length;
+      const v = -direction * radius * cos(turn) / length;
+      const x = site.x + u * dx + v * dz, z = site.z + u * dz - v * dx;
       group.position.set(x, heightAt(x, z), z);
-      group.rotation.y = atan2(dx, dz) + Math.acos(THREE.MathUtils.clamp(6 * cos(a), -1, 1));
+      group.rotation.y = atan2(dx, dz) + (direction > 0 ? 0 : PI) + turn;
+      if (this.rig) {
+        const graze = roe ? .5 + .5 * Math.tanh(3 * sin(.62 * t)) : 0;
+        this.rig.walk(travelled, graze);
+        return hip;
+      }
+      const phase = travelled * TAU / (fox ? .577 : roe ? .76 : .35);
       neck.rotation.x = roe ? 1.1 + .83 * Math.tanh(3 * sin(.62 * t)) : .11 + .105 * sin(t * 3);
       if (brush) brush.rotation.y = .22 * sin(phase * .5);
       for (let i = 0; i < legs.length; i++) {
         const step = phase + (i % 2) * PI + (i < 2 ? .82 * PI : 0);
-        legs[i].rotation.x = .42 * stride * sin(step);
-        legs[i].position.y = hip * cos(legs[i].rotation.x) + .04 * stride * Math.max(0, cos(step));
+        legs[i].rotation.x = .42 * sin(step);
+        legs[i].position.y = hip * cos(legs[i].rotation.x) + .04 * Math.max(0, cos(step));
       }
       return hip;
     },
@@ -124,11 +138,13 @@ function sandLizard() {
   return {
     group,
     pose(t, site, heightAt) {
-      const motion = Math.tanh(8 * sin(t * .42 - 1.5));
+      const phase = t * .42 - 1.5;
+      const motion = Math.tanh(8 * sin(phase));
       const x = site.x + .26 * motion;
-      group.position.set(x, heightAt(x, site.z) + .008, site.z);
-      group.rotation.y = .5 * PI + .14 * sin(t * 1.6);
-      tip.rotation.y = .27 * sin(t * 5) * (1 - motion * motion);
+      group.position.set(x, heightAt(x, site.z) + (this.rig ? 0 : .008), site.z);
+      group.rotation.y = .5 * PI * Math.tanh(6 * cos(phase)) + .14 * sin(t * 1.6);
+      if (this.rig) this.rig.sample(3 * (1 + motion), 1 - motion * motion);
+      else tip.rotation.y = .27 * sin(t * 5) * (1 - motion * motion);
       return .03;
     },
   };
@@ -182,8 +198,11 @@ function waterbird(kind, index) {
       group.position.set(x, (level ?? heightAt(x, z)) - depth * .65 + (heron ? 0 : .009 * sin(3 * t)), z);
       group.rotation.y = heron ? -.4 : atan2(-1.65 * sin(a), 2.45 * cos(a));
       group.rotation.x = coot ? .79 * sin(PI * depth) * (t % 14 < 8 ? 1 : -1) : 0;
-      neck.rotation.y = .4 * sin(t * .95 + index);
-      neck.rotation.x = heron ? .12 + .85 * Math.max(0, sin(t * .78)) ** 16 : .1 * sin(3 * t);
+      if (this.rig) this.rig.sample((t * (heron ? .78 : 1.47) + index) / TAU);
+      else {
+        neck.rotation.y = .4 * sin(t * .95 + index);
+        neck.rotation.x = heron ? .12 + .85 * Math.max(0, sin(t * .78)) ** 16 : .1 * sin(3 * t);
+      }
       if (depth > .27) return null;
       return heron ? .59 : .14;
     },
@@ -248,13 +267,19 @@ function airborne(kind) {
       const x = site.x + rx * sin(a), z = site.z + rz * cos(a);
       const lift = buzzard ? .11 + .38 * sin(t * TAU * 2.7) * Math.max(0, sin(t * 1.4)) ** 4
         : (.62 + .18 * sin(t * 2)) * sin(t * TAU * (bat ? 9 : 5.2));
-      left.rotation.z = -lift;
-      right.rotation.z = lift;
+      if (this.rig) {
+        if (bat) this.rig.sample(t * 9, .84 + .15 * sin(t * 2));
+        else this.rig.fly(t);
+      } else {
+        left.rotation.z = -lift;
+        right.rotation.z = lift;
+      }
       const y = bat ? (longEars ? 7.3 + .42 * sin(2 * a) : .49 + .19 * sin(2 * a))
         : buzzard ? 59 + 5 * sin(a * 2) : 24 + .42 * sin(a * 3);
       group.position.set(x, (level ?? heightAt(site.x, site.z)) + y, z);
       const yaw = kestrel ? -.4 + .25 * sin(a) : atan2(rx * cos(a), -rz * sin(a));
-      group.rotation.set(kestrel ? .2 : -.08 * cos(a * 2), yaw, bat ? .38 : buzzard ? .19 : 0, 'YXZ');
+      const roll = bat ? -.38 : buzzard ? -.15 - .03 * sin(t) : .064 * sin(2 * a);
+      group.rotation.set(kestrel ? .26 + .046 * cos(3 * a) : -.08 * cos(a * 2), yaw, roll, 'YXZ');
       return 0;
     },
   };
@@ -294,7 +319,8 @@ function perched(kind) {
     }
     rod(bird, bark, [s * .012, -.03, 0], [s * .014, -.069, .01], .003, .002);
   }
-  const model = bird.mesh();
+  const model = new THREE.Group();
+  model.add(bird.mesh());
   group.add(perch.mesh(), model);
   return {
     group, perched: model,
@@ -302,11 +328,14 @@ function perched(kind) {
       group.position.set(site.x, heightAt(site.x, site.z), site.z);
       if (woodpecker) {
         const h = 1.48 + .68 * THREE.MathUtils.smoothstep(t % 13, 1, 9);
-        model.position.set(.194 - h * .017, h, -.079);
-        model.rotation.set(.36 * Math.max(0, sin(t * 15)) ** 4, -1.14, 0, 'YXZ');
+        const radius = .165 - .072 * (h + .24) / 3.48 + .05;
+        model.position.set(sin(1.14) * radius, h, -cos(1.14) * radius);
+        model.rotation.set(this.rig ? 0 : .36 * Math.max(0, sin(t * 15)) ** 4, -1.14, 0, 'YXZ');
+        this.rig?.sample(t * 15 / TAU);
       } else {
         model.position.set(0, 1.066 + .04 * Math.max(0, sin(t * 2)) ** 14, 0);
         model.rotation.y = 1.43 + .56 * sin(t * 1.3);
+        this.rig?.sample(t * .38);
       }
       return 0;
     },
@@ -320,5 +349,6 @@ export function createLocalAnimal(kind, index) {
     case 'heron': case 'gadwall': case 'coot': return waterbird(kind, index);
     case 'water-bat': case 'long-eared-bat': case 'buzzard': case 'kestrel': return airborne(kind);
     case 'stonechat': case 'lesser-spotted-woodpecker': return perched(kind);
+    default: return createForestAnimal(kind, index);
   }
 }

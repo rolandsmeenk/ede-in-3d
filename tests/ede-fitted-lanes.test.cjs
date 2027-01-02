@@ -9,6 +9,14 @@ const load = (name, compressed) => {
   return JSON.parse(compressed ? gunzipSync(bytes) : bytes);
 };
 
+// The A12 now runs through the covered sections east of the old map.
+// Load the same motorway underpasses as loadEdeGrade in the game.
+function roadGrade() {
+  const grade = load('grade');
+  grade.sites.push(...load('motorway-grades').sites);
+  return grade;
+}
+
 function checkRijksweg(network, point, paving) {
   let splits = 0, merges = 0, dividers = 0;
   const reviewed = new Set();
@@ -84,6 +92,80 @@ function checkStraightLagewoud(network, point) {
     }
   }
   assert.deepEqual([straight.length, joins], [24, 22]);
+}
+
+function checkVeningMeineszstraat(network, point, paving) {
+  const approach = network.edges.find(e => e.wayId === 'w25710947' && e.dz > 0);
+  const link = approach.ambientMoves.find(m => m.to.wayId === 'w768088867').to;
+  const stop = link.ambientMoves.find(m => m.to.wayId === link.wayId).to;
+  const feeder = stop.from.in.find(e => e.wayId === 'w107692456');
+  assert.ok(link.sharedApproach && stop.stopBar);
+  const left = point(link, 0, 0, {}), through = point(link, 1, 0, {});
+  assert.ok(Math.hypot(left.x - through.x, left.z - through.z) < 0.01);
+  for (const [e, f, lanes] of [[approach, link, [1, 2]], [link, stop, [0, 1, 2]], [feeder, stop, [2]]]) {
+    assert.deepEqual(e.ambientMoves.find(m => m.to === f).out, lanes, e.wayId);
+    for (const [i, j] of lanes.entries()) {
+      const curve = network.connector(e, i, f, j);
+      assert.ok(curve.curv < 0.065, e.wayId);
+      for (let k = 0; k <= 60; k++) {
+        const p = network.curvePoint(curve, curve.len * k / 60, {});
+        assert.ok(paving.at(p.x, p.z, 'motor') && p.dz > 0.85, e.wayId);
+      }
+    }
+  }
+  assert.deepEqual(stop.ambientMoves.find(m => m.turn === 'S').out, [-1, 0, 1]);
+  // A pruned side branch must not take away the remaining through lanes.
+  for (const e of network.edges) {
+    if (e.turnTagsAtEnd || e.lanes.length < 2 || e.moves.length !== 1) continue;
+    const [{ turn, to, out }] = e.moves;
+    if (turn === 'S' && to.wayId === e.wayId && to.lanes.length === e.lanes.length) {
+      assert.deepEqual(out, e.lanes.map((_, i) => i), e.wayId);
+    }
+  }
+}
+
+function checkPairedLanes(network, point, project) {
+  const minimum = new Map([
+    ['w6953229', 2.45], ['w6953224', 2.45], ['w6953149', 2.24], ['w1545647987', 2.24],
+    ['w574109583', 2.5], ['Kade', 2], ['Binnenweg', 2.15], ['Meikade', 2.05],
+    ['Krommesteeg', 1.82], ['Voerakker', 2.25],
+  ]);
+  const tested = new Set();
+  for (const e of network.edges) {
+    const name = minimum.has(e.wayId) ? e.wayId : e.roadName;
+    if (!minimum.has(name) || !e.ambientLanes.length) continue;
+    const back = e.to.out.find(o => o.to === e.from && o.wayId === e.wayId && o.ambientLanes.length);
+    if (!back || e.id > back.id) continue;
+    tested.add(name);
+    const n = Math.ceil(e.len);
+    for (let k = 0; k <= n; k++) {
+      const p = point(e, 0, e.len * k / n, {});
+      const q = project(back, 0, p.x, p.z, 0, back.len, {});
+      const gap = (p.x - q.x) * q.dz - (p.z - q.z) * q.dx;
+      assert.ok(gap >= minimum.get(name), e.wayId + ' gap ' + gap);
+      if (e.wayId === 'w421594664' && p.z < 1211) assert.ok(p.x < -1720);
+    }
+  }
+  assert.deepEqual(tested, new Set(minimum.keys()));
+}
+
+function checkMapContinuity(edges) {
+  const roads = name => edges.filter(e => e.roadName === name && e.ambientLanes.length);
+  assert.equal(roads('Kade').length, 22);
+  assert.equal(roads('Binnenweg').length, 2);
+  for (const name of ['Kade', 'Pakhuisweg']) {
+    assert.ok(roads('Binnenweg').some(e => e.ambientMoves.some(m => m.to.roadName === name)));
+  }
+  const motorway = edges.filter(e => e.motorway);
+  assert.ok(motorway.every(e => e.ambientLanes.length));
+  assert.equal(motorway.filter(e => e.motorwayExit).length, 3);
+  assert.ok(motorway.every(e => !e.motorwayExit || Math.abs(e.to.x) > 7000));
+  const maanderbroek = motorway.filter(e => e.wayId === 'w199420019');
+  assert.equal(maanderbroek.length, 2);
+  for (const e of maanderbroek) {
+    assert.deepEqual(e.ambientLanes, [0, 1, 2]);
+    assert.deepEqual(e.ambientMoves.find(m => m.to.roadRef === 'A12').out, [0, 1, 2]);
+  }
 }
 
 function checkRampTapers(network, point, paving) {
@@ -185,7 +267,8 @@ function checkMotorwayJoins(network, point, paving) {
       paths.push(lane);
     }
   }
-  assert.deepEqual([entries, exits, links], [21, 21, 2]);
+  // The restored A12 continuation across the former western boundary also restores the joining lane.
+  assert.deepEqual([entries, exits, links], [22, 21, 2]);
   const west = edges.find(e => e.wayId === 'w70490955' && e.moves.some(m => m.to.wayId === 'w373106551'));
   assert.deepEqual(west.ambientMoves[0].out, [2]);
   assert.deepEqual(west.vanMoves[0].out, [2]);
@@ -251,7 +334,7 @@ test('shipped lane paths and junction connectors bind to the unchanged street an
   const { setEdeMotorwayLanes } = await import('../js/ede-motorway-lanes.js');
   const { prepareEdeBusPaths } = await import('../js/ede-bus-traffic.js');
   setEdeMotorwayLanes(load('motorway-lanes'));
-  const network = buildRoadNetwork([], [], [], load('grade'));
+  const network = buildRoadNetwork([], [], [], roadGrade());
   const asset = load('fitted-lanes', true);
   Object.assign(asset, load('lane-fallbacks', true));
   const schedule = load('bus-routes');
@@ -266,6 +349,9 @@ test('shipped lane paths and junction connectors bind to the unchanged street an
   const paving = indexPathPaving(['road-surfaces', 'corridor-paving', 'north-paving', 'fringe-paving', 'terrain-paving']
     .flatMap(name => load(name, true).surfaces), true);
   const corrections = new Set(Object.keys(asset.fallbacks));
+  checkMapContinuity(network.edges);
+  checkPairedLanes(network, fittedLanePoint, projectFittedLane);
+  checkVeningMeineszstraat(network, fittedLanePoint, paving);
   checkRijksweg(network, fittedLanePoint, paving);
   checkMotorwayJoins(network, fittedLanePoint, paving);
   checkStraightLagewoud(network, fittedLanePoint);
@@ -459,7 +545,7 @@ test('without the fitted asset, mapped bends retain bus references and Apeldoorn
   const { prepareEdeBusPaths } = await import('../js/ede-bus-traffic.js');
   const { EDE_DATA } = await import('../js/ede-geodata.js');
   setEdeMotorwayLanes(load('motorway-lanes'));
-  const network = buildRoadNetwork([], [], [], load('grade'));
+  const network = buildRoadNetwork([], [], [], roadGrade());
   const schedule = load('bus-routes');
   const before = prepareEdeBusPaths(schedule, network.edges, network.alternateBusMove);
   assert.ok([...before.values()].some(path => path.legs.some(leg => leg.road.roadName === 'Apeldoornseweg')));
@@ -509,7 +595,7 @@ test('through lanes at A12 exit 24, Maanderbroek and Ede-Noord taper before merg
   const { streetRoadKey } = await import('../js/ede-street-features.js');
   const { setEdeMotorwayLanes } = await import('../js/ede-motorway-lanes.js');
   setEdeMotorwayLanes(load('motorway-lanes'));
-  const network = buildRoadNetwork([], [], [], load('grade'));
+  const network = buildRoadNetwork([], [], [], roadGrade());
   bindEdeFittedLanes(network, load('fitted-lanes', true), streetRoadKey);
   checkMotorwayJoins(network, fittedLanePoint);
 
@@ -560,7 +646,7 @@ test('reviewed roundabouts keep one-way circuits, island clearance and entry pri
   const { CAR } = await import('../js/road-access.js');
   const { setEdeMotorwayLanes } = await import('../js/ede-motorway-lanes.js');
   setEdeMotorwayLanes(load('motorway-lanes'));
-  const network = buildRoadNetwork([], [], [], load('grade'));
+  const network = buildRoadNetwork([], [], [], roadGrade());
   bindEdeFittedLanes(network, load('fitted-lanes', true), streetRoadKey);
   const { edges, connector, curvePoint } = network;
   const controls = createEdeDrivingControls(indexStreetFeatures(load('street-features', true)), network);
@@ -593,6 +679,8 @@ test('reviewed roundabouts keep one-way circuits, island clearance and entry pri
     ['Van Steenbergenweg', -1910.5, 2473.3, 7],
     ['Polar Bearsplein', 183.4, 2306.1, 6],
     ['Klaphekweg', -1487.9, 801.8, 8],
+    ['Klaphekweg / Hakselseweg', -1124, 1400.9, 7],
+    ['Slotlaan / Hofbeeklaan', -2391.6, 440.2, 10],
   ]) {
     const radius = p => Math.hypot(p.x - x, p.z - z);
     const ring = new Set(edges.filter(edge => ringWays.has(edge.wayId) && radius(edge.from) < 22 && radius(edge.to) < 22));

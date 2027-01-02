@@ -77,14 +77,19 @@ const HOME_KINDS = new Set(['house', 'apartments', 'detached', 'semidetached_hou
   'residential', 'bungalow', 'dormitory', 'farm']);
 const FLAT_STYLES = { veldhuizen: 'veldhuizenFlats', edeZuid: 'edeZuidFlats', rietkampen: 'rietkampenFlats' };
 
-export function edeFacadeAt(x, z, height, year, kind, bagUse, yardRole) {
+export function edeFacadeAt(x, z, height, year, kind, bagUse, yardRole, profile) {
   const region = regions.find(({ bounds: [minX, minZ, maxX, maxZ], polygon }) =>
     x >= minX && z >= minZ && x <= maxX && z <= maxZ && pointInPoly(polygon, x, z));
   const district = region?.district;
   const alternate = region?.alternate ?? streetPaletteIndex(x, z);
   const knownUse = bagUse && bagUse !== 'unknown';
-  const housing = knownUse ? bagUse === 'home' || bagUse === 'mixed' : !kind || kind === 'yes' || HOME_KINDS.has(kind);
-  const plain = yardRole === 'stal' || PLAIN_WALL_KINDS.has(kind) || height < 4 && (!kind || kind === 'yes');
+  // Converted industrial buildings and apartments over parking can retain
+  // their former map tag. Require both a residential BAG use and a flat façade.
+  const flat = /\/(apartment|flat)\//.test(profile?.style);
+  const residentialUse = bagUse === 'home' || bagUse === 'mixed';
+  const housing = knownUse ? residentialUse : !kind || kind === 'yes' || HOME_KINDS.has(kind) || (flat && kind === 'commercial');
+  const converted = flat && residentialUse && (kind === 'industrial' || kind === 'parking');
+  const plain = yardRole === 'stal' || (!converted && PLAIN_WALL_KINDS.has(kind)) || height < 4 && (!kind || kind === 'yes');
   const apartments = height >= 14 && (!kind || ['yes', 'apartments', 'residential'].includes(kind));
   const family = apartments && FLAT_STYLES[district] || district;
   // The Stationsweg prototype represents older villas. Later apartments in the same wijk use period materials.
@@ -98,6 +103,7 @@ export function edeFacadeAt(x, z, height, year, kind, bagUse, yardRole) {
   // The roof samples put the shift to dark tiles near x = -3100 in Kernhem B-West.
   const roofColor = district === 'kernhem' && height >= 4
     ? (x < -3100 ? 0x4a4849 : KERNHEM_TERRACOTTA[alternate]) : null;
+  if (profile && housing && !plain) return { ...profile, roofColor };
   return { district, style, color: finish.palette[alternate % finish.palette.length], layout,
     pattern: residential?.pattern ?? 0, roofColor };
 }

@@ -52,9 +52,7 @@ test('real cross-tile yard, neighbours, reassigned farmhouse and negative contro
 test('both renderers suppress invented windows for a verified stable only', async () => {
   const { indexYards } = await import('../js/ede-yards.js');
   const { readBagFacadeFeatures } = await import('../js/ede-facades.js');
-  const { windowLightKey } = loadModule(read('js/ede-window-lights.js').toString(), {
-    imports: { './ede-transit-time.js': {} }
-  });
+  const { windowLightKey } = await import('../js/ede-window-lights.js');
   const { isEdeShed, edeFacadeAt } = loadModule(read('js/ede-neighbourhood-facades.js').toString(), {
     imports: { './city-config.js': { pointInPoly: () => false }, './ede-residential-regions.js': { EDE_RESIDENTIAL_REGIONS: [] },
       './ede-residential-styles.js': {}, './ede-geometry.js': { nearestEdeRoad: () => null } }

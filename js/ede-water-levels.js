@@ -21,6 +21,25 @@ export const FRANKENENG_GAUGES = [
   { code: 'WS000611', waterId: FRANKENENG_DOWNSTREAM.id, fallbackNap: 6.25, minNap: 5.84, maxNap: 6.95 },
 ];
 
+// The mapped shoreline spans the gate. Trim only the render copy to the lip and
+// give the short exposed inlet to the culvert its own downstream water surface.
+export function frankenengInlet(ring, gate) {
+  if (!gate) return;
+  const { x, z, width, heading } = gate;
+  const cs = Math.cos(heading), sn = Math.sin(heading);
+  const across = p => (p.x - x) * cs - (p.z - z) * sn;
+  const corner = (u, v) => ({ x: x + u * cs + v * sn, z: z - u * sn + v * cs });
+  const i = ring.findIndex(p => Math.hypot(p.x - x, p.z - z) < width / 2);
+  if (i < 0) return;
+  const a = across(ring[(i + ring.length - 1) % ring.length]);
+  const b = across(ring[(i + 1) % ring.length]);
+  if (a * b >= 0 || Math.min(Math.abs(a), Math.abs(b)) < width / 2) return;
+  const u = Math.sign(a) * width / 2;
+  const pool = [corner(u, -0.09), corner(u, 1.35), corner(-u, 1.35), corner(-u, -0.09)];
+  const replace = points => [...ring.slice(0, i), ...points, ...ring.slice(i + 1)];
+  return { upstream: replace([pool[0], pool[3]]), banks: replace(pool), pool };
+}
+
 export async function loadEdePondLevels() {
   const response = await fetch(new URL('../assets/ede-pond-levels.json', import.meta.url));
   if (!response.ok) throw new Error(`Pond levels HTTP ${response.status}`);

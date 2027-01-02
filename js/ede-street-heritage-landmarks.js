@@ -244,7 +244,7 @@ function displayFront(wall, lo, hi, frame = 0x3d3b33) {
   const count = Math.max(1, Math.round(width / 1.65));
   for (let i = 0; i < count; i++) {
     const left = width * i / count + 0.095, right = width * (i + 1) / count - 0.095;
-    surveyWindow(wall, left, right, lo, hi, { frame, color: glass, rows: 2 });
+    surveyWindow(wall, left, right, lo, hi, { frame, color: glass, rows: 2, storefront: true });
   }
   block(wall, 0.025, width - 0.025, hi + 0.06, hi + 0.40, 0.16, frame);
 }

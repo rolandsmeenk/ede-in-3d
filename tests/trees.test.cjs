@@ -365,7 +365,7 @@ const { createTreeField, TREE_SPECIES } = loadModule(treesSource, {
     'three/webgpu': threeStub,
     'three/tsl': { uniform: (value) => ({ value }) },
     './ede-tree-types.js': loadModule(readFileSync(join(__dirname, '../js/ede-tree-types.js'), 'utf8')),
-    './tree-seasons.js': { packTreeStyle: (species, random) => species + random },
+    './tree-seasons.js': { packTreeStyle: (species, random, group) => species + group * 4 + Math.min(random, .999) },
     './tsl-materials.js': { createTreeMaterial: (texture, options) => ({ name: 'TreeMat', texture, ...options }) },
     './building-collision.js': buildingCollision
   },
@@ -788,7 +788,9 @@ test('distant tree handoffs preserve the crown mesh, transform, and seasonal sty
         assert.ok(Math.abs(size.y - site.height) < 1e-5);
         assert.ok(Math.abs(Math.max(size.x, size.z) - site.crownWidth) < 1e-5);
       }
-      assert.equal(Math.floor(mesh.geometry.attributes.aTreeData.array[i * 4 + 3]), site.species);
+      const packed = Math.floor(mesh.geometry.attributes.aTreeData.array[i * 4 + 3]);
+      assert.equal(packed % 4, site.species);
+      assert.equal(Math.floor(packed / 4), TREE_SPECIES[site.species].seasonProfile);
     }
   }
   render();
@@ -880,6 +882,8 @@ test('regional models keep the measured footprint, compatible shaders and five d
       for (let i = 0; i < mesh.count; i++) {
         const matrix = new Matrix4();
         matrix.elements.set(mesh.instanceMatrix.array.subarray(i * 16, i * 16 + 16));
+        const packed = mesh.geometry.attributes.aTreeData.array[i * 4 + 3];
+        assert.equal(Math.floor(packed / 4), TREE_SPECIES[matrix.elements[12] / 2].seasonProfile);
         const box = new Box3().copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
         const size = box.getSize(new Vector3());
         assert.ok(Math.abs(box.min.y - 3) < 1e-5);
@@ -899,7 +903,7 @@ test('streamed trees replace only procedural woodland and retain measured dimens
       if (!ready) return;
       assert.equal(clear(9, 2, 0, 20), false);
       assert.equal(clear(10, 2, 0, 20), true);
-      draw(10, 2, 0, 20, 7, 1, Math.abs(position.x - 10));
+      draw(10, 2, 0, 20, 7, 1, Math.abs(position.x - 10), 'scots-pine');
     }
   };
   const sites = [
@@ -907,7 +911,7 @@ test('streamed trees replace only procedural woodland and retain measured dimens
     { x: 17, y: 2, z: 0, height: 14, species: 1, priority: true }
   ];
   const field = createTreeField({}, sites, [{ minX: 8.8, minZ: -1, maxX: 9.2, maxZ: 1, maxY: 15 }],
-    { quality: 'high', lidar, regional: true });
+    { quality: 'high', lidar, regional: true, season: true });
   const settle = x => {
     for (let i = 0; i < 30; i++) field.update(new Vector3(x, 2, 0), { deltaMs: 40 });
   };
@@ -920,6 +924,7 @@ test('streamed trees replace only procedural woodland and retain measured dimens
     assert.equal(meshes.length, 1);
     const mesh = meshes[0];
     assert.ok(mesh.name.endsWith('lod' + level));
+    assert.equal(Math.floor(mesh.geometry.attributes.aTreeData.array[3] / 4), 8, 'AI Scots pine');
     assert.equal(mesh.count, 1);
     const matrix = new Matrix4();
     matrix.elements.set(mesh.instanceMatrix.array.subarray(0, 16));

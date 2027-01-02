@@ -65,7 +65,7 @@ import {
   EDE_DATA,
   waterAt
 } from './city-config.js';
-import { heatherBloom, treeSeasonNodes } from './tree-seasons.js';
+import { evergreenDetailNodes, heatherBloom, treeSeasonNodes } from './tree-seasons.js';
 import { applySnowMaterial, iceSnowRetention, snowBuildup, snowCover, surfaceSkyExposure, waterSnowCover } from './ede-snow.js';
 
 // Procedural city materials: facades and interiors, vegetation, roads, water and lighting effects.
@@ -153,6 +153,8 @@ const cityUniforms = {
   uSkySunDir: uniform(new THREE.Vector3(-0.66, 0.34, -0.67).normalize()),
   uInteriorGlow: uniform(0.78),
   uWindowLights: uniform(new THREE.Vector3()),
+  uRoomLights: uniform(new THREE.Vector2()),
+  uFacadeLights: uniform(new THREE.Vector2()),
   uRoadWetness: uniform(0),
   uRoadPuddles: uniform(0),
   uWind: uniform(new THREE.Vector3()),
@@ -161,6 +163,19 @@ const cityUniforms = {
   uCanyonBounce: uniform(0.52)
 };
 const wetFilm = smoothstep(0, 0.65, cityUniforms.uRoadWetness);
+
+// Estimated mix of street-facing openings on each apartment floor.
+function apartmentLight(rank) {
+  const room = fract(rank.mul(79.1));
+  return room.lessThan(0.61).select(cityUniforms.uWindowLights.x,
+    room.lessThan(0.81).select(cityUniforms.uRoomLights.x, cityUniforms.uRoomLights.y));
+}
+
+// A fixed rank keeps the shelves, sign and pavement of one shop in sync.
+function displayLight(rank) {
+  const levels = cityUniforms.uFacadeLights;
+  return smoothstep(rank.sub(0.055), rank.add(0.055), levels.x).mul(levels.y);
+}
 
 function updateSceneWind(dt, windX, windZ) {
   const speed = Math.hypot(windX, windZ);
@@ -1442,6 +1457,7 @@ function createTreeMaterial(leafAtlas, { seasons = false, fadeClock, filtered = 
   const rnd = fract(aData.w);
   const species = seasons ? mod(floor(aData.w), 4) : floor(aData.w);
   const season = seasons ? treeSeasonNodes(aData.w) : null;
+  const detail = season && !filtered ? evergreenDetailNodes(aData.w) : null;
   const leaf = texture(leafAtlas, uv());
   const tint = season ? aData.xyz.mul(season.rgb) : aData.xyz;
 
@@ -1499,7 +1515,31 @@ function createTreeMaterial(leafAtlas, { seasons = false, fadeClock, filtered = 
     const warm = smoothstep(0.62, 1.0, leaf.g).mul(0.55);
     const cool = smoothstep(0.38, 0.0, leaf.g).mul(0.45);
     const leafCol = mix(mix(base, base.mul(vec3(1.25, 1.08, 0.5)), warm), base.mul(vec3(0.8, 0.92, 1.05)), cool);
-    const foliage = mix(leafCol, color(0x4a3b2c), leaf.b).mul(crownAO.mul(0.45).add(0.55));
+    const leaves = leafCol.toVar();
+    if (detail) {
+      // The seasonal palette already supplies the average at every distance.
+      // Keep new growth near shoot tips and ageing needles inside the crown.
+      If(isLeaf.greaterThan(0).and(detail.x.add(detail.y).greaterThan(0)), () => {
+        const tip = smoothstep(0.88, 0.99, aTree.z).mul(mix(0.4, 1, crownAO));
+        const young = smoothstep(0.46, 0.96, leaf.g).mul(tip).mul(detail.x);
+        const silver = smoothstep(1.12, 1.40, season.b);
+        const fresh = mix(color(0xa6c955), color(0xc4d0b4), silver);
+        leaves.assign(mix(leaves, fresh.mul(leaf.r), young.mul(0.48)));
+        const old = tip.oneMinus().mul(smoothstep(0.54, 0.92, leaf.g));
+        leaves.assign(mix(leaves, color(0x997435).mul(leaf.r), old.mul(detail.y).mul(1.65)));
+
+        // Small golden spring and brown autumn accents are attached to a subset
+        // of sprays. Keep the existing silhouette, bark and shadow coverage.
+        const spray = min(uv().x, uv().y).lessThan(0.5); // exclude the oversized distant clump tile
+        If(detail.z.add(detail.w).greaterThan(0).and(aTree.w.greaterThan(0.69)).and(spray), () => {
+          const spot = fract(uv().mul(vec2(12, 9)).add(vec2(aTree.w, rnd))).sub(0.5).mul(vec2(12, 6));
+          const mask = smoothstep(0.4, 1, dot(spot, spot)).oneMinus();
+          leaves.assign(mix(leaves, color(0xe4c25d), mask.mul(detail.z)));
+          leaves.assign(mix(leaves, color(0x885827), mask.mul(detail.w)));
+        });
+      });
+    }
+    const foliage = mix(leaves, color(0x4a3b2c), leaf.b).mul(crownAO.mul(0.45).add(0.55));
 
     // Bark (uv in metres): furrowed grey-brown ridges, or the London plane's olive bark flaking to cream & tan
     const bu = uv();
@@ -3091,6 +3131,8 @@ export {
   heathSeasonColor,
   wetFilm,
   cityUniforms,
+  apartmentLight,
+  displayLight,
   WALL_KINDS,
   bumpNormal,
   filteredPulse,

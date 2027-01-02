@@ -8,6 +8,78 @@ const read = file => readFileSync(path.join(__dirname, '../assets', file));
 const buffer = file => Uint8Array.from(gunzipSync(read('ede-tree-ai/' + file + '.bin.gz'))).buffer;
 const report = JSON.parse(read('ede-tree-ai/report.json'));
 
+test('atlas shows the registered species, origin and independent proposal separately', async t => {
+  const { createTreeInspector } = await import('../js/ede-tree-inspector.js');
+  const { decodeTreeInventoryAI } = await import('../js/ede-tree-ai.js');
+  const { decodeEdeTreeTypes } = await import('../js/ede-tree-data.js');
+  const inventory = decodeTreeInventoryAI(buffer('inventory'));
+  const types = decodeEdeTreeTypes(JSON.parse(gunzipSync(read('ede-tree-types.json.gz'))));
+  const panel = { replaceChildren(...rows) { this.lines = rows.map(r => r.textContent); } };
+  const previous = globalThis.document;
+  t.after(() => { if (previous) globalThis.document = previous; else delete globalThis.document; });
+  globalThis.document = { getElementById: id => id === 'tree-detail' ? panel : {}, createElement: () => ({}) };
+  const atlas = createTreeInspector({ viewZoom: 3 }, { inventory }, types);
+  const ctx = new Proxy({}, { get: () => () => {} });
+  function select(x, z) {
+    atlas.draw(ctx, { s: 3, world() {}, minX: x - .1, maxX: x + .1, minZ: z - .1, maxZ: z + .1 });
+    atlas.select({ x, z });
+    return panel.lines;
+  }
+  const [name, score, detail, source] = select(115.6, -25);
+  assert.equal(name, 'zomereik');
+  assert.match(score, /AI-voorstel · Eik · score \d+\/100/);
+  assert.match(detail, /Quercus robur.*1970.*0,5 tot 1 m/);
+  assert.match(source, /GeoVisia.*3D-groep Eik/);
+  assert.match(select(935.4, 4347.4)[3], /nieuwe stam.*MOR #37430/);
+  assert.match(select(-1651.6, -725.6)[3], /via MOR #38.*2,14 m/);
+  for (let i = 0; i < inventory.count; i++) {
+    const { x, z } = inventory.record(i);
+    const key = x + '/' + z;
+    if (types.hasGeoVisia(key) && !types.has(key)) {
+      assert.match(select(x, z)[1], /Geen eigen 3D-profiel/);
+      return;
+    }
+  }
+  assert.fail('No named tree without a matching model');
+});
+
+test('reviewed stems are append-only and MOR links are unique, traceable and conflict-free', async () => {
+  const { decodeEdeTrees, decodeEdeTreeTypes, treeDisplayPosition } = await import('../js/ede-tree-data.js');
+  const raw = read('ede-trees-expanded.bin');
+  const inventory = decodeEdeTrees(new Uint8Array(raw).buffer);
+  const registry = JSON.parse(gunzipSync(read('ede-tree-types.json.gz')));
+  const { placed, mor, morConflicts, source } = registry.geovisia;
+  const db = decodeEdeTreeTypes(registry);
+  const review = JSON.parse(gunzipSync(read('../tools/data/ede-mor-links.json.gz')));
+  const prefix = Buffer.from(raw.subarray(0, -14 * placed.length));
+  prefix.writeUInt32LE(inventory.length - placed.length, 4);
+  assert.equal(require('node:crypto').createHash('sha256').update(prefix).digest('hex'), review.inventory);
+  assert.equal(placed.length, 11);
+  assert.equal(review.decisions.length, 4860);
+  assert.equal(mor.length, source.morRecovered);
+  assert.equal(source.matched, source.strict + placed.length + mor.length);
+  const ids = new Set();
+  for (const [id, a, b] of [...mor, ...placed]) {
+    const key = a / 5 + '/' + b / 5;
+    assert.ok(!ids.has(id) && !db.isDisputed(key) && db.geoVisiaAt(key).latin);
+    ids.add(id);
+    assert.equal(db.registrationAt(key).id, id);
+  }
+  for (let i = 0; i < morConflicts.length; i += 2) {
+    const key = morConflicts[i] / 5 + '/' + morConflicts[i+1] / 5;
+    assert.ok(db.isDisputed(key) && !db.hasGeoVisia(key));
+  }
+  for (const [i, tree] of inventory.slice(-placed.length).entries()) {
+    assert.equal(tree.sources, 81);
+    assert.deepEqual([tree.x*5, tree.z*5], placed[i].slice(1, 3));
+    const [x,z] = treeDisplayPosition(tree) ?? [tree.x,tree.z];
+    assert.ok(inventory.every(t => t === tree || Math.hypot(x-t.x,z-t.z) > 5));
+  }
+  assert.deepEqual(treeDisplayPosition({x:935.4,z:4347.4}), [936.6,4347.4]);
+  assert.equal(report.mor.paired.added.n, report.mor.mor + report.mor.placed);
+  assert.equal(report.mor.paired.all.n, report.geovisia.paired.all.n);
+});
+
 test('inventory scores include all named trees and reproduce the spatial validation metrics', async () => {
   const { decodeTreeInventoryAI } = await import('../js/ede-tree-ai.js');
   const { decodeEdeTreeTypes } = await import('../js/ede-tree-data.js');
@@ -39,6 +111,7 @@ test('inventory scores include all named trees and reproduce the spatial validat
     assert.equal(values.length, report.validation[key].n);
     assert.ok(Math.abs(values.filter(Boolean).length / values.length - report.validation[key].accuracy) < .00001);
   }
+  let high;
   for (let i = 0; i < db.count; i++) {
     const row = db.record(i);
     assert.ok(row.confidence >= 0 && row.confidence <= 99);
@@ -51,19 +124,47 @@ test('inventory scores include all named trees and reproduce the spatial validat
       assert.equal(db.modelAt(row.x, row.z), undefined);
     } else if (db.at(row.x, row.z).source === row.source) {
       assert.equal(db.modelAt(row.x, row.z), row.model);
+      if (!types.has(`${row.x}/${row.z}`)) high ??= row;
     } else {
       // Some secondary northern records coincide with the primary inventory.
       assert.equal(db.at(row.x, row.z).source, 'inventory');
       assert.notEqual(row.source, 'inventory');
     }
   }
-  const high = db.at(115.6, -25);
+  assert.ok(high, 'an unregistered tree qualifies for automatic use');
   assert.equal(db.modelAt(high.x, high.z), high.model);
   for (const cover of [2, 4]) assert.equal(db.modelAt(high.x, high.z, cover), undefined);
   const bad = buffer('inventory');
   assert.throws(() => decodeTreeInventoryAI(bad.slice(0, -1)), /Invalid/);
   new Uint8Array(bad)[bad.byteLength - 1] = 255;
   assert.throws(() => decodeTreeInventoryAI(bad), /Invalid/);
+});
+
+test('GeoVisia retains earlier identities, real names and diameter classes independently of AI scores', async () => {
+  const { decodeEdeTreeTypes } = await import('../js/ede-tree-data.js');
+  const bytes = read('ede-tree-types.json.gz');
+  const registry = JSON.parse(gunzipSync(bytes));
+  const db = decodeEdeTreeTypes(registry);
+  const { source, rows, conflicts } = registry.geovisia;
+  const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex');
+  assert.equal(hash(bytes), report.labelsSha256);
+  const baseline = readFileSync(path.join(__dirname, '../tools/data/ede-tree-types-base.json.gz'));
+  assert.equal(hash(baseline), source.baseSha256);
+  for (const [pos, name] of decodeEdeTreeTypes(JSON.parse(gunzipSync(baseline)))) assert.equal(db.get(pos), name);
+  assert.equal(source.downloaded - source.outside - source.repeated, source.records);
+  assert.equal(source.original + source.added, db.size);
+  assert.equal(source.matched, rows.length / 5 + source.unnamed + conflicts.length / 2);
+  assert.equal(source.labelled, report.validation.all.n);
+  assert.equal(report.geovisia.paired.all.n, Object.values(report.trainingEligible).reduce((a,b) => a+b));
+  assert.equal(db.get('115.6/-25'), 'oak');
+  assert.deepEqual(db.geoVisiaAt('115.6/-25'), { latin: 'Quercus robur', dutch: 'zomereik',
+    year: 1970, diameterClass: '0,5 tot 1 m.' });
+  assert.equal(db.estimatedDiameter('115.6/-25'), .75);
+  assert.throws(() => decodeEdeTreeTypes({ ...registry, geovisia: { ...registry.geovisia, rows: [0] } }), /Invalid/);
+  for (const name of report.validated) {
+    const high = report.validation.perClass[name].accepted;
+    assert.ok(high.n >= report.minimumValidation && high.correct * 100 >= high.n * report.threshold);
+  }
 });
 
 test('all model variants compare the same Ede references and only apply approved labels', () => {

@@ -72,7 +72,7 @@ function library({ trim, labels }, threshold) {
   label(labels, 'Cultura', 7.62, 10.06, -3.16, -2.79, u + 0.071, '#354750');
 }
 
-function stairs({ trim, platforms }, threshold) {
+function stairs({ trim, platforms }, threshold, mapped) {
   const sill = wallPlane + 0.07, toe = wallPlane + 3.2;
   const rows = 4, columns = 9, run = (toe - sill) / rows;
   const point2 = (t, u) => {
@@ -86,7 +86,8 @@ function stairs({ trim, platforms }, threshold) {
     return { t, y };
   });
 
-  for (let row = 0; row < rows; row++) {
+  // The mapped flight replaces the legacy steps, keeping the surveyed handrails.
+  for (let row = 0; !mapped && row < rows; row++) {
     const outside = toe - run * row, inside = outside - run;
     const level = (section, step) => THREE.MathUtils.lerp(section.y, threshold, step / rows);
     for (let i = 0; i < columns; i++) {
@@ -142,10 +143,10 @@ function decorate(wall, threshold) {
   return metal ? zinc : undefined;
 }
 
-export function createWesthoffhuis(_footprints, site) {
+export function createWesthoffhuis(_footprints, site, mappedStairs = false) {
   const threshold = approachHeight();
   return createSurveyLandmark(site, [WESTHOFFHUIS_SURVEY], wall => decorate(wall, threshold), details => {
     library(details, threshold);
-    stairs(details, threshold);
+    stairs(details, threshold, mappedStairs);
   });
 }

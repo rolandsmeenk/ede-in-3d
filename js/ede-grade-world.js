@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { buildingPassageSideSpans, getEdeGrade, getEdeBuildingPassages, getRailCorridors, gradeDeckAt, gradeSections,
-  railBedHeightAt, underpassExcavation, underpassRoofAt, RAIL_BALLAST_TOP, RAIL_BALLAST_WIDTH } from './ede-grade.js';
+  railBedHeightAt, stairFreeIntervals, underpassExcavation, underpassRoofAt, RAIL_BALLAST_TOP, RAIL_BALLAST_WIDTH } from './ede-grade.js';
 import { getExpansionTerrain, getTerrain, getTerrainPatch, terrainHeightAt } from './terrain.js';
 import { sampleGroundColor } from './aerial-colors.js';
 import { addAsphaltLanes } from './ede-asphalt-lanes.js';
@@ -110,7 +110,12 @@ export function buildEdeGradeWorld(scene, bridgeFootprints) {
         for (const side of ['left', 'right']) {
           const p = a[side], q = b[side];
           if (covered || Math.max(terrainHeightAt(p.x, p.z) - p.y, terrainHeightAt(q.x, q.z) - q.y) > 0.4) {
-            sideWall(p, q, top(p), top(q));
+            // The landing opens through both the retaining wall and its collider.
+            const point = t => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t });
+            for (const [from, to] of stairFreeIntervals(p, q, 0, true)) {
+              const u = point(from), v = point(to);
+              sideWall(u, v, top(u), top(v));
+            }
           }
         }
         if (!covered) continue;

@@ -1,5 +1,6 @@
 import { Color, Vector4 } from 'three/webgpu';
 import { floor, uniform, uniformArray } from 'three/tsl';
+import { EVERGREEN } from './ede-tree-types.js';
 
 export const TREE_SEASONS = Object.freeze({
   today: { label: 'Today', day: null },
@@ -21,6 +22,21 @@ const phenology = [
   { emerge: [105, 133], turn: [286, 313], fall: [309, 351], autumn: 0xb17d40 },
   { emerge: [92, 122], turn: [273, 299], fall: [289, 328], autumn: 0xb95334 }
 ];
+
+// Linear RGB multipliers for the whole crown. Summer is the original model tint.
+// Dates and intensities are visual estimates. Only the needles in older cohorts
+// warm in autumn, and the next generation keeps the canopy closed all year.
+const evergreens = new Map([
+  [EVERGREEN.conifer,   { bud: 100, fresh: [1.25, 1.21, 1.02], aged: [1.10, 1.01, .93], cold: [.90, .92, 1.02] }],
+  [EVERGREEN.pine,      { bud: 101, fresh: [1.37, 1.26,  .98], aged: [1.18, 1.04, .89], cold: [.88, .94, 1.09], bloom: 1, fruit: .7 }],
+  [EVERGREEN.spruce,    { bud: 105, fresh: [1.38, 1.33, 1.06], aged: [1.09, 1.02, .96], cold: [.89, .93, 1.12] }],
+  [EVERGREEN.fir,       { bud: 103, fresh: [1.29, 1.27, 1.12], aged: [1.12, 1.03, .94], cold: [.91, .94, 1.05] }],
+  [EVERGREEN.cypress,   { bud:  90, fresh: [1.22, 1.19,  .96], aged: [1.12, 1.01, .94], cold: [1.13, .90, .88] }],
+  [EVERGREEN.yew,       { bud:  94, fresh: [1.28, 1.28, 1.04], aged: [1.06,  .99, .95], cold: [.90, .91,  .98] }],
+  [EVERGREEN.holly,     { bud:  96, fresh: [1.27, 1.23, 1.06], aged: [1.04,  .98, .97], cold: [.87, .92, 1.01] }],
+  [EVERGREEN.holmOak,   { bud: 102, fresh: [1.30, 1.22, 1.68], aged: [1.09, 1.01, .94], cold: [.90, .92, 1.09], bloom: .8, fruit: 1 }],
+  [EVERGREEN.silverberry, { bud: 90, fresh: [1.19, 1.15, 1.46], aged: [1.08, 1.02, .97], cold: [.95, .96, 1.12] }]
+]);
 
 const civilDate = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Amsterdam', calendar: 'gregory', numberingSystem: 'latn',
@@ -66,9 +82,17 @@ export const heatherBloom = uniform(0);
 export const heatherBloomAt = day => smoothStep(223, 237, day) * (1 - smoothStep(245, 259, day));
 
 export function treePhenology(group, day) {
-  const profile = phenology[group];
-  if (profile === null) return { leaves: 1, spring: 0, turned: 0 };
-  const { emerge, turn, fall } = profile ?? phenology[0];
+  const evergreen = evergreens.get(group);
+  if (evergreen) {
+    const { bud } = evergreen;
+    return {
+      leaves: 1,
+      spring: smoothStep(bud, bud + 23, day) * (1 - smoothStep(bud + 37, bud + 88, day)),
+      turned: smoothStep(241, 284, day) * (1 - smoothStep(299, 334, day)),
+      winter: 1 - smoothStep(36, 96, day) + smoothStep(303, 355, day)
+    };
+  }
+  const { emerge, turn, fall } = phenology[group] ?? phenology[0];
   const opened = smoothStep(...emerge, day);
   return {
     leaves: opened * (1 - smoothStep(...fall, day)),
@@ -79,8 +103,11 @@ export function treePhenology(group, day) {
 
 const summerTint = new Color(0x536c2c);
 const autumnTints = phenology.map(p => p && new Color(p.autumn));
-const palette = phenology.map(() => new Vector4(1, 1, 1, 1));
+const palette = Array.from({ length: Math.max(...evergreens.keys()) + 1 }, () => new Vector4(1, 1, 1, 1));
 const paletteUniform = uniformArray(palette, 'vec4');
+// Extra contrast at the ends of shoots, ageing needles, bloom and fruit accents.
+const details = palette.map(() => new Vector4(0, 0, 0, 0));
+const detailUniform = uniformArray(details, 'vec4');
 let mode = 'today';
 let selectedDay = -1;
 
@@ -97,9 +124,19 @@ export function setTreeSeason(id, now = new Date()) {
   selectedDay = day;
   heatherBloom.value = heatherBloomAt(day);
   for (let i = 0; i < palette.length; i++) {
-    const { leaves, spring, turned } = treePhenology(i, day);
+    const { leaves, spring, turned, winter } = treePhenology(i, day);
+    const evergreen = evergreens.get(i);
+    if (evergreen) {
+      const { fresh, aged, cold, bloom = 0, fruit = 0 } = evergreen;
+      const tint = channel => 1 + spring * (fresh[channel] - 1)
+        + turned * (aged[channel] - 1) + winter * (cold[channel] - 1);
+      palette[i].set(tint(0), tint(1), tint(2), 1);
+      const needles = i === EVERGREEN.conifer || (i >= EVERGREEN.pine && i <= EVERGREEN.yew);
+      const pollen = smoothStep(108, 132, day) * (1 - smoothStep(143, 166, day));
+      details[i].set(spring, needles ? turned * (aged[0] - 1) : 0, bloom * pollen, fruit * turned);
+      continue;
+    }
     const autumn = autumnTints[i];
-    if (!autumn) continue;
     palette[i].set(
       1 + 0.55 * spring + (autumn.r / summerTint.r - 1) * turned,
       1 + 0.27 * spring + (autumn.g / summerTint.g - 1) * turned,
@@ -116,13 +153,17 @@ export function refreshTreeSeason(now) {
 
 // Four low integer values encode the existing geometry and bark choice, the fraction keeps the existing seed.
 export function packTreeStyle(species, random, group) {
-  const profile = Number.isInteger(group) && group >= 0 && group < phenology.length
+  const profile = Number.isInteger(group) && group >= 0 && group < palette.length
     ? group : species === 3 ? 1 : 0;
   return species + 4 * profile + Math.min(0.999, Math.max(0, random));
 }
 
 export function treeSeasonNodes(style) {
   return paletteUniform.element(floor(style.div(4)));
+}
+
+export function evergreenDetailNodes(style) {
+  return detailUniform.element(floor(style.div(4)));
 }
 
 refreshTreeSeason();

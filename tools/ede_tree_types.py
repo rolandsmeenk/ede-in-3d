@@ -51,14 +51,12 @@ def provincial(path):
             yield tuple(feature['geometry'][axis] for axis in ('x', 'y')), a['soortnaam_boom']
 
 
-def match(sites, rows, flag, reach):
+def pairs(sites, points, flag, reach):
     """Only unambiguous mutual nearest neighbours, tighter tolerance outside the original source."""
-    if not rows or not sites:
-        return {}
-    points, labels = zip(*rows)
+    if not len(points) or not sites:
+        return
     distances, indices = cKDTree([t.rd for t in sites]).query(points, k=2)
     reverse, nearest = cKDTree(points).query([t.rd for t in sites], k=2)
-    result = {}
     for i, index in enumerate(indices[:, 0]):
         tree = sites[index]
         limit = reach if tree.sources & flag else .75
@@ -66,7 +64,13 @@ def match(sites, rows, flag, reach):
             continue
         if min(distances[i, 1], reverse[index, 1]) - distances[i, 0] < .3:
             continue
-        if name := model(labels[i]):
+        yield tree, i, distances[i, 0]
+
+
+def match(sites, rows, flag, reach):
+    result = {}
+    for tree, i, _ in pairs(sites, [p for p, _ in rows], flag, reach):
+        if name := model(rows[i][1]):
             result[tree.world] = name
     return result
 
@@ -92,7 +96,7 @@ def main():
     print('Municipal', len(city), 'provincial', len(province), 'held', len(conflicts),
           'total', counts.total(), counts)
     data = json.dumps(dict(version=1, groups=groups), separators=(',', ':'), sort_keys=True)
-    (ROOT / 'assets/ede-tree-types.json.gz').write_bytes(gzip.compress(data.encode(), mtime=0))
+    (ROOT / 'tools/data/ede-tree-types-base.json.gz').write_bytes(gzip.compress(data.encode(), mtime=0))
 
 
 if __name__ == '__main__':

@@ -203,14 +203,15 @@ def merge_surveyed(sites, records, frame):
             sites.append(surveyed)
 
 
-def pack(trees):
+def pack(trees, *, preserve_order=False):
     expanded = any(t.sources & (MOR | ROADSIDE | AHN | PHENOLOGY) for t in trees)
     has_crowns = any(t.sources & SURVEYED for t in trees)
     rows = [(round(t.world[0] / STEP), round(t.world[1] / STEP),
              min(65535, round(t.height * 10)), min(255, round(t.diameter)),
              t.species, t.sources, min(255, round(t.crown_width * 10)), t.season_group) for t in trees]
     tile_step = round(TILE / STEP)
-    rows.sort(key=lambda row: (row[0] // tile_step, row[1] // tile_step, row))
+    if not preserve_order:
+        rows.sort(key=lambda row: (row[0] // tile_step, row[1] // tile_step, row))
     wide = any(not (-32768 <= row[0] <= 32767 and -32768 <= row[1] <= 32767) for row in rows)
     record = struct.Struct('<iiHBBB' if wide else '<hhHBBB')
     version = b'EDT4' if wide else b'EDT3' if expanded else b'EDT2' if has_crowns else b'EDT1'

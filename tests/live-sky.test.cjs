@@ -76,7 +76,9 @@ async function loadLighting() {
     'three/addons/lights/SunLight.js': {},
     'three/addons/lights/SunLightNode.js': {},
     './tsl-materials.js': { setPhotoFrost() {}, cityUniforms: {
-      uWindowLights: { value: { set() {} } }, uRoadWetness: {}, uRoadPuddles: {}, uWaterIce: {}
+      uWindowLights: { value: { set() {} } }, uFacadeLights: { value: new THREE.Vector2() },
+      uRoomLights: { value: new THREE.Vector2() },
+      uRoadWetness: {}, uRoadPuddles: {}, uWaterIce: {}
     } },
     './ede-snow.js': { snowCover: { value: 0 }, waterSnowCover: { value: 0 }, rinkSnowCover: { value: 0 } },
     './live-sky.js': await liveSky,
@@ -203,4 +205,70 @@ test('window emission is off in both daylight presets and fades in after sunset 
   const dusk = liveWindowLights(date, -2);
   const night = liveWindowLights(date, -4);
   assert.ok(dusk.every((level, i) => level > 0 && level < night[i]));
+});
+
+test('displays close in stages after shopping hours while galleries stay on until dawn', async () => {
+  const { liveBuildingLights, PRESET_FACADE_LIGHTS, windowLightKey } = await import('../js/ede-window-lights.js');
+  const at = (date, elevation = -10) => liveBuildingLights(new Date(date), elevation).facade;
+  const thursday = '2026-11-19T20:00:00Z';
+  const evening = at(thursday);
+  assert.deepEqual(at(thursday, 1), [0, 0]);
+  assert.deepEqual(at(thursday, -0.83), [0, 0]);
+  const dusk = at(thursday, -2);
+  assert.equal(dusk[0], evening[0]);
+  assert.ok(dusk[1] > 0 && dusk[1] < evening[1]);
+  assert.deepEqual(at('2026-06-25T19:00:00Z'), evening, 'local time follows DST');
+  assert.ok(at('2026-11-20T20:00:00Z')[0] > evening[0], 'late shopping on Friday');
+  const late = at('2026-11-19T22:00:00Z'), night = at('2026-11-20T02:00:00Z');
+  assert.ok(evening[0] > 0.7 && evening[0] > late[0] && late[0] > night[0]);
+  assert.equal(evening[1], 1);
+  assert.equal(night[1], 1);
+  assert.deepEqual(PRESET_FACADE_LIGHTS.midday, [0, 0]);
+  assert.deepEqual(PRESET_FACADE_LIGHTS.golden, [0, 0]);
+  assert.ok(PRESET_FACADE_LIGHTS.twilight[0] > 0.8);
+  assert.deepEqual(PRESET_FACADE_LIGHTS.midnight, evening);
+  const mixed = { id: 'w1', bagUse: 'mixed' };
+  assert.equal(Math.floor(windowLightKey(mixed)), 4);
+  assert.equal(Math.floor(windowLightKey({ ...mixed, hasShop: true })), 6);
+  assert.equal(windowLightKey({ ...mixed, hasShop: true }, 0, 0, 'stal'), 0);
+});
+
+test('residents leave in the morning, return for the evening and sleep at home', async () => {
+  const { householdActivity, liveBuildingLights } = await import('../js/ede-window-lights.js');
+  const at = (hour, date = '2026-12-10') => householdActivity({ date, seconds: hour * 3600 });
+  assert.ok(at(10).home < at(20).home);
+  assert.ok(at(10).atOffice > at(18).atOffice && at(18).atOffice > at(21).atOffice);
+  assert.ok(at(3).home > .9 && at(3).asleep > .9);
+  assert.ok(at(7).active > at(7, '2026-12-12').active);
+  assert.ok(at(23, '2026-12-11').active > at(23).active);
+  assert.equal(at(24, '2026-12-24').active, at(0, '2026-12-25').active);
+  const lights = hour => liveBuildingLights(new Date('2026-12-10T' + hour + ':00:00+01:00'), -10);
+  const evening = lights('20'), late = lights('23'), night = lights('03');
+  assert.ok(evening.windows[0] > .65 && evening.windows[1] < .05);
+  assert.ok(evening.rooms.every(level => level < evening.windows[0] / 2));
+  assert.ok(late.rooms[1] > evening.rooms[1] && late.windows[0] < evening.windows[0]);
+  assert.ok(night.windows[0] < .02 && night.rooms.every(level => level < .02));
+  assert.equal(night.facade[1], 1);
+});
+
+test('offices follow region Midden breaks, short days and public holidays in local time', async () => {
+  const { householdActivity, liveBuildingLights } = await import('../js/ede-window-lights.js');
+  const { edeDayType, createEdeCityActivity } = await import('../js/ede-city-clock.js');
+  const staff = date => householdActivity({ date, seconds: 10 * 3600 }).atOffice;
+  const ordinary = staff('2026-07-13');
+  assert.equal(edeDayType('2026-07-17').schoolHoliday, false);
+  assert.equal(edeDayType('2026-07-18').schoolBreak, 'summer');
+  assert.equal(edeDayType('2026-08-30').schoolBreak, 'summer');
+  assert.equal(staff('2026-08-31'), ordinary);
+  assert.ok(staff('2026-07-20') < ordinary && staff('2026-07-20') > staff('2026-12-21'));
+  for (const date of ['2026-02-16', '2026-04-29', '2026-10-19', '2026-12-21']) {
+    assert.ok(staff(date) < ordinary && staff(date) > staff('2026-12-25'));
+    assert.ok(createEdeCityActivity({ date, seconds: 36000 }, { calendar: true }).schoolHoliday);
+  }
+  assert.ok(staff('2026-12-24') < staff('2026-12-21'));
+  assert.ok(staff('2026-11-07') < staff('2026-11-06') && staff('2026-11-06') < ordinary);
+  assert.ok(staff('2027-05-07') < staff('2027-05-14'), 'Friday after Ascension');
+  const office = date => liveBuildingLights(new Date(date + 'T17:00:00+01:00'), -6).windows[1];
+  assert.ok(office('2026-12-14') > office('2026-12-21') && office('2026-12-21') > office('2026-12-25'));
+  assert.equal(edeDayType('2032-12-27').schoolBreak, 'christmas');
 });

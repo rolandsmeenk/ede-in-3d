@@ -77,6 +77,21 @@ export async function loadLidarTrees() {
   }
 }
 
+export function lidarSeed(x, z) {
+  return (Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0;
+}
+
+export function lidarTreeFamily(x, z, cover, random = lidarSeed(x, z)) {
+  const shape = ((random >>> 4) & 65535) / 65536;
+  return woodlandTreeSpecies(cover, x, z, shape < 0.58 ? 0 : shape < 0.8 ? 1 : 2);
+}
+
+export function lidarTreePrediction(cover, predictions, scores, n) {
+  if (scores && cover !== 2 && cover !== 4 && scores[n * 2 + 1] >= predictions.threshold) {
+    return predictions.accepted[scores[n * 2]];
+  }
+}
+
 // Keep the packed data near the camera only. Missing or pending tiles leave the original woodland intact.
 export function createLidarStream(source, records, heightAt, coverAt, read = request) {
   const { manifest, sizes, predictions } = source;
@@ -177,16 +192,13 @@ export function createLidarStream(source, records, heightAt, coverAt, read = req
         const distance = Math.sqrt(d2 + dy * dy);
         if (distance > 90 && direction &&
             dx * direction.x + dy * direction.y + dz * direction.z < distance * cosine - 35) continue;
-        const random = (Math.imul(Math.round(x * 10), 73856093) ^
-          Math.imul(Math.round(z * 10), 19349663)) >>> 0;
+        const random = lidarSeed(x, z);
         const fraction = (random & 65535) / 65536;
         if (distance > 500 + ((random >>> 8) & 65535) * (100 / 65536) ||
             fraction > density + (1 - density) * Math.max(0, (500 - distance) / 350)) continue;
-        const shape = ((random >>> 4) & 65535) / 65536;
         const cover = coverAt?.(x, z);
-        const species = woodlandTreeSpecies(cover, x, z, shape < 0.58 ? 0 : shape < 0.8 ? 1 : 2);
-        const model = scores && cover !== 2 && cover !== 4 && scores[n * 2 + 1] >= predictions.threshold
-          ? predictions.accepted[scores[n * 2]] : undefined;
+        const species = lidarTreeFamily(x, z, cover, random);
+        const model = lidarTreePrediction(cover, predictions, scores, n);
         const drawn = draw(x, ground[n], z, height, view.getUint8(i + 5) / 10, species, distance, model);
         if (drawn) {
           stats.visible++;

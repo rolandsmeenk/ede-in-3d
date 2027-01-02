@@ -5,6 +5,7 @@ import { createFacadeSurfaceTexture } from './ede-facade-material.js';
 import { createSurveyLandmark, surveyLabel, surveyOpeningFits, surveyPanel, surveyWindow } from './ede-survey-landmark.js';
 import { EDE_VELDHUIZEN_LANDMARKS, VELDHUIZEN_SURVEYS } from './ede-veldhuizen-survey.js';
 import { getTerrain, terrainHeightAt } from './terrain.js';
+import { GalleryLights } from './ede-gallery-lights.js';
 
 export { EDE_VELDHUIZEN_LANDMARKS };
 
@@ -87,7 +88,7 @@ function bellFacade(wall, displayed) {
       if (top - bottom < 1.58) continue;
       if (retail) {
         const paint = [displayGlass, 0x45565b, 0x5e685f][(i + buildingIndex) % 3];
-        if (!surveyWindow(wall, l, r, bottom, top, { frame: timber, color: paint, columns: 3 })) continue;
+        if (!surveyWindow(wall, l, r, bottom, top, { frame: timber, color: paint, columns: 3, storefront: true })) continue;
         surveyPanel(wall, l, r, bottom + 0.47, bottom + 0.61, 0x44483f, 0.053);
         surveyPanel(wall, l, r, top - 0.15, top + 0.07, timber, 0.075);
         if (surveyOpeningFits(wall, l, r, top + 0.22, top + 0.65)) {
@@ -209,7 +210,9 @@ function accessSpan(batch, trim, colliders, platforms, id, start, end, width, ri
 
 function globe(trim, x, z, y) {
   trim.solid(new THREE.CylinderGeometry(0.036, 0.050, 2.65, 6).translate(x, y + 1.325, z), 0x858780);
+  const first = trim.vertices.length;
   trim.solid(new THREE.IcosahedronGeometry(0.19, 1).translate(x, y + 2.68, z), 0xf2eee1);
+  trim.markApartment(first, true);
 }
 
 function bellestein(_footprints, site) {
@@ -291,7 +294,7 @@ function bellestein(_footprints, site) {
   return group;
 }
 
-function laathofFacade(wall) {
+function laathofFacade(wall, lights) {
   const { building, width, normal, high, low, base } = wall;
   const plinth = low < base + 0.15 && high < -7.08;
   if (width < 1.3) return plinth ? brownBrick : concrete;
@@ -312,6 +315,9 @@ function laathofFacade(wall) {
         const u = pitch * n + 0.30, v = pitch * (n + 1) - 0.50;
         const tint = [0x56605c, 0x666e66, 0x525c5c][(n + Math.round(y) + 12) % 3];
         if (!surveyWindow(wall, u, v, lo, hi, { frame: 0xc7c7bc, color: tint, columns: 3 })) continue;
+        if (normal.z < -0.70 && y > -9) {
+          lights.add(wall, (u + v) / 2, lo, Math.min(hi + 0.48, high - 0.04), { span: pitch });
+        }
         if (normal.z > 0.70) surveyPanel(wall, u + 0.18, u + 0.63, lo + 0.11, hi - 0.10, 0x919489, 0.047, 0.28);
       }
     }
@@ -396,8 +402,10 @@ function laathof(_footprints, site) {
     }
     return { ...b, roofColors };
   });
-  const group = createSurveyLandmark(site, buildings, laathofFacade,
+  const lights = new GalleryLights();
+  const group = createSurveyLandmark(site, buildings, wall => laathofFacade(wall, lights),
     ({ trim }) => buildings.forEach(building => decorateTerraces(trim, building)));
+  lights.attach(group);
   surfaceFinish(group);
   return group;
 }

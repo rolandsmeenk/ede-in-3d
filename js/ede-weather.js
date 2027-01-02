@@ -78,10 +78,12 @@ export function weatherCondition(code) {
   return 'Cloud conditions';
 }
 
+const freezingRain = reading => [56, 57, 66, 67].includes(reading?.code);
+
 function trafficCondition(reading, temperature) {
   const condition = reading && weatherCondition(reading.code);
   if (condition === 'Snow' || reading?.snowfall > 0) return 'snow';
-  if (temperature <= 0 || [56, 57, 66, 67].includes(reading?.code)) return 'frost';
+  if (temperature <= 0 || freezingRain(reading)) return 'frost';
   if (condition === 'Fog') return 'fog';
   if (reading?.rain > 0 || reading?.showers > 0 ||
       ['Rain', 'Showers', 'Thunderstorms', 'Drizzle'].includes(condition)) return 'rain';
@@ -463,6 +465,12 @@ export function createLiveWeather({ onChange, request = fetchWeather, requestAur
     get state() { return state; },
     get activeReading() { return active; },
     get trafficCondition() { return roadConditions; },
+    get spreaderMode() {
+      if (enabled) return 'live';
+      // The winter rain presets use ordinary rain codes but a sub-zero temperature.
+      const icyRain = freezingRain(preset) || (presetTemperature <= 0 && (preset?.rain > 0 || preset?.showers > 0));
+      return roadConditions === 'snow' || icyRain ? 'simulated' : 'off';
+    },
     get activityWeather() { return activityWeather; },
     get windReading() { return sceneReading ?? PRESET_WIND; },
     get turbineWind() { return sceneReading?.turbineWind ?? sceneReading ?? PRESET_WIND; }

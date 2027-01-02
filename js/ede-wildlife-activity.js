@@ -6,6 +6,8 @@ const TAU = 2 * Math.PI;
 // Viewpoints follow mapped paths. Sites are centres of simulated movements, never observations.
 const pondPath = { x: -3075.7, z: 623 };
 const sandTrack = { x: 1403.3, z: -6202.3 };
+// Look past the east edge of the screen, clear of the wall's sight collider.
+const reemstScreen = { x: 7525.25, z: 125.1 };
 export const WILDLIFE_GUIDE = {
   peregrine: {
     name: 'Peregrine falcon', hint: 'ENKA · Look high above the large chimney in daylight.',
@@ -100,6 +102,56 @@ export const WILDLIFE_GUIDE = {
     viewpoint: { x: 4014.4, z: 337.6 }, heading: -1.31, pitch: -.05, preview: '2026-05-10T11:00',
     site: { x: 4007.6, z: 338, range: 38 },
   },
+  'red-squirrel': {
+    name: 'Red squirrel', nl: 'eekhoorn', hint: 'Wekeromse Zand · Follow the red tail up a trunk and across the gap between branches.',
+    viewpoint: { x: 1506.5, z: -6115.9 }, heading: 1.20, pitch: -.13, preview: '2026-06-14T09:30',
+    site: { x: 1514, z: -6113, range: 49 },
+  },
+  'brown-hare': {
+    name: 'European hare', nl: 'haas', hint: 'Schampsteeg · Watch for long black-tipped ears and a sprint through the meadow at dawn or dusk.',
+    viewpoint: { x: -4090, z: -1155.3 }, heading: -.047, pitch: .067, preview: '2026-06-14T06:35',
+    site: { x: -4091, z: -1134, range: 90 },
+  },
+  kingfisher: {
+    name: 'Common kingfisher', nl: 'ijsvogel', hint: 'Veldhuizerbos · A blue flash dives from a branch above the pond. Wait for it to surface.',
+    viewpoint: { x: -3086.3, z: 528.52 }, town: true, heading: 1.45, pitch: .178, preview: '2026-05-04T10:30',
+    site: { x: -3077.5, z: 529.6, range: 48, pond: 'water65' },
+  },
+  'pine-marten': {
+    name: 'Pine marten', nl: 'boommarter', hint: 'Planken Wambuis · Look up for a golden throat and a long tail moving along the branches around dusk.',
+    viewpoint: { x: 7503.2, z: 200.1 }, heading: 1.346, pitch: -.4, preview: '2026-07-12T20:33',
+    site: { x: 7510.2, z: 201.7, range: 64 },
+  },
+  'black-woodpecker': {
+    name: 'Black woodpecker', nl: 'zwarte specht', hint: 'Wekeromse Zand · Find a large black bird hammering a tree trunk in daylight.',
+    viewpoint: { x: 1570.1, z: -6126.9 }, heading: 1.993, pitch: .006, preview: '2026-06-14T10:00',
+    site: { x: 1577, z: -6130, range: 58 },
+  },
+  nuthatch: {
+    name: 'Eurasian nuthatch', nl: 'boomklever', hint: 'Huis Kernhem · Watch for a blue-grey bird creeping headfirst down a tree.',
+    viewpoint: { x: -991.5, z: -755.4 }, town: true, heading: -.951, pitch: .005, preview: '2026-05-04T09:00',
+    site: { x: -997.1, z: -751.4, range: 43 },
+  },
+  'alpine-newt': {
+    name: 'Alpine newt', nl: 'alpenwatersalamander', hint: 'Wekeromse Zand · Look close to the pool edge on mild spring days for a rippling blue tail.',
+    viewpoint: { x: 452.1, z: -6371.9 }, heading: -1.544, pitch: .34, preview: '2026-05-10T12:15',
+    site: { x: 444.6, z: -6371.7, range: 23, pond: 'north-water100' },
+  },
+  'green-woodpecker': {
+    name: 'Green woodpecker', nl: 'groene specht', hint: 'Planken Wambuis · Scan the ground beside the trail for a red crown bobbing among the leaves.',
+    viewpoint: { x: 7505.9, z: 210.5 }, heading: -2.039, pitch: .185, preview: '2026-05-04T11:00',
+    site: { x: 7498, z: 206.5, range: 51 },
+  },
+  'new-forest-pony': {
+    name: 'New Forest pony', nl: 'New Forest-pony', hint: 'Planken Wambuis · Look out from Nieuw Reemst towards the chestnut ponies grazing together.',
+    viewpoint: reemstScreen, heading: -2.531, pitch: .034, preview: '2026-06-14T11:45',
+    site: { x: 7501.4, z: 91, range: 157, count: 3 },
+  },
+  sayaguesa: {
+    name: 'Sayaguesa cattle', nl: 'sayaguesa-rund Spaanse runderen', hint: 'Planken Wambuis · From Nieuw Reemst, watch the long horns rise as the cattle chew the cud.',
+    viewpoint: reemstScreen, heading: 3.005, pitch: .042, preview: '2026-06-14T14:00',
+    site: { x: 7530.5, z: 87, range: 157, count: 2 },
+  },
 };
 
 // Leave space for the pedestrian teleport clearance at the end railing.
@@ -148,6 +200,16 @@ export function wildlifeActivity({ date, calendar, season, minute, sunElevation,
     kestrel: flying && !(windSpeed > 40),
     stonechat: monthDay >= 301 && monthDay <= 1031 && flying,
     'lesser-spotted-woodpecker': flying,
+    'red-squirrel': flying,
+    'brown-hare': (morning || dusk) && weather !== 'snow',
+    kingfisher: flying && weather !== 'frost',
+    'pine-marten': dusk && dry,
+    'black-woodpecker': flying,
+    nuthatch: daylight,
+    'alpine-newt': daylight && monthDay >= 301 && monthDay <= 731 && temperature >= 9,
+    'green-woodpecker': daylight,
+    'new-forest-pony': sunElevation > -3,
+    sayaguesa: sunElevation > -3,
     skylark: monthDay >= 301 && monthDay <= 715 && sunElevation > 5
       && minute < 16 * 60 && (dry || weather === 'frost') && !(windSpeed > 37),
     nightjar: monthDay >= 501 && monthDay <= 815 && afternoon && sunElevation <= -1.5

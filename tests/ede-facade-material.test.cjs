@@ -48,6 +48,48 @@ test('diagonal building walls keep openings in wall-local positions with blank s
   assert.ok(atlas.byteLength > data.length);
 });
 
+test('the display mask follows tall storefronts and leaves other glass, mullions and doors alone', async () => {
+  const wall = { a: [0, 0], b: [8, 0], minY: 0, height: 7, wallType: 'street', openings: [
+    { kind: 'storefront', x: 0.2, y: 0.2, width: 4, height: 4.5, frame: 0.12, panes: 2 },
+    { kind: 'door', x: 5, y: 0, width: 1, height: 2.2 },
+    { kind: 'window', x: 0.2, y: 5, width: 4, height: 1.5 },
+  ] };
+  const atlas = buildFacadeMaskAtlas([wall]);
+  const { data, width, height } = atlas.displays.image;
+  const sample = (x, y) => {
+    const [u, v] = projectFacadeUv(wall, atlas.rects.get(wall), x, y, 0);
+    return data[Math.floor(u * width) + width * Math.floor(v * height)];
+  };
+  assert.equal(sample(1.2, 1), 255);
+  assert.equal(sample(1.2, 4), 255);
+  assert.equal(sample(2.2, 2), 0);
+  assert.equal(sample(5.5, 1), 0);
+  assert.equal(sample(1.2, 6), 0);
+  const streamed = await buildFacadeMaskAtlasIncrementally([wall], () => true);
+  assert.deepEqual(Buffer.from(streamed.displays.image.data), Buffer.from(data));
+  assert.equal(buildFacadeMaskAtlas([{ ...wall, openings: wall.openings.slice(1) }]).displays, undefined);
+});
+
+test('a measured window has one switch across panes and a separate one from its neighbours', async () => {
+  const wall = { a: [0, 0], b: [9, 0], height: 7.3, minY: 0, wallType: 'street', openings: [
+    { kind: 'window', x: .2, y: .8, width: 4, height: 2.5, panes: 3 },
+    { kind: 'window', x: 5, y: .8, width: 2, height: 1.8 },
+    { kind: 'window', x: .2, y: 4, width: 4, height: 1.5 },
+  ] };
+  const atlas = buildFacadeMaskAtlas([wall]);
+  const { data, width, height } = atlas.rooms.image;
+  const sample = (x, y) => {
+    const [u, v] = projectFacadeUv(wall, atlas.rects.get(wall), x, y, 0);
+    return data[Math.floor(u * width) + width * Math.floor(v * height)];
+  };
+  assert.ok(sample(1, 1) > 0 && sample(1, 1) < 128);
+  assert.equal(sample(1, 1), sample(3.9, 3.1));
+  assert.notEqual(sample(1, 1), sample(6, 1));
+  assert.ok(sample(1, 5) >= 128);
+  const streamed = await buildFacadeMaskAtlasIncrementally([wall], () => true);
+  assert.deepEqual(streamed.rooms.image.data, data);
+});
+
 test('streamed wall masks retain the eager texture bytes and stop on cancellation', async () => {
   const wall = { a: [0, 0], b: [4, 0], minY: 0, height: 3.2, wallType: 'street', openings: [
     { kind: 'window', x: 1, y: 1.1, width: 2, height: 1.4 },

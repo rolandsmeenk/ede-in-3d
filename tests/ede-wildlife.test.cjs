@@ -62,6 +62,12 @@ test('local encounters respect morning, evening, season and weather windows', ()
   assert.ok(!select({ ...daylight, temperature: 11 })['sand-lizard']);
   assert.ok(!select({ ...daylight, date: '2026-12-01' }).stonechat);
   const rain = select({ ...daylight, weather: 'rain' });
+  assert.ok(dawn['brown-hare'] && !select(daylight)['brown-hare']);
+  assert.ok(select(twilight)['pine-marten'] && !select(daylight)['pine-marten']);
+  assert.ok(!rain.kingfisher && !rain['black-woodpecker'] && !rain['red-squirrel']);
+  assert.ok(select(daylight)['alpine-newt']);
+  assert.ok(!select({ ...daylight, temperature: 7 })['alpine-newt']);
+  assert.ok(!select({ ...daylight, date: '2026-09-10' })['alpine-newt']);
   assert.ok(rain.heron && rain.gadwall && rain.coot);
   assert.ok(!rain.kestrel && !rain.buzzard && !rain['lesser-spotted-woodpecker']);
   const wambuis = { x: 7500, z: 120 };
@@ -126,17 +132,62 @@ async function wildlifeHarness() {
   const sheepFleeceInfluences = [0];
   const models = load('ede-wildlife-models.js', { 'three/webgpu': three, './ede-civic-landmarks.js': civic,
     './tree-seasons.js': { sheepFleeceInfluences } });
+  const encounters = load('ede-wildlife-encounters.js', {
+    'three/webgpu': three, './ede-civic-landmarks.js': civic, './ede-wildlife-models.js': models,
+  });
   const local = load('ede-wildlife-local.js', {
     'three/webgpu': three, './ede-civic-landmarks.js': civic, './ede-wildlife-models.js': models,
+    './ede-wildlife-encounters.js': encounters,
   });
   const { createEdeWildlife } = load('ede-wildlife.js', {
     'three/webgpu': three, './ede-wildlife-models.js': models, './ede-wildlife-local.js': local,
+    './ede-wildlife-rigs.js': { loadWildlifeRig() {}, disposeWildlifeAnimal: animal => animal.group.removeFromParent() },
     './ede-wildlife-activity.js': activity, './ede-wildlife-routes.js': routes,
   });
   const scene = new three.Scene();
   scene.matrixWorldAutoUpdate = false;
-  return { scene, three, civic, sheepFleeceInfluences, createEdeWildlife };
+  return { scene, three, civic, sheepFleeceInfluences, createEdeWildlife, createLocalAnimal: local.createLocalAnimal };
 }
+
+test('local mammals keep walking through turns and face the tangent of their route', async () => {
+  const { createLocalAnimal, three } = await wildlifeHarness();
+  for (const kind of ['fox', 'badger', 'roe-deer']) {
+    const animal = createLocalAnimal(kind, 0);
+    let distance = 0, turning = false;
+    animal.rig = { walk(value) { distance = value; } };
+    const position = new three.Vector3(), ahead = new three.Vector3();
+    for (let i = 0; i <= 1600; i++) {
+      position.copy(animal.group.position);
+      const previous = distance, yaw = animal.group.rotation.y;
+      animal.pose(i / 40, { x: 0, z: 0 }, () => 0);
+      if (!i) continue;
+      position.subVectors(animal.group.position, position);
+      assert.ok(Math.abs(position.length() - (distance - previous)) < .0001, kind);
+      ahead.set(0, 0, 1).applyQuaternion(animal.group.quaternion);
+      assert.ok(position.normalize().dot(ahead) > .998, kind);
+      if (Math.abs(animal.group.rotation.y - yaw) > .01) turning = true;
+    }
+    assert.ok(turning, kind);
+  }
+});
+
+test('a walking sheep keeps its supporting hooves planted on the route', async () => {
+  const { three, createEdeWildlife, scene } = await wildlifeHarness();
+  const route = routes.EDE_FLOCK_ROUTES[0];
+  const system = createEdeWildlife(scene, () => 0, () => ({}));
+  const camera = { x: 4325, y: 7, z: 1076 };
+  const feet = new three.Matrix4();
+  function toe(time) {
+    const seconds = route.departure + time;
+    system.update(.1, camera, { ...daylight, seconds, minute: Math.floor(seconds / 60) });
+    const hooves = scene.getObjectByName(route.name).getObjectByName('Cloven hooves');
+    hooves.getMatrixAt(3, feet);
+    return new three.Vector3().setFromMatrixPosition(feet);
+  }
+  const step = .76 * route.sheep[0][3] / .72;
+  assert.ok(toe(19.05 * step).distanceTo(toe(19.55 * step)) < .002);
+  assert.ok(toe(19.81 * step).y > .05);
+});
 
 test('guide visits produce the chosen animal with the Ede clock, terrain and mapped habitats', async (t) => {
   const { scene, three, civic, createEdeWildlife } = await wildlifeHarness();
@@ -160,8 +211,8 @@ test('guide visits produce the chosen animal with the Ede clock, terrain and map
   const [, left, right] = platform.outer;
   assert.ok(Math.hypot((left.x + right.x) / 2 - deck.x, (left.z + right.z) / 2 - deck.z) > .625);
   const entries = Object.entries(activity.WILDLIFE_GUIDE);
-  assert.equal(entries.length, 20);
-  assert.equal(entries.filter(([, entry]) => entry.town).length, 8);
+  assert.equal(entries.length, 30);
+  assert.equal(entries.filter(([, entry]) => entry.town).length, 10);
   for (const [id, { preview, landmark, heading, viewpoint }] of entries) {
     const [date, clock] = preview.split('T');
     const [hour, minute] = clock.split(':').map(Number);
@@ -173,6 +224,11 @@ test('guide visits produce the chosen animal with the Ede clock, terrain and map
     if (activity.wildlifeActivity(state).mammal === id) system.update(17, camera, state);
     const target = system.targets.find(target => target.species === id);
     assert.ok(target && Number.isFinite(target.position.distanceTo(camera)), id);
+    if (id === 'new-forest-pony' || id === 'sayaguesa') {
+      const herd = system.targets.filter(t => t.species === id);
+      assert.equal(herd.length, id === 'new-forest-pony' ? 3 : 2);
+      for (const other of herd.slice(1)) assert.ok(target.position.distanceTo(other.position) > 3);
+    }
     const model = scene.getObjectByName(activity.WILDLIFE_GUIDE[id].name);
     assert.ok(model.visible, id);
     model.traverse(part => {
@@ -186,6 +242,67 @@ test('guide visits produce the chosen animal with the Ede clock, terrain and map
       assert.ok(!system.targets.includes(target) && !model.visible);
     }
   }
+});
+
+test('the kingfisher returns to the same perch and the newt stays in its own pool', async t => {
+  const { scene, createEdeWildlife } = await wildlifeHarness();
+  const { EDE_DATA, pointInPoly, waterAtExact } = await import('../js/city-config.js');
+  const { loadEdePondLevels } = await import('../js/ede-water-levels.js');
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const levels = await loadEdePondLevels();
+  const system = createEdeWildlife(scene, () => 0, () => ({}), levels);
+  for (const id of ['kingfisher', 'alpine-newt']) {
+    const entry = activity.WILDLIFE_GUIDE[id];
+    const { ring } = EDE_DATA.water.find(feature => feature.id === entry.site.pond);
+    const level = levels.get(entry.site.pond).y;
+    const camera = { ...entry.viewpoint, y: 1.68 };
+    let first, submerged = 0, travelled = 0;
+    for (let i = 0; i <= 420; i++) {
+      system.update(.05, camera, daylight);
+      const target = system.targets.find(t => t.species === id);
+      if (!target) {
+        assert.equal(id, 'kingfisher');
+        const perch = scene.getObjectByName(entry.name);
+        assert.ok(perch.visible && !perch.children[1].visible);
+        submerged++;
+        continue;
+      }
+      const { x, y, z } = target.position;
+      assert.ok(pointInPoly(ring, x, z) && waterAtExact(x, z), id);
+      if (id === 'alpine-newt') assert.ok(Math.abs(y - level) < .01);
+      first ??= target.position.clone();
+      travelled = Math.max(travelled, first.distanceTo(target.position));
+      if (id === 'kingfisher' && i === 120) {
+        assert.ok(submerged > 0 && first.y > level + 1);
+        assert.ok(first.distanceTo(target.position) < .001);
+      }
+    }
+    assert.ok(travelled > .7, id);
+  }
+});
+
+test('climbers follow the branches and the hare bounds across the meadow', async () => {
+  const { createLocalAnimal, three } = await wildlifeHarness();
+  const pose = id => {
+    const animal = createLocalAnimal(id, 0);
+    return t => {
+      animal.pose(t, { x: 0, z: 0 }, () => 0);
+      const model = animal.perched ?? animal.group;
+      return { position: model.position.clone(), up: new three.Vector3(0, 1, 0).applyQuaternion(model.quaternion) };
+    };
+  };
+  const squirrel = pose('red-squirrel');
+  assert.ok(squirrel(1.3).position.y - squirrel(0).position.y > .4);
+  assert.ok(squirrel(2.23).position.y > squirrel(1.3).position.y + .26);
+  assert.ok(squirrel(3.6).position.z > 2);
+  const marten = pose('pine-marten');
+  assert.ok(marten(1.7).position.y > 4 && marten(1.7).position.z - marten(5.1).position.z > 3);
+  const nuthatch = pose('nuthatch');
+  assert.ok(nuthatch(0).up.y < -.9 && nuthatch(1).position.y < nuthatch(0).position.y);
+  assert.ok(nuthatch(3).up.y > .9);
+  const hare = pose('brown-hare');
+  assert.ok(hare(2.5).position.x - hare(0).position.x > 7);
+  assert.ok(hare(0).position.distanceTo(hare(7.6).position) < .001);
 });
 
 test('pond encounters follow mapped water levels and keep diving birds out of focus', async (t) => {
@@ -286,7 +403,7 @@ test('the checklist pauses while hidden, logs a species once and restores only k
   }
   const { guide, nodes, count, message } = start();
   const search = nodes['wildlife-search'];
-  for (const [query, expected] of [['Veldhuizerbos', 5], ["daubenton's", 1], ['shark', 0], ['', 20]]) {
+  for (const [query, expected] of [['Veldhuizerbos', 6], ['ijsvogel', 1], ['boommarter', 1], ["daubenton's", 1], ['shark', 0], ['', 30]]) {
     search.value = query;
     search.input();
     assert.equal(nodes['wildlife-list'].children.filter(row => !row.hidden).length, expected);
@@ -297,16 +414,16 @@ test('the checklist pauses while hidden, logs a species once and restores only k
   guide.update(.2, camera, targets, false);
   guide.update(.2, camera, targets, true);
   guide.update(.2, camera, targets, false);
-  assert.equal(count.textContent, '1/20 spotted');
+  assert.equal(count.textContent, '1/30 spotted');
   for (let i = 0; i < 5; i++) guide.update(.2, camera, targets, false);
   assert.equal(writes, 1);
   assert.equal(message.textContent, '✓ Grey wolf · 127 m');
-  assert.equal(start().count.textContent, '2/20 spotted');
+  assert.equal(start().count.textContent, '2/30 spotted');
   saved = 'invalid';
   localStorage.setItem = () => { throw new Error('Storage disabled'); };
   const privateSession = start();
   privateSession.guide.update(.4, camera, targets, false);
-  assert.equal(privateSession.count.textContent, '1/20 spotted');
+  assert.equal(privateSession.count.textContent, '1/30 spotted');
 });
 
 test('camera-local flock models reuse their geometry and update fleece and spatial sound', async () => {

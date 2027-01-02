@@ -142,12 +142,13 @@ test('De Eder Kuil keeps smooth terrain normals on the paths batched into the th
   const geometry = loadModule(read('ede-geometry.js').replace('export function* edeTerrainGeometries', 'function* edeTerrainGeometries'), {
     imports: {
       'three/webgpu': three, './city-config.js': {}, './terrain.js': terrain, './ede-road-surfaces.js': {},
-      './ede-road-cell-query.js': {}, './ede-grade.js': {},
+      './ede-road-cell-query.js': {}, './ede-grade.js': await import('../js/ede-grade.js'),
       './ede-surface-geometry.js': await import('../js/ede-surface-geometry.js'),
     },
   });
   const { createEderKuil } = loadModule(read('ede-next-landmarks.js'), { imports: {
     'three/webgpu': three, './ede-civic-landmarks.js': civic, './ede-geometry.js': geometry, './terrain.js': terrain,
+    './ede-grade.js': await import('../js/ede-grade.js'),
     './city-config.js': {}, './ede-next-survey.js': await import('../js/ede-next-survey.js'),
     './ede-memorial-plaque.js': { createMemorialPlaque: () => new three.Group() },
   } });

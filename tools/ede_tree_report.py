@@ -2,6 +2,7 @@
 import csv
 
 NAMES = {
+    'larch': 'lariks', 'locust': 'valse christusdoorn', 'spruce': 'spar', 'weeping-willow': 'treurwilg',
     'alder': 'els', 'apple': 'appel', 'ash': 'es', 'beech': 'beuk', 'birch': 'berk',
     'black-locust': 'robinia', 'cherry': 'kers', 'columnar-poplar': 'zuilpopulier',
     'copper-beech': 'rode beuk', 'douglas-fir': 'douglasspar', 'elm': 'iep',
@@ -28,7 +29,7 @@ def comparison(output, report):
     names = sorted(new['perClass'], key=NAMES.get)
     modes = {'ede': old, 'samen': pooled, 'combinatie': new}
     with (output / 'vergelijking.csv').open('w', newline='', encoding='utf-8') as stream:
-        writer = csv.writer(stream)
+        writer = csv.writer(stream, lineterminator='\n')
         writer.writerow(['soortgroep', 'model', 'referenties_ede', 'training_arnhem', 'training_utrecht',
                          'voorstellen', 'correct', 'precisie', 'herkenningsgraad', 'gemiddelde_score_0_1',
                          'vanaf_drempel', 'correct_vanaf_drempel', 'precisie_vanaf_drempel'])
@@ -69,11 +70,22 @@ def comparison(output, report):
 
     def card(title, previous, current):
         return (f'<section>{title}<strong>{percentage(current, 2)}</strong>'
-                f'<small>Voorheen {percentage(previous, 2)}</small></section>')
+                f'<small>Zonder GeoVisia {percentage(previous, 2)}</small></section>')
 
     arnhem = layers['arnhem']['used']
     utrecht = sum(v['used'] for v in layers.values()) - arnhem
-    approved = ' en '.join(NAMES[k] for k in report['validated'])
+    approved = ', '.join(NAMES[k] for k in report['validated'])
+    mor = report['mor']
+    trial = mor['paired']
+    left, right = trial['all']['without'], trial['all']['withGeoVisia']
+    source = report['geovisia']
+    matched = source['paired']
+    before, after = matched['all']['without'], matched['all']['withGeoVisia']
+    def pair(key):
+        test = matched[key]
+        return (f"{number(test['n'])} bomen van {percentage(test['without']['accuracy'], 2)} "
+                f"naar {percentage(test['withGeoVisia']['accuracy'], 2)}")
+
     html = f"""<!doctype html>
 <html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boomsoorten in Ede · Modelvergelijking</title>
@@ -96,32 +108,61 @@ thead,th:first-child{{position:static}}section{{color:#172e29;background:white;p
 </style>
 <header><b>Ede in 3D &nbsp; / &nbsp; Bomen</b><a href="vergelijking.csv" download>Alle meetwaarden als CSV</a></header>
 <h1>Boomsoorten herkennen in Ede</h1>
-<p>Dezelfde {number(new['all']['n'])} Edese bomen zijn getoetst met het lokale model en met een combinatie
+<p>De gemeente leverde via GeoVisia {number(source['records'])} bomen binnen de gemeentegrens.
+Daarmee kregen {number(source['added'])} stammen voor het eerst een 3D-soortgroep.</p>
+<h2>Hoeveel helpen de MOR-koppelingen en de nieuwe bomen?</h2>
+<p>Van de {number(sum(source['morDecisions'].values()))} onderzochte koppelingen konden we
+{number(source['morRecovered'])} bestaande bomen verrijken. Op beide posities controleerden we de kroon.
+Voor de training kwamen daar {number(mor['mor'])} voorbeelden en {number(mor['placed'])} nieuwe stammen bij.</p>
+<p>Op dezelfde {number(trial['all']['n'])} toetsbomen steeg het aantal juiste voorspellingen van
+{number(left['correct'])} naar <b>{number(right['correct'])}</b> ({percentage(left['accuracy'], 2)} naar
+{percentage(right['accuracy'], 2)}). Per soortgroep ging het gemiddelde van {percentage(left['macroRecall'], 2)}
+naar {percentage(right['macroRecall'], 2)}. Bij bestaande voorbeelden was het verschil
+{trial['earlier']['withGeoVisia']['correct']-trial['earlier']['without']['correct']:+d} en bij de extra voorbeelden
+{trial['added']['withGeoVisia']['correct']-trial['added']['without']['correct']:+d}.</p>
+<p>Beide varianten gebruiken {report['features']['total']} kenmerken, waaronder kleurverschillen binnen de kroon
+en relatieve hoogtes. We hebben de kenmerken met deze toetsvakken vergeleken. Er is geen aparte eindtoets.</p>
+<h2>Wat voegt GeoVisia toe?</h2>
+<p>We vergeleken twee trainingen van hetzelfde gecombineerde model op dezelfde {number(matched['all']['n'])}
+geschikte bomen. Alleen de extra Edese trainingsvoorbeelden verschilden. Een boom zat telkens in een ander
+kilometervak dan de trainingsbomen. De kolommen hieronder tonen de resultaten met GeoVisia.</p>
+<article>{card('Correcte voorstellen', before['accuracy'], after['accuracy'])}
+{card('Gemiddelde herkenningsgraad', before['macroRecall'], after['macroRecall'])}
+<section>Extra correcte voorstellen<strong>+{number(after['correct']-before['correct'])}</strong>
+<small>{number(after['correct'])} van {number(matched['all']['n'])} goed</small></section></article>
+<p>Bij de nieuwe referenties ging de herkenning voor {pair('added')}. Bij de eerdere referenties ging die voor
+{pair('earlier')}. De selectie vereist voldoende hoogte, blad en beelddekking. Tegenstrijdige registraties
+en bomen met een bekend aanlegjaar vanaf 2025 blijven buiten de training.</p>
+<h2>Alle geregistreerde soortgroepen</h2>
+<p>Hier tellen ook de moeilijk herkenbare bomen mee. Dezelfde {number(new['all']['n'])} Edese bomen
+zijn getoetst met het lokale model en met een combinatie
 van het lokale model en een model dat ook leerde van {number(utrecht)} bomen uit Utrecht en {number(arnhem)} uit Arnhem.</p>
-<article>{card('Correcte voorstellen', old['all']['accuracy'], new['all']['accuracy'])}
-{card(f'Precisie bij score ≥ {threshold}', old['accepted']['accuracy'], new['accepted']['accuracy'])}
-{card('Gemiddelde herkenningsgraad', old['macroRecall'], new['macroRecall'])}</article>
+<p>Het lokale model herkende {percentage(old['all']['accuracy'], 2)} correct en de combinatie
+{percentage(new['all']['accuracy'], 2)}. Beide gebruiken GeoVisia. De resultaten gelden voor bomen met een
+bekende soortgroep. De betrouwbaarheid op ongemeten bospercelen kan afwijken.</p>
 <h2>Resultaten per soortgroep</h2>
 <p><b>Precisie</b> geeft aan welk deel van de voorstellen klopt. Daaronder staat het aantal correcte voorstellen
 op het totaal. <b>Herkenningsgraad</b> geeft aan welk deel van de bekende bomen van die groep is gevonden.
 De verschillen zijn in procentpunten. Een streepje betekent dat er geen voorstellen waren.</p>
 <div tabindex="0" role="region" aria-label="Modelvergelijking per soortgroep"><table><thead>
 <tr><th></th><th colspan="2">Bomen</th><th colspan="3">Precisie</th><th colspan="3">Herkenningsgraad</th><th>Precisie</th></tr>
-<tr><th>Soortgroep</th><th>Ede</th><th>Extra</th><th>Oud</th><th>Nieuw</th><th>Δ</th>
-<th>Oud</th><th>Nieuw</th><th>Δ</th><th>Nieuw ≥ {threshold}</th></tr>
+<tr><th>Soortgroep</th><th>Ede</th><th>Extra</th><th>Lokaal</th><th>Combinatie</th><th>Δ</th>
+<th>Lokaal</th><th>Combinatie</th><th>Δ</th><th>Combinatie ≥ {threshold}</th></tr>
 </thead><tbody>{''.join(rows)}</tbody></table></div>
 <h2>Hoe lees je de scores?</h2>
 <p>Bij score {threshold} of hoger waren {number(new['accepted']['correct'])} van {number(new['accepted']['n'])}
-voorstellen correct. De oude aantallen waren {number(old['accepted']['correct'])} van {number(old['accepted']['n'])}.
-Het gemiddelde per groep telt elke groep even zwaar. De Edese toetsset bevat vooral eiken en beuken.
+voorstellen correct ({percentage(new['accepted']['accuracy'], 2)}). Het lokale model haalde
+{number(old['accepted']['correct'])} van {number(old['accepted']['n'])}.
+Het gemiddelde per groep telt elke groep even zwaar. Eiken vormen de grootste groep.
 Weinig voorbeelden en bomen uit dezelfde laan maken percentages onzeker, vooral voor zeldzame soorten en bospercelen.</p>
 <p>Elk van vijf toetsdelen bevat hele kilometervakken. Voor training en kalibratie bleef minimaal 25 meter afstand
 tot de toetsbomen. De grens voor hoge scores is per toetsdeel opnieuw bepaald en kan afwijken van die in de viewer.
-De viewer gebruikt hoge scores alleen voor <b>{approved}</b>.</p>
+De viewer gebruikt hoge scores alleen voor <b>{approved}</b>. Ook op de uitgesloten toetsvakken moeten per
+groep minstens {report['minimumValidation']} hoge scores beschikbaar zijn met minstens {threshold}% juist.</p>
 <p>Het lokale en het gezamenlijk getrainde model wegen elk voor de helft mee. Alleen de gegevens samenvoegen gaf
 {percentage(pooled['all']['accuracy'], 2)} juiste voorstellen en {percentage(pooled['macroRecall'], 2)} gemiddelde
 herkenningsgraad. De CSV bevat alle drie de varianten.</p>
-<footer>Bronnen · Gemeente Ede en Provincie Gelderland · © AHN en Beeldmateriaal Nederland 2025 via PDOK<br>
+<footer>Bronnen · <a href="https://geo.ede.nl/?@OpenData">Gemeente Ede, GeoVisia</a> en Provincie Gelderland · © AHN en Beeldmateriaal Nederland 2025 via PDOK<br>
 Geselecteerde en gegroepeerde trainingsgegevens van
 <a href="https://open.utrecht.nl/dataset/bomen/24462069-4993-4106-9e69-a52d5e56baac">Gemeente Utrecht</a>
 (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) en

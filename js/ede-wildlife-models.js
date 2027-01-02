@@ -50,9 +50,13 @@ export function createFlockMesh(name, count) {
   const wool = sheepBody();
   const head = sheepHead();
   const legBatch = new CivicBatch();
-  rod(legBatch, FACE, [0, 0, 0], [0, -.63, 0], .042, .027);
-  rod(legBatch, HOOF, [0, -.575, 0], [0, -.63, 0], .043, .039);
+  rod(legBatch, FACE, [0, 0, 0], [0, -.3, 0], .04, .026);
+  oval(legBatch, FACE, 0, -.296, 0, .026, .035, .031);
   const leg = legBatch.mesh();
+  const hoof = new CivicBatch();
+  for (const side of [-1, 1]) {
+    rod(hoof, HOOF, [side * .011, .06, 0], [side * .017, .003, .017], .017, .022);
+  }
   const add = (model, capacity) => {
     const mesh = new THREE.InstancedMesh(model.geometry, model.material, capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -61,7 +65,9 @@ export function createFlockMesh(name, count) {
     group.add(mesh);
     return mesh;
   };
-  const bodies = add(wool, count), heads = add(head, count), legs = add(leg, count * 4);
+  const bodies = add(wool, count), heads = add(head, count);
+  const legs = add(leg, count * 8), hooves = add(hoof.mesh(), count * 4);
+  hooves.name = 'Cloven hooves';
   bodies.name = 'Seasonal fleece';
   const color = new THREE.Color();
   for (let i = 0; i < count; i++) bodies.setColorAt(i, color.set(COATS[i % COATS.length]));
@@ -70,9 +76,9 @@ export function createFlockMesh(name, count) {
   const worldMatrix = new THREE.Matrix4();
   return {
     group,
-    setPose(index, { x, y, z, yaw, scale, walking, grazing }, time, terrainHeightAt) {
-      const cycle = time * 8 + index * 2.1;
-      const moved = walking ? Math.cos(cycle) * .026 : 0;
+    setPose(index, { x, y, z, yaw, scale, walking, grazing, travelled }, time, terrainHeightAt) {
+      const cycles = walking ? travelled / (.76 * scale) + index * .37 : 0;
+      const moved = walking ? -Math.cos(cycles * 4 * Math.PI) * .012 * scale : 0;
       root.rotation.y = yaw;
       root.position.set(x, y + moved, z);
       root.scale.setScalar(scale);
@@ -90,16 +96,39 @@ export function createFlockMesh(name, count) {
       part.updateMatrix();
       heads.setMatrixAt(index, worldMatrix.multiplyMatrices(root.matrix, part.matrix));
       for (const [i, [lx, lz]] of LEGS.entries()) {
-        const foot = terrainHeightAt(x + scale * (lx * cos + lz * sin), z + scale * (lz * cos - lx * sin));
+        const phase = (cycles + (lx < 0 ? .5 : 0) + (lz < 0 ? .23 : 0)) % 1;
+        const swing = Math.max(0, (phase - .62) / .38);
+        const step = walking ? .76 * (.31 - phase + swing - Math.sin(2 * Math.PI * swing) / (2 * Math.PI)) : 0;
+        const footZ = lz + step;
+        const ground = terrainHeightAt(x + scale * (lx * cos + footZ * sin), z + scale * (footZ * cos - lx * sin));
+        const footY = (ground - y - moved) / scale + (walking ? .066 * Math.sin(Math.PI * swing) ** 2 : 0);
+        // Join hip and hoof with two equal links. The hock bends back,
+        // the front carpus bends forward, even on a sloping path.
+        const drop = Math.max(.19, .63 - footY - .061);
+        const length = Math.hypot(step, drop);
+        const axis = -Math.atan2(step, drop);
+        const flex = Math.sign(-lz) * Math.acos(Math.min(1, length / .625));
+        const span = Math.max(.3125, length * .5);
         part.position.set(lx, .63, lz);
-        part.scale.y = Math.max(.24, (.63 + (y + moved - foot) / scale) / .63);
-        part.rotation.x = walking ? Math.sin(cycle + i * 1.57) * .37 : 0;
+        part.scale.set(1, span / .3, 1);
+        part.rotation.x = axis + flex;
         part.updateMatrix();
-        legs.setMatrixAt(index * 4 + i, worldMatrix.multiplyMatrices(root.matrix, part.matrix));
+        const j = index * 4 + i;
+        legs.setMatrixAt(2 * j, worldMatrix.multiplyMatrices(root.matrix, part.matrix));
+        part.position.set(lx, .63 - span * Math.cos(axis + flex), lz - span * Math.sin(axis + flex));
+        part.scale.set(.73, span / .3, .73);
+        part.rotation.x = axis - flex;
+        part.updateMatrix();
+        legs.setMatrixAt(2 * j + 1, worldMatrix.multiplyMatrices(root.matrix, part.matrix));
+        part.position.set(lx, footY, footZ);
+        part.scale.setScalar(1);
+        part.rotation.x = 0;
+        part.updateMatrix();
+        hooves.setMatrixAt(j, worldMatrix.multiplyMatrices(root.matrix, part.matrix));
       }
     },
     commit() {
-      for (const mesh of [bodies, heads, legs]) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of [bodies, heads, legs, hooves]) mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }

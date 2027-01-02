@@ -1,0 +1,3870 @@
+{
+  "analyzed": 5263,
+  "areas": {
+    "BU02280101": {
+      "blocks": 406,
+      "pands": 592
+    },
+    "BU02280102": {
+      "blocks": 104,
+      "candidates": 2,
+      "pands": 137
+    },
+    "BU02280103": {
+      "blocks": 303,
+      "pands": 531
+    },
+    "BU02280104": {
+      "blocks": 407,
+      "candidates": 1,
+      "pands": 678
+    },
+    "BU02280105": {
+      "blocks": 275,
+      "pands": 426
+    },
+    "BU02280201": {
+      "blocks": 491,
+      "pands": 929
+    },
+    "BU02280202": {
+      "blocks": 314,
+      "pands": 665
+    },
+    "BU02280203": {
+      "blocks": 325,
+      "pands": 887
+    },
+    "BU02280204": {
+      "blocks": 410,
+      "pands": 998
+    },
+    "BU02280205": {
+      "blocks": 284,
+      "pands": 624
+    },
+    "BU02280206": {
+      "blocks": 165,
+      "pands": 594
+    },
+    "BU02280301": {
+      "blocks": 85,
+      "pands": 702
+    },
+    "BU02280302": {
+      "blocks": 105,
+      "pands": 575
+    },
+    "BU02280303": {
+      "blocks": 157,
+      "pands": 499
+    },
+    "BU02280305": {
+      "blocks": 105,
+      "pands": 468
+    },
+    "BU02280306": {
+      "blocks": 139,
+      "pands": 815
+    },
+    "BU02280307": {
+      "blocks": 121,
+      "pands": 827
+    },
+    "BU02280401": {
+      "blocks": 137,
+      "candidates": 1,
+      "pands": 363
+    },
+    "BU02280402": {
+      "blocks": 214,
+      "candidates": 4,
+      "pands": 794
+    },
+    "BU02280403": {
+      "blocks": 274,
+      "pands": 1323
+    },
+    "BU02280501": {
+      "blocks": 325,
+      "pands": 661
+    },
+    "BU02281001": {
+      "blocks": 183,
+      "pands": 716
+    },
+    "BU02281002": {
+      "blocks": 66,
+      "pands": 153
+    },
+    "BU02281003": {
+      "blocks": 597,
+      "candidates": 24,
+      "pands": 1261
+    },
+    "BU02281004": {
+      "blocks": 218,
+      "candidates": 1,
+      "pands": 1002
+    },
+    "BU02281101": {
+      "blocks": 192,
+      "candidates": 2,
+      "pands": 1218
+    },
+    "BU02281102": {
+      "blocks": 112,
+      "candidates": 2,
+      "pands": 695
+    },
+    "BU02281103": {
+      "blocks": 113,
+      "pands": 638
+    },
+    "BU02281201": {
+      "blocks": 151,
+      "pands": 353
+    },
+    "BU02281202": {
+      "blocks": 98,
+      "pands": 687
+    },
+    "BU02281203": {
+      "blocks": 103,
+      "candidates": 7,
+      "pands": 695
+    },
+    "BU02281204": {
+      "blocks": 114,
+      "pands": 827
+    },
+    "BU02281301": {
+      "blocks": 14,
+      "pands": 24
+    },
+    "BU02281302": {
+      "blocks": 22,
+      "pands": 23
+    },
+    "BU02281303": {
+      "blocks": 4,
+      "pands": 4
+    },
+    "BU02281304": {
+      "blocks": 8,
+      "pands": 13
+    },
+    "BU02281305": {
+      "blocks": 26,
+      "pands": 27
+    },
+    "BU02281306": {
+      "blocks": 9,
+      "pands": 9
+    },
+    "BU02282031": {
+      "blocks": 112,
+      "pands": 116
+    },
+    "BU02282032": {
+      "blocks": 303,
+      "pands": 319
+    },
+    "BU02282051": {
+      "blocks": 285,
+      "pands": 293
+    },
+    "BU02283001": {
+      "blocks": 703,
+      "pands": 1296
+    },
+    "BU02283002": {
+      "blocks": 720,
+      "pands": 1064
+    },
+    "BU02283003": {
+      "blocks": 490,
+      "pands": 1153
+    },
+    "BU02283004": {
+      "blocks": 730,
+      "pands": 1640
+    },
+    "BU02283031": {
+      "blocks": 249,
+      "pands": 258
+    },
+    "BU02283051": {
+      "blocks": 175,
+      "pands": 175
+    },
+    "BU02284001": {
+      "blocks": 773,
+      "pands": 1497
+    },
+    "BU02284002": {
+      "blocks": 440,
+      "pands": 968
+    },
+    "BU02284003": {
+      "blocks": 427,
+      "pands": 525
+    },
+    "BU02284031": {
+      "blocks": 386,
+      "pands": 400
+    },
+    "BU02284032": {
+      "blocks": 121,
+      "pands": 122
+    },
+    "BU02284033": {
+      "blocks": 358,
+      "pands": 378
+    },
+    "BU02284034": {
+      "blocks": 478,
+      "candidates": 33,
+      "color": 12,
+      "material": 7,
+      "pands": 495,
+      "updated": 14,
+      "updatedPands": 14,
+      "windows": 1
+    },
+    "BU02284051": {
+      "blocks": 144,
+      "pands": 145
+    },
+    "BU02285001": {
+      "blocks": 409,
+      "pands": 748
+    },
+    "BU02285031": {
+      "blocks": 369,
+      "pands": 381
+    },
+    "BU02286001": {
+      "blocks": 46,
+      "pands": 58
+    },
+    "BU02286031": {
+      "blocks": 71,
+      "pands": 78
+    },
+    "BU02287001": {
+      "blocks": 364,
+      "pands": 745
+    },
+    "BU02287002": {
+      "blocks": 50,
+      "pands": 66
+    },
+    "BU02287031": {
+      "blocks": 323,
+      "pands": 329
+    },
+    "BU02287051": {
+      "blocks": 2,
+      "pands": 2
+    },
+    "BU02288001": {
+      "blocks": 240,
+      "candidates": 24,
+      "color": 12,
+      "material": 10,
+      "pands": 529,
+      "updated": 12,
+      "updatedPands": 15,
+      "windows": 1
+    },
+    "BU02288031": {
+      "blocks": 235,
+      "candidates": 36,
+      "color": 10,
+      "material": 3,
+      "pands": 241,
+      "updated": 11,
+      "updatedPands": 13
+    },
+    "BU02288051": {
+      "blocks": 67,
+      "pands": 68
+    },
+    "BU02289001": {
+      "blocks": 391,
+      "candidates": 1,
+      "pands": 662
+    },
+    "BU02289031": {
+      "blocks": 204,
+      "candidates": 16,
+      "color": 5,
+      "material": 2,
+      "pands": 211,
+      "updated": 5,
+      "updatedPands": 5
+    },
+    "BU02289051": {
+      "blocks": 19,
+      "pands": 19
+    },
+    "BU02289052": {
+      "blocks": 30,
+      "pands": 30
+    },
+    "BU02289053": {
+      "blocks": 8,
+      "pands": 8
+    }
+  },
+  "blocks": [
+    {
+      "area": "BU02288001",
+      "candidates": 1,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000000373"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 4,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          70,
+          61,
+          43
+        ],
+        "sources": [
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f",
+          "a5a7e29e-0745-4336-91b2-831af130775a"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000000687",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "kind": "brick",
+        "sources": [
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f",
+          "a5a7e29e-0745-4336-91b2-831af130775a"
+        ]
+      },
+      "pands": [
+        "0228100000000687"
+      ],
+      "projected": [
+        "0228100000000687"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 5,
+      "kind": "detached",
+      "pands": [
+        "0228100000000895"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 5,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000000979",
+        "0228100000015159",
+        "0228100000029329",
+        "0228100000030903",
+        "0228100000039397",
+        "0228100000039788",
+        "0228100000044038",
+        "0228100000044731",
+        "0228100000045030",
+        "0228100000047302",
+        "0228100000051344"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 6,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000001000",
+        "0228100000007796",
+        "0228100000014541",
+        "0228100000015174",
+        "0228100000018493",
+        "0228100000018915",
+        "0228100000020254",
+        "0228100000051651",
+        "0228100000056010"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 7,
+      "era": 2,
+      "kind": "row",
+      "pands": [
+        "0228100000001215",
+        "0228100000003211",
+        "0228100000014912",
+        "0228100000018290",
+        "0228100000021400",
+        "0228100000022378",
+        "0228100000027683",
+        "0228100000035743",
+        "0228100000036256",
+        "0228100000041991"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 6,
+      "color": {
+        "agreement": 0.667,
+        "eligible": 6,
+        "rgb": [
+          126,
+          106,
+          94
+        ],
+        "sources": [
+          "86e97186-33fb-4714-8a6e-83e9bba61c94",
+          "10cfe659-1a68-4658-bed6-8bc271bc5e66",
+          "2ce6a0d8-e1d9-4869-87f9-f913f313394f",
+          "e79109b4-ddef-4fd1-ae41-08d005ab47d6"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000001418",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "kind": "brick",
+        "sources": [
+          "86e97186-33fb-4714-8a6e-83e9bba61c94",
+          "d148a0cb-e4c1-4c75-a9a6-e582119cabd6",
+          "e79109b4-ddef-4fd1-ae41-08d005ab47d6"
+        ]
+      },
+      "pands": [
+        "0228100000001418"
+      ],
+      "projected": [
+        "0228100000001418"
+      ],
+      "status": "accepted",
+      "usable": 6
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 2,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000002588"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 4,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000002704",
+        "0228100000002991",
+        "0228100000005288",
+        "0228100000009407",
+        "0228100000015281",
+        "0228100000016943",
+        "0228100000030127",
+        "0228100000034471",
+        "0228100000040878",
+        "0228100000045469",
+        "0228100000046248",
+        "0228100000059323"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02280402",
+      "candidates": 7,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000002785",
+        "0228100000004444",
+        "0228100000004827",
+        "0228100000005168",
+        "0228100000010860",
+        "0228100000025892",
+        "0228100000027513",
+        "0228100000030265",
+        "0228100000032717",
+        "0228100000040014",
+        "0228100000041227",
+        "0228100000044415",
+        "0228100000044877",
+        "0228100000053818",
+        "0228100000055906",
+        "0228100000056873",
+        "0228100000062023",
+        "0228100000062225"
+      ],
+      "status": "manual",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000002819"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 3,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000002976",
+        "0228100000018766",
+        "0228100000029515",
+        "0228100000033944",
+        "0228100000040269",
+        "0228100000043388",
+        "0228100000048969",
+        "0228100000057736",
+        "0228100000057780",
+        "0228100000058127"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 2,
+      "kind": "detached",
+      "pands": [
+        "0228100000003285"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 3,
+      "kind": "pair",
+      "pands": [
+        "0228100000003533",
+        "0228100000039313"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "rgb": [
+          67,
+          54,
+          44
+        ],
+        "sources": [
+          "21f4591c-3d2c-440c-938d-b8ca32acd25c",
+          "3939c92c-c9eb-4627-9afd-5ddc592efbd4",
+          "219fd81a-ce21-4574-af75-e822bdb38542",
+          "bc3258a7-d6cf-41b3-8592-2e0e5b483e3c"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000003846",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "3939c92c-c9eb-4627-9afd-5ddc592efbd4",
+          "219fd81a-ce21-4574-af75-e822bdb38542"
+        ]
+      },
+      "pands": [
+        "0228100000003846"
+      ],
+      "projected": [
+        "0228100000003846"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02281101",
+      "candidates": 3,
+      "era": 4,
+      "kind": "apartment",
+      "pands": [
+        "0228100000003921",
+        "0228100000013185",
+        "0228100000026156",
+        "0228100000036174"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281102",
+      "candidates": 4,
+      "era": 4,
+      "kind": "row",
+      "pands": [
+        "0228100000004029",
+        "0228100000006418",
+        "0228100000007355",
+        "0228100000010938",
+        "0228100000011310",
+        "0228100000012140",
+        "0228100000016893",
+        "0228100000037592",
+        "0228100000037887",
+        "0228100000042348",
+        "0228100000050941",
+        "0228100000053176",
+        "0228100000054045",
+        "0228100000057367"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000004507"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 3,
+      "era": 2,
+      "kind": "row",
+      "pands": [
+        "0228100000004511",
+        "0228100000021259",
+        "0228100000025804",
+        "0228100000029991",
+        "0228100000030864",
+        "0228100000038179",
+        "0228100000057731",
+        "0228100000059559",
+        "0228100000059717"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 4,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000005417"
+      ],
+      "status": "no-consensus",
+      "usable": 3
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 3,
+      "kind": "apartment",
+      "pands": [
+        "0228100000005883"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 3,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000006953"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02280104",
+      "candidates": 1,
+      "era": 2,
+      "kind": "row",
+      "pands": [
+        "0228100000007020",
+        "0228100000007668",
+        "0228100000054238",
+        "0228100000057707"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 3,
+      "era": 2,
+      "kind": "detached",
+      "pands": [
+        "0228100000007176"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000007285"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000007781"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 4,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000007808",
+        "0228100000009943",
+        "0228100000011534",
+        "0228100000016507",
+        "0228100000018214",
+        "0228100000023655",
+        "0228100000031395",
+        "0228100000033917",
+        "0228100000052557",
+        "0228100000055509"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 2,
+      "kind": "row",
+      "pands": [
+        "0228100000008133",
+        "0228100000011125",
+        "0228100000014622",
+        "0228100000017808",
+        "0228100000021626",
+        "0228100000048550"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 11,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          63,
+          63,
+          62
+        ],
+        "sources": [
+          "2636e04f-4892-4a1c-89fc-88125e3193c8",
+          "b406888f-484f-40ff-976b-7baaa829269b",
+          "a5a7e29e-0745-4336-91b2-831af130775a"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000008937",
+      "kind": "pair",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "kind": "brick",
+        "sources": [
+          "ea59d600-bd83-4543-996f-3b3392f2ae69",
+          "2636e04f-4892-4a1c-89fc-88125e3193c8",
+          "b055af2f-d916-4067-8a7b-7da7e11ec9e0",
+          "2876e935-acbb-476e-96c5-6ec0240fac64"
+        ]
+      },
+      "pands": [
+        "0228100000008937",
+        "0228100000030757"
+      ],
+      "projected": [
+        "0228100000008937",
+        "0228100000030757"
+      ],
+      "status": "accepted",
+      "usable": 7
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 1,
+      "era": 1,
+      "kind": "apartment",
+      "pands": [
+        "0228100000009722"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 2,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000010075"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 30,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 5,
+        "rgb": [
+          105,
+          105,
+          99
+        ],
+        "sources": [
+          "6b8b7ccd-76ef-4382-a910-928a76e5901d",
+          "c7662aee-412f-49bf-b26d-b92b60cdb1d0",
+          "73c0184b-ca81-401b-a7e5-54cc73d76334",
+          "5102b536-2219-4159-a72d-f39a36a409c9",
+          "882a614a-6a6e-4403-bea0-04476129b43a"
+        ]
+      },
+      "era": 6,
+      "key": "0228100000010097",
+      "kind": "apartment",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 8,
+        "kind": "brick",
+        "sources": [
+          "45c58944-89c1-4cf9-b08e-9fdc23a09f74",
+          "6d33f663-595c-47d0-aa8b-36303928b871",
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac",
+          "06d9f157-8886-4ce4-a8af-31f39dcf7cae",
+          "9e6bd284-477f-4f7a-817f-f30bf5d0a265",
+          "55ab1992-f81b-4777-a648-9ed898b45cb0",
+          "21f2b330-3494-4d3a-a34a-f3be2a67aecb",
+          "882a614a-6a6e-4403-bea0-04476129b43a"
+        ]
+      },
+      "pands": [
+        "0228100000010097"
+      ],
+      "projected": [
+        "0228100000010097"
+      ],
+      "status": "accepted",
+      "usable": 12
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 8,
+      "era": 2,
+      "key": "0228100000011077",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "kind": "brick",
+        "sources": [
+          "fb38c6d0-4f15-4e84-985b-f6aaec02c83e",
+          "b5d649f7-1f2a-45bf-83aa-bd3b30a02963",
+          "0bc72468-45b4-4cc1-af36-f1dd7b7a4a11"
+        ]
+      },
+      "pands": [
+        "0228100000011077"
+      ],
+      "projected": [
+        "0228100000011077"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 1,
+      "era": 2,
+      "kind": "detached",
+      "pands": [
+        "0228100000011112"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 5,
+        "rgb": [
+          76,
+          62,
+          51
+        ],
+        "sources": [
+          "e79109b4-ddef-4fd1-ae41-08d005ab47d6",
+          "10cfe659-1a68-4658-bed6-8bc271bc5e66",
+          "38f9ae61-ffd9-4c95-b550-a60441490bb4",
+          "3097a2bf-28b4-455c-944d-c642459437e5",
+          "797574df-13ef-4f4f-b3cd-1f0cf1e6fc2f"
+        ]
+      },
+      "era": 4,
+      "key": "0228100000011490",
+      "kind": "detached",
+      "pands": [
+        "0228100000011490"
+      ],
+      "projected": [
+        "0228100000011490"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000012371"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 2,
+      "era": 5,
+      "kind": "row",
+      "pands": [
+        "0228100000012407",
+        "0228100000018835",
+        "0228100000020898",
+        "0228100000029426",
+        "0228100000032843",
+        "0228100000033515",
+        "0228100000042188",
+        "0228100000044357",
+        "0228100000060818",
+        "0228100000060957"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 2,
+      "kind": "row",
+      "pands": [
+        "0228100000012580",
+        "0228100000026512",
+        "0228100000045923",
+        "0228100000046747",
+        "0228100000054011",
+        "0228100000065096"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 8,
+      "color": {
+        "agreement": 0.833,
+        "eligible": 6,
+        "rgb": [
+          112,
+          97,
+          86
+        ],
+        "sources": [
+          "0bc72468-45b4-4cc1-af36-f1dd7b7a4a11",
+          "fb38c6d0-4f15-4e84-985b-f6aaec02c83e",
+          "86e97186-33fb-4714-8a6e-83e9bba61c94",
+          "d148a0cb-e4c1-4c75-a9a6-e582119cabd6",
+          "10cfe659-1a68-4658-bed6-8bc271bc5e66"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000012900",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "kind": "brick",
+        "sources": [
+          "0bc72468-45b4-4cc1-af36-f1dd7b7a4a11",
+          "fb38c6d0-4f15-4e84-985b-f6aaec02c83e",
+          "86e97186-33fb-4714-8a6e-83e9bba61c94",
+          "d148a0cb-e4c1-4c75-a9a6-e582119cabd6"
+        ]
+      },
+      "pands": [
+        "0228100000012900"
+      ],
+      "projected": [
+        "0228100000012900"
+      ],
+      "status": "accepted",
+      "usable": 6
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 4,
+      "era": 3,
+      "kind": "row",
+      "pands": [
+        "0228100000012935"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000013517"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 6,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          88,
+          72,
+          48
+        ],
+        "sources": [
+          "a5a7e29e-0745-4336-91b2-831af130775a",
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac"
+        ]
+      },
+      "era": 4,
+      "key": "0228100000013778",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "a5a7e29e-0745-4336-91b2-831af130775a",
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac"
+        ]
+      },
+      "pands": [
+        "0228100000013778"
+      ],
+      "projected": [
+        "0228100000013778"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 7,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          71,
+          72,
+          69
+        ],
+        "sources": [
+          "2900c563-fee5-46a4-bd44-4440dcb0639d",
+          "a577a2ab-d5fb-4176-a69b-20f9e5880d09",
+          "7924f9f9-8edb-452c-832c-a1fce3f88c5b"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000015201",
+      "kind": "pair",
+      "pands": [
+        "0228100000015201",
+        "0228100000042055"
+      ],
+      "projected": [
+        "0228100000015201"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 7,
+      "color": {
+        "agreement": 0.75,
+        "eligible": 4,
+        "rgb": [
+          95,
+          82,
+          76
+        ],
+        "sources": [
+          "2b3cafc3-9254-41be-a275-5a07e4a98b89",
+          "e55c6d0e-8278-4385-b752-7664fcdf0c22",
+          "314c67f7-ff9b-4ce0-b1df-960406915aab"
+        ]
+      },
+      "era": 6,
+      "key": "0228100000015310",
+      "kind": "detached",
+      "pands": [
+        "0228100000015310"
+      ],
+      "projected": [
+        "0228100000015310"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 10,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 5,
+        "rgb": [
+          74,
+          69,
+          63
+        ],
+        "sources": [
+          "2636e04f-4892-4a1c-89fc-88125e3193c8",
+          "c6aa945b-292e-453a-9145-f35b0e52c3cc",
+          "b406888f-484f-40ff-976b-7baaa829269b",
+          "aadedbeb-a68d-4ef9-92ad-077db855fe29",
+          "a5a7e29e-0745-4336-91b2-831af130775a"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000016097",
+      "kind": "pair",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 5,
+        "kind": "brick",
+        "sources": [
+          "2636e04f-4892-4a1c-89fc-88125e3193c8",
+          "ea59d600-bd83-4543-996f-3b3392f2ae69",
+          "c6aa945b-292e-453a-9145-f35b0e52c3cc",
+          "b406888f-484f-40ff-976b-7baaa829269b",
+          "aadedbeb-a68d-4ef9-92ad-077db855fe29"
+        ]
+      },
+      "pands": [
+        "0228100000016097",
+        "0228100000018078"
+      ],
+      "projected": [
+        "0228100000016097",
+        "0228100000018078"
+      ],
+      "status": "accepted",
+      "usable": 7,
+      "windows": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "fraction": 0.43,
+        "height": 1.36,
+        "sources": [
+          "2636e04f-4892-4a1c-89fc-88125e3193c8",
+          "c6aa945b-292e-453a-9145-f35b0e52c3cc",
+          "aadedbeb-a68d-4ef9-92ad-077db855fe29"
+        ],
+        "spacing": 2.98
+      }
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000016170"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 1,
+      "kind": "pair",
+      "pands": [
+        "0228100000016293",
+        "0228100000063745"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02280402",
+      "candidates": 5,
+      "era": 5,
+      "kind": "apartment",
+      "pands": [
+        "0228100000016486"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 3,
+      "kind": "apartment",
+      "pands": [
+        "0228100000016689"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000017860"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 2,
+      "era": 2,
+      "kind": "detached",
+      "pands": [
+        "0228100000017918"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 8,
+      "color": {
+        "agreement": 0.667,
+        "eligible": 3,
+        "rgb": [
+          110,
+          105,
+          110
+        ],
+        "sources": [
+          "1503f6d7-ce77-4a41-aed7-342985ddd655",
+          "38d7b43b-add3-4e8a-b47b-d4f5be547951"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000018650",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "5d216525-6ae2-466e-80ce-b6d967ff65a0",
+          "1503f6d7-ce77-4a41-aed7-342985ddd655"
+        ]
+      },
+      "pands": [
+        "0228100000018650"
+      ],
+      "projected": [
+        "0228100000018650"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02281101",
+      "candidates": 1,
+      "era": 4,
+      "kind": "row",
+      "pands": [
+        "0228100000018765",
+        "0228100000019495",
+        "0228100000026441",
+        "0228100000033492",
+        "0228100000047483",
+        "0228100000048480",
+        "0228100000056080",
+        "0228100000057190"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 3,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000018945"
+      ],
+      "status": "no-consensus",
+      "usable": 3
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "rgb": [
+          84,
+          76,
+          62
+        ],
+        "sources": [
+          "cd63cf39-88e6-46e3-bba1-c643ccd78375",
+          "cfde0ae4-f4e5-4cdb-a207-c172ad621c81",
+          "a830c1b7-84af-418b-a4d6-71a67a6560fa",
+          "4d0cc5d1-95ae-4d2d-b8fe-323673355a76"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000019110",
+      "kind": "detached",
+      "pands": [
+        "0228100000019110"
+      ],
+      "projected": [
+        "0228100000019110"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          96,
+          84,
+          66
+        ],
+        "sources": [
+          "fe968873-0d91-48ad-8217-43ac775f6ef7",
+          "68f643dc-93d6-40eb-8ed4-45f5ce0564be"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000019685",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "fe968873-0d91-48ad-8217-43ac775f6ef7",
+          "68f643dc-93d6-40eb-8ed4-45f5ce0564be"
+        ]
+      },
+      "pands": [
+        "0228100000019685"
+      ],
+      "projected": [
+        "0228100000019685"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 6,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          66,
+          62,
+          55
+        ],
+        "sources": [
+          "e0d69184-2592-4082-8270-84b45303f313",
+          "f92676d4-a603-40f9-82b3-a5f503f653fc"
+        ]
+      },
+      "era": 5,
+      "key": "0228100000019861",
+      "kind": "detached",
+      "pands": [
+        "0228100000019861"
+      ],
+      "projected": [
+        "0228100000019861"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 7,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000020714"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 6,
+      "era": 4,
+      "kind": "pair",
+      "pands": [
+        "0228100000020802",
+        "0228100000045850"
+      ],
+      "status": "no-consensus",
+      "usable": 3
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 4,
+      "era": 1,
+      "kind": "apartment",
+      "pands": [
+        "0228100000021037"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 7,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "rgb": [
+          68,
+          55,
+          44
+        ],
+        "sources": [
+          "ea59d600-bd83-4543-996f-3b3392f2ae69",
+          "2876e935-acbb-476e-96c5-6ec0240fac64",
+          "c6aa945b-292e-453a-9145-f35b0e52c3cc",
+          "2636e04f-4892-4a1c-89fc-88125e3193c8"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000021796",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "kind": "brick",
+        "sources": [
+          "ea59d600-bd83-4543-996f-3b3392f2ae69",
+          "aadedbeb-a68d-4ef9-92ad-077db855fe29",
+          "2876e935-acbb-476e-96c5-6ec0240fac64",
+          "c6aa945b-292e-453a-9145-f35b0e52c3cc"
+        ]
+      },
+      "pands": [
+        "0228100000021796"
+      ],
+      "projected": [
+        "0228100000021796"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 8,
+      "color": {
+        "agreement": 0.8,
+        "eligible": 5,
+        "rgb": [
+          124,
+          111,
+          94
+        ],
+        "sources": [
+          "4af0e9cf-b104-42bd-9806-2504e2b536e5",
+          "e7c2c8ed-4bb1-4fb6-add6-be0aaca4f75b",
+          "b2b6def0-8499-4137-84e6-09a3a6d71004",
+          "1e9fd91e-63dd-421a-9cd2-7786f5cf6eaf"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000023069",
+      "kind": "detached",
+      "pands": [
+        "0228100000023069"
+      ],
+      "projected": [
+        "0228100000023069"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000023175"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 7,
+      "color": {
+        "agreement": 0.75,
+        "eligible": 4,
+        "rgb": [
+          63,
+          56,
+          48
+        ],
+        "sources": [
+          "04934f72-0035-4f8f-b0c3-d418349d614f",
+          "f91d66d8-c194-4a64-a796-960bab341923",
+          "688be95d-491c-4b00-99e3-ec5fe34a048c"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000023298",
+      "kind": "detached",
+      "pands": [
+        "0228100000023298"
+      ],
+      "projected": [
+        "0228100000023298"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000024021"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 4,
+      "era": 5,
+      "kind": "apartment",
+      "pands": [
+        "0228100000024047"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 7,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          100,
+          98,
+          97
+        ],
+        "sources": [
+          "6093e588-0d71-4e8f-b9bf-cb894566c9bb",
+          "e618e733-16a5-4f1d-9979-f06cdc99a419",
+          "23bea430-9964-4514-b3f3-9902389f1108"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000024204",
+      "kind": "detached",
+      "pands": [
+        "0228100000024204"
+      ],
+      "projected": [
+        "0228100000024204"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 6,
+      "era": 6,
+      "kind": "apartment",
+      "pands": [
+        "0228100000024914"
+      ],
+      "status": "no-consensus",
+      "usable": 4
+    },
+    {
+      "area": "BU02281102",
+      "candidates": 3,
+      "era": 4,
+      "kind": "apartment",
+      "pands": [
+        "0228100000025191",
+        "0228100000046744",
+        "0228100000055573",
+        "0228100000059684"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 2,
+      "era": 0,
+      "kind": "detached",
+      "pands": [
+        "0228100000025592"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 0,
+      "kind": "apartment",
+      "pands": [
+        "0228100000026099"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 4,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000026316"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 4,
+      "kind": "pair",
+      "pands": [
+        "0228100000028282",
+        "0228100000042930"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 5,
+      "era": 4,
+      "kind": "apartment",
+      "pands": [
+        "0228100000029035"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 3,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000029068"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 5,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000029171"
+      ],
+      "status": "no-consensus",
+      "usable": 4
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 6,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          101,
+          86,
+          73
+        ],
+        "sources": [
+          "e640d37c-4308-4e28-9764-7bc8d1c4594d",
+          "e7fb4119-a0f4-4f80-8925-a0cdd6d779d8"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000029195",
+      "kind": "apartment",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "kind": "brick",
+        "sources": [
+          "e640d37c-4308-4e28-9764-7bc8d1c4594d",
+          "e7fb4119-a0f4-4f80-8925-a0cdd6d779d8",
+          "4a4da922-54b5-411f-b006-9459ff84f380"
+        ]
+      },
+      "pands": [
+        "0228100000029195"
+      ],
+      "projected": [
+        "0228100000029195"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 3,
+      "kind": "apartment",
+      "pands": [
+        "0228100000029242"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 8,
+      "era": 2,
+      "key": "0228100000029907",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 5,
+        "kind": "brick",
+        "sources": [
+          "e79109b4-ddef-4fd1-ae41-08d005ab47d6",
+          "86e97186-33fb-4714-8a6e-83e9bba61c94",
+          "0bc72468-45b4-4cc1-af36-f1dd7b7a4a11",
+          "fb38c6d0-4f15-4e84-985b-f6aaec02c83e",
+          "d148a0cb-e4c1-4c75-a9a6-e582119cabd6"
+        ]
+      },
+      "pands": [
+        "0228100000029907"
+      ],
+      "projected": [
+        "0228100000029907"
+      ],
+      "status": "accepted",
+      "usable": 7
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000030074"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 6,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          81,
+          80,
+          78
+        ],
+        "sources": [
+          "a5a7e29e-0745-4336-91b2-831af130775a",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f"
+        ]
+      },
+      "era": 6,
+      "key": "0228100000030933",
+      "kind": "pair",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "a5a7e29e-0745-4336-91b2-831af130775a",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f"
+        ]
+      },
+      "pands": [
+        "0228100000030933",
+        "0228100000074937"
+      ],
+      "projected": [
+        "0228100000030933",
+        "0228100000074937"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 3,
+      "kind": "pair",
+      "pands": [
+        "0228100000031088",
+        "0228100000074418"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 8,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "rgb": [
+          84,
+          73,
+          66
+        ],
+        "sources": [
+          "08ba4ead-a216-45bf-8128-b85d94578b7b",
+          "e7fb4119-a0f4-4f80-8925-a0cdd6d779d8",
+          "4a4da922-54b5-411f-b006-9459ff84f380",
+          "bb077952-3534-44b0-ba17-17d5a8011014"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000031881",
+      "kind": "detached",
+      "material": {
+        "agreement": 0.75,
+        "eligible": 4,
+        "kind": "brick",
+        "sources": [
+          "08ba4ead-a216-45bf-8128-b85d94578b7b",
+          "e7fb4119-a0f4-4f80-8925-a0cdd6d779d8",
+          "4a4da922-54b5-411f-b006-9459ff84f380"
+        ]
+      },
+      "pands": [
+        "0228100000031881"
+      ],
+      "projected": [
+        "0228100000031881"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000031950"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000032374"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 3,
+      "kind": "pair",
+      "pands": [
+        "0228100000034075"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 8,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          66,
+          66,
+          60
+        ],
+        "sources": [
+          "277c4b24-2f0c-4440-90e8-04682ada98dc",
+          "db37d2c3-cff2-4648-a661-f641392eb44c"
+        ]
+      },
+      "era": 0,
+      "key": "0228100000034899",
+      "kind": "apartment",
+      "pands": [
+        "0228100000034899"
+      ],
+      "projected": [
+        "0228100000034899"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 8,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000035782"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 3,
+      "kind": "apartment",
+      "pands": [
+        "0228100000036190"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 3,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          70,
+          60,
+          52
+        ],
+        "sources": [
+          "314c67f7-ff9b-4ce0-b1df-960406915aab",
+          "51d40518-67e2-44f8-9f0d-1b9fae1fa88e"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000036614",
+      "kind": "detached",
+      "pands": [
+        "0228100000036614"
+      ],
+      "projected": [
+        "0228100000036614"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 3,
+      "kind": "pair",
+      "pands": [
+        "0228100000037326",
+        "0228100000056386"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000037630"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 1,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000038566"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 3,
+      "kind": "apartment",
+      "pands": [
+        "0228100000038665"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 3,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000040934"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 10,
+      "color": {
+        "agreement": 0.8,
+        "eligible": 5,
+        "rgb": [
+          70,
+          67,
+          63
+        ],
+        "sources": [
+          "219fd81a-ce21-4574-af75-e822bdb38542",
+          "486fd9ee-9dec-4a0c-918c-0ff66fc8b258",
+          "b1653c23-12e0-422b-ab3a-c82c122dd1c9",
+          "21f4591c-3d2c-440c-938d-b8ca32acd25c"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000041287",
+      "kind": "pair",
+      "pands": [
+        "0228100000041287",
+        "0228100000074929"
+      ],
+      "projected": [
+        "0228100000041287",
+        "0228100000074929"
+      ],
+      "status": "accepted",
+      "usable": 6
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 3,
+      "era": 0,
+      "key": "0228100000041385",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "96ddb64f-6bdc-4904-ad32-156aa7cc48ea",
+          "2a85ff1c-38b1-48c5-ae71-e2d1d8a6b2cb"
+        ]
+      },
+      "pands": [
+        "0228100000041385"
+      ],
+      "projected": [
+        "0228100000041385"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000041616"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 4,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          76,
+          64,
+          49
+        ],
+        "sources": [
+          "45c58944-89c1-4cf9-b08e-9fdc23a09f74",
+          "c7662aee-412f-49bf-b26d-b92b60cdb1d0",
+          "73c0184b-ca81-401b-a7e5-54cc73d76334"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000042571",
+      "kind": "detached",
+      "material": {
+        "agreement": 0.667,
+        "eligible": 3,
+        "kind": "brick",
+        "sources": [
+          "45c58944-89c1-4cf9-b08e-9fdc23a09f74",
+          "c7662aee-412f-49bf-b26d-b92b60cdb1d0"
+        ]
+      },
+      "pands": [
+        "0228100000042571"
+      ],
+      "projected": [
+        "0228100000042571"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 6,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000043326"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 7,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000043570"
+      ],
+      "status": "no-consensus",
+      "usable": 4
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 3,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000044276"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000044399"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          60,
+          60,
+          50
+        ],
+        "sources": [
+          "bc3258a7-d6cf-41b3-8592-2e0e5b483e3c",
+          "8431c7d7-6594-481f-993a-9fdd28aa60f6"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000044619",
+      "kind": "detached",
+      "pands": [
+        "0228100000044619"
+      ],
+      "projected": [
+        "0228100000044619"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000045314"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 1,
+      "era": 5,
+      "kind": "detached",
+      "pands": [
+        "0228100000045559"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "pair",
+      "pands": [
+        "0228100000046653",
+        "0228100000049803"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 2,
+      "era": 1,
+      "kind": "apartment",
+      "pands": [
+        "0228100000047103"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          68,
+          64,
+          60
+        ],
+        "sources": [
+          "800a10ab-0de5-40d5-8813-adc3b9572b69",
+          "860bfc5f-cab2-4b3c-9800-aefdf7049ed4"
+        ]
+      },
+      "era": 1,
+      "key": "0228100000047489",
+      "kind": "apartment",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "800a10ab-0de5-40d5-8813-adc3b9572b69",
+          "860bfc5f-cab2-4b3c-9800-aefdf7049ed4"
+        ]
+      },
+      "pands": [
+        "0228100000047489"
+      ],
+      "projected": [
+        "0228100000047489"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 3,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000048861"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 3,
+      "era": 5,
+      "kind": "detached",
+      "pands": [
+        "0228100000049003"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 7,
+      "era": 2,
+      "kind": "apartment",
+      "pands": [
+        "0228100000049162"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "pair",
+      "pands": [
+        "0228100000049441",
+        "0228100000056766"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 6,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000049909"
+      ],
+      "status": "no-consensus",
+      "usable": 3
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 3,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          66,
+          68,
+          52
+        ],
+        "sources": [
+          "6c12dc88-1ff8-456b-8cdd-11fe727992fd",
+          "ebcb50f6-691c-4b4c-9ef0-919c703cb168"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000050809",
+      "kind": "detached",
+      "pands": [
+        "0228100000050809"
+      ],
+      "projected": [
+        "0228100000050809"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 3,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          130,
+          130,
+          130
+        ],
+        "sources": [
+          "bcdec46f-52ba-409b-bd53-e037337ea3d7",
+          "b5d649f7-1f2a-45bf-83aa-bd3b30a02963"
+        ]
+      },
+      "era": 4,
+      "key": "0228100000052651",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "render",
+        "sources": [
+          "bcdec46f-52ba-409b-bd53-e037337ea3d7",
+          "b5d649f7-1f2a-45bf-83aa-bd3b30a02963"
+        ]
+      },
+      "pands": [
+        "0228100000052651"
+      ],
+      "projected": [
+        "0228100000052651"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02280402",
+      "candidates": 4,
+      "era": 5,
+      "kind": "apartment",
+      "pands": [
+        "0228100000054350"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289001",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000054431"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02281203",
+      "candidates": 6,
+      "era": 5,
+      "kind": "apartment",
+      "pands": [
+        "0228100000055004"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 7,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000055127"
+      ],
+      "status": "no-consensus",
+      "usable": 6
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 6,
+      "era": 1,
+      "kind": "apartment",
+      "pands": [
+        "0228100000055876"
+      ],
+      "status": "no-consensus",
+      "usable": 4
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 4,
+      "era": 1,
+      "kind": "apartment",
+      "pands": [
+        "0228100000056035"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 4,
+      "era": 0,
+      "kind": "detached",
+      "pands": [
+        "0228100000056564"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 10,
+      "color": {
+        "agreement": 0.857,
+        "eligible": 7,
+        "rgb": [
+          115,
+          119,
+          114
+        ],
+        "sources": [
+          "6c6d23cf-27b1-450f-ace2-3fb3a41505b2",
+          "6effd4c8-49ab-40d5-9554-231f4f136f88",
+          "488173c5-a887-4c53-a93b-7e78301b1f64",
+          "2ee7a1e0-c83b-4778-ae83-ee80a5379089",
+          "d2ed27b7-8b16-4785-9f02-b4f43ea5f2fd",
+          "0a0a0f92-0d75-4361-9f6b-d0f13c465548"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000056854",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 6,
+        "kind": "render",
+        "sources": [
+          "6c6d23cf-27b1-450f-ace2-3fb3a41505b2",
+          "6effd4c8-49ab-40d5-9554-231f4f136f88",
+          "488173c5-a887-4c53-a93b-7e78301b1f64",
+          "0753146d-521b-424d-8390-af1ac133b44a",
+          "2ee7a1e0-c83b-4778-ae83-ee80a5379089",
+          "d2ed27b7-8b16-4785-9f02-b4f43ea5f2fd"
+        ]
+      },
+      "pands": [
+        "0228100000056854"
+      ],
+      "projected": [
+        "0228100000056854"
+      ],
+      "status": "accepted",
+      "usable": 7,
+      "windows": {
+        "agreement": 0.75,
+        "eligible": 4,
+        "fraction": 0.45,
+        "height": 0.88,
+        "sources": [
+          "6c6d23cf-27b1-450f-ace2-3fb3a41505b2",
+          "6effd4c8-49ab-40d5-9554-231f4f136f88",
+          "488173c5-a887-4c53-a93b-7e78301b1f64"
+        ],
+        "spacing": 2.79
+      }
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000056926"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 8,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          62,
+          58,
+          54
+        ],
+        "sources": [
+          "c77e05f6-2b89-4cc3-8d0e-d8430c351191",
+          "c06527a0-c08c-4071-a05d-d9cc8e611c1d",
+          "a3450dd0-b58d-4a1a-9c12-15b2f24ba2a6"
+        ]
+      },
+      "era": 4,
+      "key": "0228100000057594",
+      "kind": "detached",
+      "pands": [
+        "0228100000057594"
+      ],
+      "projected": [
+        "0228100000057594"
+      ],
+      "status": "accepted",
+      "usable": 5
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 4,
+      "era": 2,
+      "kind": "apartment",
+      "pands": [
+        "0228100000058294"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02280402",
+      "candidates": 3,
+      "era": 5,
+      "kind": "apartment",
+      "pands": [
+        "0228100000059784"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          88,
+          81,
+          62
+        ],
+        "sources": [
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f",
+          "6b8b7ccd-76ef-4382-a910-928a76e5901d"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000059889",
+      "kind": "detached",
+      "material": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "kind": "brick",
+        "sources": [
+          "678c2dcf-4e29-46f5-9c63-c3fb5e992eac",
+          "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f"
+        ]
+      },
+      "pands": [
+        "0228100000059889"
+      ],
+      "projected": [
+        "0228100000059889"
+      ],
+      "status": "accepted",
+      "usable": 3
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000060092"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 4,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          94,
+          64,
+          44
+        ],
+        "sources": [
+          "9e6bd284-477f-4f7a-817f-f30bf5d0a265",
+          "6d33f663-595c-47d0-aa8b-36303928b871"
+        ]
+      },
+      "era": 2,
+      "key": "0228100000060129",
+      "kind": "apartment",
+      "pands": [
+        "0228100000060129"
+      ],
+      "projected": [
+        "0228100000060129"
+      ],
+      "status": "accepted",
+      "usable": 2
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 5,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 2,
+        "rgb": [
+          86,
+          86,
+          81
+        ],
+        "sources": [
+          "0353bba0-aede-4ac2-8b1f-a7fccde3e5d8",
+          "b902a386-f933-4421-81fe-2b55af726a97"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000060241",
+      "kind": "detached",
+      "pands": [
+        "0228100000060241"
+      ],
+      "projected": [
+        "0228100000060241"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 7,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000060257"
+      ],
+      "status": "no-consensus",
+      "usable": 4
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 2,
+      "era": 2,
+      "kind": "detached",
+      "pands": [
+        "0228100000060635"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 4,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 4,
+        "rgb": [
+          110,
+          100,
+          98
+        ],
+        "sources": [
+          "124f44a9-aa4c-49df-980d-a93348bb0e55",
+          "bd56f651-2121-47cc-9577-6beda0f0ef67",
+          "4a11f5b2-2c64-4b7f-bb02-df297732aa16",
+          "dc50c3b5-b6fc-420a-ae92-d61039c2d810"
+        ]
+      },
+      "era": 3,
+      "key": "0228100000060734",
+      "kind": "detached",
+      "pands": [
+        "0228100000060734"
+      ],
+      "projected": [
+        "0228100000060734"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 1,
+      "era": 1,
+      "kind": "detached",
+      "pands": [
+        "0228100000061158"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 5,
+      "era": 6,
+      "kind": "detached",
+      "pands": [
+        "0228100000061934"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 2,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000062761"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 3,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000063256"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 4,
+      "era": 3,
+      "kind": "detached",
+      "pands": [
+        "0228100000064688"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02288001",
+      "candidates": 10,
+      "era": 4,
+      "kind": "detached",
+      "pands": [
+        "0228100000064692"
+      ],
+      "status": "no-consensus",
+      "usable": 7
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 4,
+      "era": 6,
+      "kind": "detached",
+      "pands": [
+        "0228100000067477"
+      ],
+      "status": "no-consensus",
+      "usable": 2
+    },
+    {
+      "area": "BU02280102",
+      "candidates": 1,
+      "era": 6,
+      "kind": "row",
+      "pands": [
+        "0228100000073244",
+        "0228100000073247",
+        "0228100000073248",
+        "0228100000073249"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02280102",
+      "candidates": 1,
+      "era": 6,
+      "kind": "pair",
+      "pands": [
+        "0228100000073245",
+        "0228100000073246"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281003",
+      "candidates": 2,
+      "era": 1,
+      "kind": "pair",
+      "pands": [
+        "0228100000075193"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 8,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 3,
+        "rgb": [
+          75,
+          78,
+          82
+        ],
+        "sources": [
+          "db37d2c3-cff2-4648-a661-f641392eb44c",
+          "277c4b24-2f0c-4440-90e8-04682ada98dc",
+          "f116862b-4596-406e-ad3f-5af8d3e294d8"
+        ]
+      },
+      "era": 6,
+      "key": "0228100000075625",
+      "kind": "detached",
+      "pands": [
+        "0228100000075625"
+      ],
+      "projected": [
+        "0228100000075625"
+      ],
+      "status": "accepted",
+      "usable": 4
+    },
+    {
+      "area": "BU02280401",
+      "candidates": 2,
+      "era": 6,
+      "kind": "row",
+      "pands": [
+        "0228100000076940",
+        "0228100000076941",
+        "0228100000076942",
+        "0228100000076943",
+        "0228100000076944",
+        "0228100000076945",
+        "0228100000076946",
+        "0228100000076947"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 3,
+      "era": 6,
+      "kind": "detached",
+      "pands": [
+        "0228100000077767"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 7,
+      "era": 7,
+      "kind": "apartment",
+      "pands": [
+        "0228100000079415"
+      ],
+      "status": "no-consensus",
+      "usable": 1
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 10,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 7,
+        "rgb": [
+          98,
+          85,
+          79
+        ],
+        "sources": [
+          "aba65033-1591-4d0f-bb0f-3d4034e60383",
+          "89715b84-257b-4f1f-a2ce-6c58a8236a48",
+          "9b2eb76b-72a3-49e3-a5bc-3afeb8bed269",
+          "a2b1c0bd-f9d3-460e-b17d-a5fb1cddb0ad",
+          "42349f73-2976-424d-a0e3-c3ed5610573b",
+          "1e9fd91e-63dd-421a-9cd2-7786f5cf6eaf",
+          "b2b6def0-8499-4137-84e6-09a3a6d71004"
+        ]
+      },
+      "era": 7,
+      "key": "0228100000083710",
+      "kind": "detached",
+      "pands": [
+        "0228100000083710"
+      ],
+      "projected": [
+        "0228100000083710"
+      ],
+      "status": "accepted",
+      "usable": 7
+    },
+    {
+      "area": "BU02284034",
+      "candidates": 1,
+      "era": 7,
+      "kind": "pair",
+      "pands": [
+        "0228100000083822",
+        "0228100000092396"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02281004",
+      "candidates": 2,
+      "era": 7,
+      "kind": "row",
+      "pands": [
+        "0228100000085530",
+        "0228100000085531",
+        "0228100000085532",
+        "0228100000085533",
+        "0228100000085534",
+        "0228100000085535",
+        "0228100000085536",
+        "0228100000085537",
+        "0228100000085538",
+        "0228100000085539",
+        "0228100000085540",
+        "0228100000085541",
+        "0228100000085542",
+        "0228100000085543"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02288031",
+      "candidates": 5,
+      "era": 7,
+      "kind": "detached",
+      "pands": [
+        "0228100000088267"
+      ],
+      "status": "insufficient",
+      "usable": 0
+    },
+    {
+      "area": "BU02289031",
+      "candidates": 9,
+      "color": {
+        "agreement": 1.0,
+        "eligible": 7,
+        "rgb": [
+          89,
+          85,
+          83
+        ],
+        "sources": [
+          "982a2b59-21cc-4791-85f7-9504570e5d54",
+          "d3d9a5dd-300a-43c3-9b6a-fd2942a27471",
+          "c4758c8a-5738-4136-8aad-1e35429110ee",
+          "d7a7622d-cb5f-429f-8179-39efcf4a27fc",
+          "a03de98e-cb47-441d-8592-150da805c2b8",
+          "7491f0aa-9ab1-4e07-becf-686dcac3574b",
+          "9fa0a403-b7f0-43e8-afad-995af1643628"
+        ]
+      },
+      "era": 7,
+      "key": "0228100000092129",
+      "kind": "detached",
+      "pands": [
+        "0228100000092129"
+      ],
+      "projected": [
+        "0228100000092129"
+      ],
+      "status": "accepted",
+      "usable": 7
+    }
+  ],
+  "candidateBlocks": 154,
+  "candidates": 625,
+  "excluded": {
+    "outside": 3840
+  },
+  "exclusions": {
+    "insufficient-wall": 110,
+    "little-wall": 34,
+    "oblique-or-far": 87,
+    "uncertain-lens": 80
+  },
+  "housingBlocks": 16898,
+  "indexed": 5264,
+  "inventory": 9104,
+  "inventoryHash": "a2ddead5617467762f2f47327214f6a0a910f423f5de28d15d230b7d6438b9b5",
+  "missingFov": 1946,
+  "panoramas": 2015,
+  "photos": 5263,
+  "pictures": {
+    "0353bba0-aede-4ac2-8b1f-a7fccde3e5d8": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/03/53/bb/a0/aede-4ac2-8b1f-a7fccde3e5d8/sd.jpg"
+    },
+    "04934f72-0035-4f8f-b0c3-d418349d614f": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/04/93/4f/72/0035-4f8f-b0c3-d418349d614f/sd.jpg"
+    },
+    "06d9f157-8886-4ce4-a8af-31f39dcf7cae": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/06/d9/f1/57/8886-4ce4-a8af-31f39dcf7cae/sd.jpg"
+    },
+    "0753146d-521b-424d-8390-af1ac133b44a": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/07/53/14/6d/521b-424d-8390-af1ac133b44a/sd.jpg"
+    },
+    "08ba4ead-a216-45bf-8128-b85d94578b7b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/08/ba/4e/ad/a216-45bf-8128-b85d94578b7b/sd.jpg"
+    },
+    "0a0a0f92-0d75-4361-9f6b-d0f13c465548": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/0a/0a/0f/92/0d75-4361-9f6b-d0f13c465548/sd.jpg"
+    },
+    "0bc72468-45b4-4cc1-af36-f1dd7b7a4a11": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/0b/c7/24/68/45b4-4cc1-af36-f1dd7b7a4a11/sd.jpg"
+    },
+    "10cfe659-1a68-4658-bed6-8bc271bc5e66": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/10/cf/e6/59/1a68-4658-bed6-8bc271bc5e66/sd.jpg"
+    },
+    "124f44a9-aa4c-49df-980d-a93348bb0e55": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/12/4f/44/a9/aa4c-49df-980d-a93348bb0e55/sd.jpg"
+    },
+    "1503f6d7-ce77-4a41-aed7-342985ddd655": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/15/03/f6/d7/ce77-4a41-aed7-342985ddd655/sd.jpg"
+    },
+    "1e9fd91e-63dd-421a-9cd2-7786f5cf6eaf": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/1e/9f/d9/1e/63dd-421a-9cd2-7786f5cf6eaf/sd.jpg"
+    },
+    "219fd81a-ce21-4574-af75-e822bdb38542": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/21/9f/d8/1a/ce21-4574-af75-e822bdb38542/sd.jpg"
+    },
+    "21f2b330-3494-4d3a-a34a-f3be2a67aecb": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/21/f2/b3/30/3494-4d3a-a34a-f3be2a67aecb/sd.jpg"
+    },
+    "21f4591c-3d2c-440c-938d-b8ca32acd25c": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/21/f4/59/1c/3d2c-440c-938d-b8ca32acd25c/sd.jpg"
+    },
+    "23bea430-9964-4514-b3f3-9902389f1108": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/23/be/a4/30/9964-4514-b3f3-9902389f1108/sd.jpg"
+    },
+    "2636e04f-4892-4a1c-89fc-88125e3193c8": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/26/36/e0/4f/4892-4a1c-89fc-88125e3193c8/sd.jpg"
+    },
+    "277c4b24-2f0c-4440-90e8-04682ada98dc": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/27/7c/4b/24/2f0c-4440-90e8-04682ada98dc/sd.jpg"
+    },
+    "2876e935-acbb-476e-96c5-6ec0240fac64": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/28/76/e9/35/acbb-476e-96c5-6ec0240fac64/sd.jpg"
+    },
+    "2900c563-fee5-46a4-bd44-4440dcb0639d": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/29/00/c5/63/fee5-46a4-bd44-4440dcb0639d/sd.jpg"
+    },
+    "2a85ff1c-38b1-48c5-ae71-e2d1d8a6b2cb": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/2a/85/ff/1c/38b1-48c5-ae71-e2d1d8a6b2cb/sd.jpg"
+    },
+    "2b3cafc3-9254-41be-a275-5a07e4a98b89": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/2b/3c/af/c3/9254-41be-a275-5a07e4a98b89/sd.jpg"
+    },
+    "2ce6a0d8-e1d9-4869-87f9-f913f313394f": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/2c/e6/a0/d8/e1d9-4869-87f9-f913f313394f/sd.jpg"
+    },
+    "2ee7a1e0-c83b-4778-ae83-ee80a5379089": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/2e/e7/a1/e0/c83b-4778-ae83-ee80a5379089/sd.jpg"
+    },
+    "3097a2bf-28b4-455c-944d-c642459437e5": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/30/97/a2/bf/28b4-455c-944d-c642459437e5/sd.jpg"
+    },
+    "314c67f7-ff9b-4ce0-b1df-960406915aab": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/31/4c/67/f7/ff9b-4ce0-b1df-960406915aab/sd.jpg"
+    },
+    "38d7b43b-add3-4e8a-b47b-d4f5be547951": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/38/d7/b4/3b/add3-4e8a-b47b-d4f5be547951/sd.jpg"
+    },
+    "38f9ae61-ffd9-4c95-b550-a60441490bb4": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/38/f9/ae/61/ffd9-4c95-b550-a60441490bb4/sd.jpg"
+    },
+    "3939c92c-c9eb-4627-9afd-5ddc592efbd4": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/39/39/c9/2c/c9eb-4627-9afd-5ddc592efbd4/sd.jpg"
+    },
+    "42349f73-2976-424d-a0e3-c3ed5610573b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/42/34/9f/73/2976-424d-a0e3-c3ed5610573b/sd.jpg"
+    },
+    "45c58944-89c1-4cf9-b08e-9fdc23a09f74": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/45/c5/89/44/89c1-4cf9-b08e-9fdc23a09f74/sd.jpg"
+    },
+    "486fd9ee-9dec-4a0c-918c-0ff66fc8b258": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/48/6f/d9/ee/9dec-4a0c-918c-0ff66fc8b258/sd.jpg"
+    },
+    "488173c5-a887-4c53-a93b-7e78301b1f64": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/48/81/73/c5/a887-4c53-a93b-7e78301b1f64/sd.jpg"
+    },
+    "4a11f5b2-2c64-4b7f-bb02-df297732aa16": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/4a/11/f5/b2/2c64-4b7f-bb02-df297732aa16/sd.jpg"
+    },
+    "4a4da922-54b5-411f-b006-9459ff84f380": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/4a/4d/a9/22/54b5-411f-b006-9459ff84f380/sd.jpg"
+    },
+    "4af0e9cf-b104-42bd-9806-2504e2b536e5": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/4a/f0/e9/cf/b104-42bd-9806-2504e2b536e5/sd.jpg"
+    },
+    "4d0cc5d1-95ae-4d2d-b8fe-323673355a76": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/4d/0c/c5/d1/95ae-4d2d-b8fe-323673355a76/sd.jpg"
+    },
+    "5102b536-2219-4159-a72d-f39a36a409c9": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/51/02/b5/36/2219-4159-a72d-f39a36a409c9/sd.jpg"
+    },
+    "51d40518-67e2-44f8-9f0d-1b9fae1fa88e": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/51/d4/05/18/67e2-44f8-9f0d-1b9fae1fa88e/sd.jpg"
+    },
+    "55ab1992-f81b-4777-a648-9ed898b45cb0": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/55/ab/19/92/f81b-4777-a648-9ed898b45cb0/sd.jpg"
+    },
+    "5d216525-6ae2-466e-80ce-b6d967ff65a0": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/5d/21/65/25/6ae2-466e-80ce-b6d967ff65a0/sd.jpg"
+    },
+    "6093e588-0d71-4e8f-b9bf-cb894566c9bb": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/60/93/e5/88/0d71-4e8f-b9bf-cb894566c9bb/sd.jpg"
+    },
+    "678c2dcf-4e29-46f5-9c63-c3fb5e992eac": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/67/8c/2d/cf/4e29-46f5-9c63-c3fb5e992eac/sd.jpg"
+    },
+    "688be95d-491c-4b00-99e3-ec5fe34a048c": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/68/8b/e9/5d/491c-4b00-99e3-ec5fe34a048c/sd.jpg"
+    },
+    "68f643dc-93d6-40eb-8ed4-45f5ce0564be": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/68/f6/43/dc/93d6-40eb-8ed4-45f5ce0564be/sd.jpg"
+    },
+    "6b8b7ccd-76ef-4382-a910-928a76e5901d": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/6b/8b/7c/cd/76ef-4382-a910-928a76e5901d/sd.jpg"
+    },
+    "6c12dc88-1ff8-456b-8cdd-11fe727992fd": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/6c/12/dc/88/1ff8-456b-8cdd-11fe727992fd/sd.jpg"
+    },
+    "6c6d23cf-27b1-450f-ace2-3fb3a41505b2": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/6c/6d/23/cf/27b1-450f-ace2-3fb3a41505b2/sd.jpg"
+    },
+    "6d33f663-595c-47d0-aa8b-36303928b871": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/6d/33/f6/63/595c-47d0-aa8b-36303928b871/sd.jpg"
+    },
+    "6effd4c8-49ab-40d5-9554-231f4f136f88": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/6e/ff/d4/c8/49ab-40d5-9554-231f4f136f88/sd.jpg"
+    },
+    "73c0184b-ca81-401b-a7e5-54cc73d76334": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/73/c0/18/4b/ca81-401b-a7e5-54cc73d76334/sd.jpg"
+    },
+    "7491f0aa-9ab1-4e07-becf-686dcac3574b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/74/91/f0/aa/9ab1-4e07-becf-686dcac3574b/sd.jpg"
+    },
+    "7924f9f9-8edb-452c-832c-a1fce3f88c5b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/79/24/f9/f9/8edb-452c-832c-a1fce3f88c5b/sd.jpg"
+    },
+    "797574df-13ef-4f4f-b3cd-1f0cf1e6fc2f": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/79/75/74/df/13ef-4f4f-b3cd-1f0cf1e6fc2f/sd.jpg"
+    },
+    "800a10ab-0de5-40d5-8813-adc3b9572b69": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/80/0a/10/ab/0de5-40d5-8813-adc3b9572b69/sd.jpg"
+    },
+    "8431c7d7-6594-481f-993a-9fdd28aa60f6": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/84/31/c7/d7/6594-481f-993a-9fdd28aa60f6/sd.jpg"
+    },
+    "860bfc5f-cab2-4b3c-9800-aefdf7049ed4": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/86/0b/fc/5f/cab2-4b3c-9800-aefdf7049ed4/sd.jpg"
+    },
+    "86e97186-33fb-4714-8a6e-83e9bba61c94": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/86/e9/71/86/33fb-4714-8a6e-83e9bba61c94/sd.jpg"
+    },
+    "882a614a-6a6e-4403-bea0-04476129b43a": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/88/2a/61/4a/6a6e-4403-bea0-04476129b43a/sd.jpg"
+    },
+    "89715b84-257b-4f1f-a2ce-6c58a8236a48": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/89/71/5b/84/257b-4f1f-a2ce-6c58a8236a48/sd.jpg"
+    },
+    "96ddb64f-6bdc-4904-ad32-156aa7cc48ea": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/96/dd/b6/4f/6bdc-4904-ad32-156aa7cc48ea/sd.jpg"
+    },
+    "982a2b59-21cc-4791-85f7-9504570e5d54": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/98/2a/2b/59/21cc-4791-85f7-9504570e5d54/sd.jpg"
+    },
+    "9b2eb76b-72a3-49e3-a5bc-3afeb8bed269": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/9b/2e/b7/6b/72a3-49e3-a5bc-3afeb8bed269/sd.jpg"
+    },
+    "9e6bd284-477f-4f7a-817f-f30bf5d0a265": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/9e/6b/d2/84/477f-4f7a-817f-f30bf5d0a265/sd.jpg"
+    },
+    "9fa0a403-b7f0-43e8-afad-995af1643628": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/9f/a0/a4/03/b7f0-43e8-afad-995af1643628/sd.jpg"
+    },
+    "a03de98e-cb47-441d-8592-150da805c2b8": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a0/3d/e9/8e/cb47-441d-8592-150da805c2b8/sd.jpg"
+    },
+    "a2b1c0bd-f9d3-460e-b17d-a5fb1cddb0ad": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a2/b1/c0/bd/f9d3-460e-b17d-a5fb1cddb0ad/sd.jpg"
+    },
+    "a3450dd0-b58d-4a1a-9c12-15b2f24ba2a6": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a3/45/0d/d0/b58d-4a1a-9c12-15b2f24ba2a6/sd.jpg"
+    },
+    "a577a2ab-d5fb-4176-a69b-20f9e5880d09": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a5/77/a2/ab/d5fb-4176-a69b-20f9e5880d09/sd.jpg"
+    },
+    "a5a7e29e-0745-4336-91b2-831af130775a": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a5/a7/e2/9e/0745-4336-91b2-831af130775a/sd.jpg"
+    },
+    "a830c1b7-84af-418b-a4d6-71a67a6560fa": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/a8/30/c1/b7/84af-418b-a4d6-71a67a6560fa/sd.jpg"
+    },
+    "aa9f5ea8-f8c8-4e26-8dc9-e83c44baab2f": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/aa/9f/5e/a8/f8c8-4e26-8dc9-e83c44baab2f/sd.jpg"
+    },
+    "aadedbeb-a68d-4ef9-92ad-077db855fe29": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/aa/de/db/eb/a68d-4ef9-92ad-077db855fe29/sd.jpg"
+    },
+    "aba65033-1591-4d0f-bb0f-3d4034e60383": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/ab/a6/50/33/1591-4d0f-bb0f-3d4034e60383/sd.jpg"
+    },
+    "b055af2f-d916-4067-8a7b-7da7e11ec9e0": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b0/55/af/2f/d916-4067-8a7b-7da7e11ec9e0/sd.jpg"
+    },
+    "b1653c23-12e0-422b-ab3a-c82c122dd1c9": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b1/65/3c/23/12e0-422b-ab3a-c82c122dd1c9/sd.jpg"
+    },
+    "b2b6def0-8499-4137-84e6-09a3a6d71004": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b2/b6/de/f0/8499-4137-84e6-09a3a6d71004/sd.jpg"
+    },
+    "b406888f-484f-40ff-976b-7baaa829269b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b4/06/88/8f/484f-40ff-976b-7baaa829269b/sd.jpg"
+    },
+    "b5d649f7-1f2a-45bf-83aa-bd3b30a02963": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b5/d6/49/f7/1f2a-45bf-83aa-bd3b30a02963/sd.jpg"
+    },
+    "b902a386-f933-4421-81fe-2b55af726a97": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/b9/02/a3/86/f933-4421-81fe-2b55af726a97/sd.jpg"
+    },
+    "bb077952-3534-44b0-ba17-17d5a8011014": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/bb/07/79/52/3534-44b0-ba17-17d5a8011014/sd.jpg"
+    },
+    "bc3258a7-d6cf-41b3-8592-2e0e5b483e3c": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/bc/32/58/a7/d6cf-41b3-8592-2e0e5b483e3c/sd.jpg"
+    },
+    "bcdec46f-52ba-409b-bd53-e037337ea3d7": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/bc/de/c4/6f/52ba-409b-bd53-e037337ea3d7/sd.jpg"
+    },
+    "bd56f651-2121-47cc-9577-6beda0f0ef67": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/bd/56/f6/51/2121-47cc-9577-6beda0f0ef67/sd.jpg"
+    },
+    "c06527a0-c08c-4071-a05d-d9cc8e611c1d": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/c0/65/27/a0/c08c-4071-a05d-d9cc8e611c1d/sd.jpg"
+    },
+    "c4758c8a-5738-4136-8aad-1e35429110ee": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/c4/75/8c/8a/5738-4136-8aad-1e35429110ee/sd.jpg"
+    },
+    "c6aa945b-292e-453a-9145-f35b0e52c3cc": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/c6/aa/94/5b/292e-453a-9145-f35b0e52c3cc/sd.jpg"
+    },
+    "c7662aee-412f-49bf-b26d-b92b60cdb1d0": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/c7/66/2a/ee/412f-49bf-b26d-b92b60cdb1d0/sd.jpg"
+    },
+    "c77e05f6-2b89-4cc3-8d0e-d8430c351191": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/c7/7e/05/f6/2b89-4cc3-8d0e-d8430c351191/sd.jpg"
+    },
+    "cd63cf39-88e6-46e3-bba1-c643ccd78375": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/cd/63/cf/39/88e6-46e3-bba1-c643ccd78375/sd.jpg"
+    },
+    "cfde0ae4-f4e5-4cdb-a207-c172ad621c81": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/cf/de/0a/e4/f4e5-4cdb-a207-c172ad621c81/sd.jpg"
+    },
+    "d148a0cb-e4c1-4c75-a9a6-e582119cabd6": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/d1/48/a0/cb/e4c1-4c75-a9a6-e582119cabd6/sd.jpg"
+    },
+    "d2ed27b7-8b16-4785-9f02-b4f43ea5f2fd": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/d2/ed/27/b7/8b16-4785-9f02-b4f43ea5f2fd/sd.jpg"
+    },
+    "d3d9a5dd-300a-43c3-9b6a-fd2942a27471": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/d3/d9/a5/dd/300a-43c3-9b6a-fd2942a27471/sd.jpg"
+    },
+    "d7a7622d-cb5f-429f-8179-39efcf4a27fc": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/d7/a7/62/2d/cb5f-429f-8179-39efcf4a27fc/sd.jpg"
+    },
+    "db37d2c3-cff2-4648-a661-f641392eb44c": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/db/37/d2/c3/cff2-4648-a661-f641392eb44c/sd.jpg"
+    },
+    "dc50c3b5-b6fc-420a-ae92-d61039c2d810": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/dc/50/c3/b5/b6fc-420a-ae92-d61039c2d810/sd.jpg"
+    },
+    "e0d69184-2592-4082-8270-84b45303f313": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e0/d6/91/84/2592-4082-8270-84b45303f313/sd.jpg"
+    },
+    "e55c6d0e-8278-4385-b752-7664fcdf0c22": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e5/5c/6d/0e/8278-4385-b752-7664fcdf0c22/sd.jpg"
+    },
+    "e618e733-16a5-4f1d-9979-f06cdc99a419": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e6/18/e7/33/16a5-4f1d-9979-f06cdc99a419/sd.jpg"
+    },
+    "e640d37c-4308-4e28-9764-7bc8d1c4594d": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e6/40/d3/7c/4308-4e28-9764-7bc8d1c4594d/sd.jpg"
+    },
+    "e79109b4-ddef-4fd1-ae41-08d005ab47d6": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e7/91/09/b4/ddef-4fd1-ae41-08d005ab47d6/sd.jpg"
+    },
+    "e7c2c8ed-4bb1-4fb6-add6-be0aaca4f75b": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e7/c2/c8/ed/4bb1-4fb6-add6-be0aaca4f75b/sd.jpg"
+    },
+    "e7fb4119-a0f4-4f80-8925-a0cdd6d779d8": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/e7/fb/41/19/a0f4-4f80-8925-a0cdd6d779d8/sd.jpg"
+    },
+    "ea59d600-bd83-4543-996f-3b3392f2ae69": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/ea/59/d6/00/bd83-4543-996f-3b3392f2ae69/sd.jpg"
+    },
+    "ebcb50f6-691c-4b4c-9ef0-919c703cb168": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/eb/cb/50/f6/691c-4b4c-9ef0-919c703cb168/sd.jpg"
+    },
+    "f116862b-4596-406e-ad3f-5af8d3e294d8": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/f1/16/86/2b/4596-406e-ad3f-5af8d3e294d8/sd.jpg"
+    },
+    "f91d66d8-c194-4a64-a796-960bab341923": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/f9/1d/66/d8/c194-4a64-a796-960bab341923/sd.jpg"
+    },
+    "f92676d4-a603-40f9-82b3-a5f503f653fc": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/f9/26/76/d4/a603-40f9-82b3-a5f503f653fc/sd.jpg"
+    },
+    "fb38c6d0-4f15-4e84-985b-f6aaec02c83e": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/fb/38/c6/d0/4f15-4e84-985b-f6aaec02c83e/sd.jpg"
+    },
+    "fe968873-0d91-48ad-8217-43ac775f6ef7": {
+      "author": "AlbaireN",
+      "date": "2025-07-31",
+      "license": "CC-BY-SA-4.0",
+      "link": "https://panoramax.openstreetmap.fr/derivates/fe/96/88/73/0d91-48ad-8217-43ac775f6ef7/sd.jpg"
+    }
+  },
+  "planes": 11308,
+  "revision": "819a778248431511",
+  "statuses": {
+    "candidate": 394,
+    "no-building": 3350,
+    "no-heading": 1,
+    "no-residential-view": 1128,
+    "obstructed": 390
+  },
+  "totals": {
+    "accepted": 42,
+    "color": 39,
+    "insufficient": 63,
+    "manual": 1,
+    "material": 22,
+    "multi": 5,
+    "no-consensus": 48,
+    "pands": 47,
+    "projected": 46,
+    "windows": 2
+  },
+  "unavailable": {
+    "6bdf0790-8775-4a38-b2f9-a17f64982d1b": "http-404"
+  },
+  "usedPhotos": 110,
+  "version": 1
+}

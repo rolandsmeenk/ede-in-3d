@@ -90,7 +90,9 @@ export function resolveEdeRoadLanes(road, modes, official = []) {
   const auxiliary = through ? Math.max(0, totalCount - through) : 0;
   const laneWidth = auxiliary === 2 ? 3.4 : Math.min(3.6, available / totalCount);
   const band = (left + right - laneWidth * totalCount + (enabled[0] ? 1 : -1) * laneWidth * auxiliary) / 2;
-  const markings = tags.lane_markings !== 'no' && !UNMARKED_SURFACE.test(road.surface || '');
+  // A single shared motor strip still has two simulation directions.
+  const shared = both && total === 1 && bikes.some(lane => lane.kind === 'advisory');
+  const markings = tags.lane_markings !== 'no' && !shared && !UNMARKED_SURFACE.test(road.surface || '');
   return count.map(({ lanes: n, ...evidence }, d) => {
     const sign = 1 - 2 * d;
     const offset = i => sign * (band + (i + 0.5) * laneWidth);

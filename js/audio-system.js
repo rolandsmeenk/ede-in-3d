@@ -500,6 +500,7 @@ class CityAudioSystem {
     const sources = this.sources.collect(this.listener, elapsed, environment);
     const wildlife = environment?.wildlifeSources;
     const market = environment?.market;
+    const flowingWater = environment?.flowingWater;
     const guitar = environment?.guitar;
     const bellPreviewTime = environment?.bellPreviewTime ?? null;
     const bellPreviewChanged = this.bellPreviewTime !== bellPreviewTime;
@@ -519,7 +520,8 @@ class CityAudioSystem {
           : event.follow && (sources.motors.find(s => s.id === event.id) || sources.people.find(s => s.id === event.id));
         if ((event.wildlife && !source) ||
             (event.kind === 'guitar' && guitar?.id !== event.id) ||
-            ((event.kind === 'market' || event.kind === 'fountain') && market?.id !== event.id)) event.voice.dispose();
+            ((event.kind === 'market' || event.kind === 'fountain' || event.kind === 'weir') &&
+              market?.id !== event.id && flowingWater?.id !== event.id)) event.voice.dispose();
         if (source) Object.assign(event.position, source);
         else if ((event.kind === 'horn' || event.kind === 'bell') && event.id.edge) {
           // Collision horns can belong to traffic outside the nearest motor voices.
@@ -539,6 +541,15 @@ class CityAudioSystem {
       if (state.stroke !== guitar.stroke) {
         this.emit('guitar', guitar, { range: 32, ref: 5, stroke: guitar.stroke });
         state.stroke = guitar.stroke;
+      }
+    }
+    if (flowingWater) {
+      const state = this.state(flowingWater, now);
+      if (now >= (state.nextWater ?? 0)) {
+        const { kind, intensity, range, seed } = flowingWater;
+        const played = this.emit(kind, flowingWater, { range, ref: range > 40 ? 16 : 5,
+          intensity, seed: seed + ++this.natureSequence });
+        state.nextWater = now + (played ? kind === 'weir' ? 2.45 : 1.85 : 0.4);
       }
     }
     if (market) {

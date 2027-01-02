@@ -54,11 +54,13 @@ test('BAG worker preserves geometry and façade atlas data and replaces cancelle
     const { bakeFacadeMaskAtlas } = await import('../js/ede-facade-atlas.js');
     const wall = { a: [0, 0], b: [5, 0], height: 3, status: 'observed', openings: [
       { kind: 'window', x: 0.4, y: 1, width: 1.2, height: 1, arch: 'segmental' },
+      { kind: 'storefront', x: 2, y: 0.25, width: 2.8, height: 2.4, panes: 2 },
     ] };
     const walls = [wall, { ...wall, wallType: 'shared' }];
     const atlasWork = bakeFacadeMaskAtlas(walls);
     let baked = atlasWork.next();
     while (!baked.done) baked = atlasWork.next();
+    assert.ok(baked.value.displays.some(value => value > 0));
     const pendingAtlas = projection.bakeAtlas(walls);
     assert.equal(projection.bakeAtlas(walls), undefined);
     assert.deepEqual(await pendingAtlas, baked.value);

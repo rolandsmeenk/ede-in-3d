@@ -35,6 +35,7 @@ let corridorSpans = new Map();
 let corridorTerrainCuts;
 let cuts = new Map();
 let expansionCuts = new Map();
+const stairCuts = new Map(), stairTerrainCuts = new Map();
 let roofs = new Map();
 let wayCuts = new Map();
 let buildingPassages;
@@ -401,11 +402,14 @@ export function gradeProfileAt(x, z, mode, heading, referenceY, profileId, reach
   const cell = segments.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   const explicit = profileId && (profiles.get(profileId) || ways.get(profileId));
   const hit = nearestSpan(explicit || cell || [], x, z, { mode, heading, referenceY, reach });
+  if (modeGroup(mode) === 'foot' && !profileId) {
+    const platform = platformAt(x, z, referenceY);
+    // Where a flight meets a fitted route, follow the tread underfoot.
+    // The reference height still separates decks and tunnels below it.
+    if (platform && (!hit || platform.id.startsWith('stair-') &&
+        (!Number.isFinite(referenceY) || Math.abs(platform.y - referenceY) <= hit.delta + 0.23))) return platform;
+  }
   if (!hit) {
-    if (modeGroup(mode) === 'foot' && !profileId) {
-      const platform = platformAt(x, z, referenceY);
-      if (platform) return platform;
-    }
     const passage = buildingPassageAt(x, z, referenceY);
     if (!passage || profileId && profileId !== passage.id) return null;
     return { id: passage.id, site: passage.id, kind: 'passage', y: terrainHeightAt(x, z), roof: passage.roofAt(x, z) };
@@ -748,13 +752,13 @@ export function buildingPassageCuts(bounds) {
   return found;
 }
 
-function passageOpenings(a, b, pad, excludeId) {
+function passageOpenings(a, b, pad, excludeId, findCuts = buildingPassageCuts) {
   const dx = b.x - a.x, dz = b.z - a.z;
   const bounds = boundsOf([a, b]);
   bounds.minX -= pad; bounds.maxX += pad;
   bounds.minZ -= pad; bounds.maxZ += pad;
   const openings = [];
-  for (const cut of buildingPassageCuts(bounds)) {
+  for (const cut of findCuts(bounds)) {
     if (excludeId && (cut.id === excludeId || cut.openingBaseAt)) continue;
     let from = 0, to = 1;
     for (const [nx, nz, c] of cut.planes) {
@@ -775,18 +779,29 @@ export function buildingPassageOpenings(a, b) {
   return passageOpenings(a, b, 0.45);
 }
 
-export function buildingPassageSideSpans(a, b, id) {
-  // At a shared junction, keep only the outside of the combined passage.
-  const openings = passageOpenings(a, b, 0.18, id).sort((p, q) => p.from - q.from);
-  const pointAt = t => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+function outsideIntervals(openings) {
   const spans = [];
   let start = 0;
-  for (const { from, to } of openings) {
-    if (from > start) spans.push([pointAt(start), pointAt(from)]);
+  for (const { from, to } of openings.sort((p, q) => p.from - q.from)) {
+    if (from > start) spans.push([start, from]);
     start = Math.max(start, to);
   }
-  if (start < 1) spans.push([pointAt(start), b]);
+  if (start < 1) spans.push([start, 1]);
   return spans;
+}
+
+export function buildingPassageSideSpans(a, b, id) {
+  // At a shared junction, keep only the outside of the combined passage.
+  const pointAt = t => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  return outsideIntervals(passageOpenings(a, b, 0.18, id)).map(pair => pair.map(pointAt));
+}
+
+export function stairFreeIntervals(a, b, pad, tunnel = false) {
+  return outsideIntervals(passageOpenings(a, b, pad, null, bounds => {
+    const found = new Set();
+    collectGradeCuts(stairCuts, bounds, found);
+    return tunnel ? [...found].filter(cut => cut.tunnelAccess) : found;
+  }));
 }
 
 export function buildingPassageHeadingAt(x, z, y, heading) {
@@ -808,15 +823,26 @@ function collectGradeCuts(index, bounds, result) {
   }
 }
 
+// Ground-level stairs replace both the terrain skin and draped paving.
+export function setEdeStairCuts(footprints, terrainCells = []) {
+  stairCuts.clear();
+  stairTerrainCuts.clear();
+  for (const cut of terrainCells) indexCut(stairTerrainCuts, cut);
+  for (const cut of footprints) indexCut(stairCuts, cut);
+}
+
 export function gradeCuts(bounds, wayId) {
   const result = new Set((wayCuts.get(wayId) || []).filter(cut => overlaps(bounds, cut)));
   collectGradeCuts(cuts, bounds, result);
+  collectGradeCuts(stairCuts, bounds, result);
   return [...result];
 }
 
 export function expansionGradeCuts(bounds) {
   const result = new Set();
   collectGradeCuts(expansionCuts, bounds, result);
+  collectGradeCuts(stairTerrainCuts, bounds, result);
+  collectGradeCuts(stairCuts, bounds, result);
   return [...result];
 }
 

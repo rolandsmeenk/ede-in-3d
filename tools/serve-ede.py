@@ -23,6 +23,7 @@ from ede_ndw import (
 from ede_live_parking import parking_readers, parking_snapshot
 from ede_live_trains import TrainUpdates, ns_position_snapshots, train_snapshot
 from ede_p2000 import read_p2000, recent_p2000
+from ede_spreaders import MAX_AGE_MS as SPREADER_MAX_AGE_MS, read_spreaders
 from ede_traffic_geometry import load_graph
 from ede_weather import LiveWeather
 
@@ -40,6 +41,7 @@ class LiveFeeds:
             Thread(target=self.start_ndw, daemon=True).start()
             self.refresh('buses', 30, self.read_buses)
             self.refresh('emergency', 60, read_p2000)
+            self.refresh('spreaders', 60, read_spreaders)
             self.refresh('trainUpdates', 60, TrainUpdates())
             Thread(target=self.start_ns_positions, daemon=True).start()
             for key, read in parking_readers():
@@ -120,6 +122,9 @@ class LiveFeeds:
             snapshot['buses'] = buses
         if 'emergency' in feeds:
             snapshot['emergency'] = [alert for alert in feeds['emergency'] if recent_p2000(alert['publishedAt'], now)]
+        spreaders = feeds.get('spreaders')
+        if spreaders and 0 <= now - spreaders['observedAt'] < SPREADER_MAX_AGE_MS:
+            snapshot['spreaders'] = spreaders
         return snapshot
 
     def signals_snapshot(self):

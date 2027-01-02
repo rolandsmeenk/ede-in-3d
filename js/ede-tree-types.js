@@ -1,8 +1,28 @@
+// The inventory keeps its eight EDT groups. For rendering, split group 1 by
+// foliage type. These indices are shared by the tree shader and the canopy grid.
+export const EVERGREEN = Object.freeze({
+  conifer: 1, pine: 8, spruce: 9, fir: 10, cypress: 11,
+  yew: 12, holly: 13, holmOak: 14, silverberry: 15
+});
+
+const evergreenModels = new Map([
+  ['scots-pine', EVERGREEN.pine], ['spruce', EVERGREEN.spruce],
+  ['douglas-fir', EVERGREEN.fir], ['conifer', EVERGREEN.conifer]
+]);
+
 // The first five models are the original EDT families. The extra profiles reuse their bark,
 // leaf atlas and distant silhouettes, with separate trunks, scaffold limbs, twigs and foliage.
-export function regionalTreeProfiles(families) {
-  const models = families.map((sp, family) => ({
-    ...sp, family, style: Math.min(family, 3), season: [4, 2, 6, 1, 1][family]
+const baseFamilies = [
+  { name: 'plane', crownRatio: .7, season: 4 },
+  { name: 'locust', crownRatio: .75, season: 2 },
+  { name: 'elm', crownRatio: .57, season: 6 },
+  { name: 'conifer', crownRatio: .38, season: 1 },
+  { name: 'scots-pine', crownRatio: .5, season: 1 }
+];
+
+export function regionalTreeProfiles(geometry = []) {
+  const models = baseFamilies.map((profile, family) => ({
+    ...geometry[family], ...profile, family, style: Math.min(family, 3)
   }));
   function add(name, family, season, crownRatio, tints, trunk, limbs, twigs = {}, cards = {}, branches = {}) {
     const base = models[family];
@@ -67,7 +87,45 @@ export function regionalTreeProfiles(families) {
   add('larch', 3, 2, .46, [0x6b8a43, 0x7f9849, 0x607e43],
     { top: 12.7, r: .22 }, { n: 13, y: [3.7, 12.3], tilt: [1.59, 1.13], len: [2.8, .39], jitter: .12 },
     { droop: .4 }, { scale: [.62, .87] });
+  for (const model of models) model.seasonProfile = evergreenModels.get(model.name) ?? model.season;
   return models;
+}
+
+export function hashPos(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// The distant canopy build and all live detail levels must resolve the same stem identically.
+export function treeModelResolver(profiles) {
+  const modelIndex = new Map(profiles.map(({ name }, i) => [name, i]));
+  function regionalModel(family, x, z, height, width, woodland, group) {
+    const cell = woodland ? 80 : 45;
+    const stand = hashPos(Math.floor(x / cell), 2.4, Math.floor(z / cell));
+    const name = estimatedTreeModel(family, height, width, woodland, stand, hashPos(x, 6.7, z), group);
+    return modelIndex.get(name) ?? family;
+  }
+
+  function site(t, regional = true) {
+    const family = Math.min(baseFamilies.length - 1, Math.max(0, t.species || 0));
+    const identify = regional && !t.priority;
+    const named = identify ? modelIndex.get(t.model) : undefined;
+    const predicted = identify ? modelIndex.get(t.aiModel) : undefined;
+    const estimate = identify && (t.generatedWoodland || (Number.isFinite(t.height) && t.height > 0));
+    const sp = named ?? predicted ?? (estimate
+      ? regionalModel(family, t.x, t.z, t.height, t.crownWidth, t.generatedWoodland, t.recordedGroup) : family);
+    const seasonGroup = t.recordedGroup ?? (named !== undefined || predicted !== undefined || estimate
+      ? profiles[sp].season : t.seasonGroup ?? profiles[sp].season);
+    const seasonProfile = seasonGroup === 1
+      ? t.evergreenProfile ?? evergreenModels.get(profiles[sp].name) ?? EVERGREEN.conifer
+      : seasonGroup;
+    return { sp, named, predicted, seasonGroup, seasonProfile };
+  }
+
+  function lidar(family, x, z, height, width, model) {
+    return modelIndex.get(model) ?? regionalModel(family, x, z, height, width, true);
+  }
+  return { site, lidar };
 }
 
 // Nearby trees often share a planting scheme. Keep a little individual variation within each stand.

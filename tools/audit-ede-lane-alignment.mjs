@@ -17,7 +17,9 @@ function load(name, packed = true) {
   return JSON.parse(packed ? gunzipSync(data) : data);
 }
 setEdeMotorwayLanes(load('motorway-lanes', false));
-const network = buildRoadNetwork([], [], [], load('grade', false));
+const grade = load('grade', false);
+grade.sites.push(...load('motorway-grades', false).sites);
+const network = buildRoadNetwork([], [], [], grade);
 const asset = load('fitted-lanes');
 if (!process.argv.includes('--without-fallbacks')) Object.assign(asset, load('lane-fallbacks'));
 if (process.argv.includes('--before-repairs') || process.argv.includes('--before-profiles')) delete asset.profiles;
@@ -119,7 +121,34 @@ function pavement(edge, lane, length, pointAt, circulating) {
   record(circulating ? 'roundabout' : 'beside motor pavement', edge, outside.length, n + 1 - unknown.length, lane, outside);
   record('no nearby motor pavement', edge, unknown.length, n + 1, lane, unknown);
 }
+// With --spacing check each two-way segment once, even when both lanes
+// are paved. Keep the sign to detect paths crossing to the wrong side.
+function checkSpacing(edge) {
+  if (edge.layer || edge.bridge || edge.underpass || edge.lanes.length !== 1 || !edge.ambientLanes.length) return;
+  const reverse = edge.to.out.find(o => o.to === edge.from && o.wayId === edge.wayId && o.layer === edge.layer);
+  if (!reverse || edge.id >= reverse.id || reverse.lanes.length !== 1 || !reverse.ambientLanes.length) return;
+  const category = 'opposing car lanes below 1.82 m';
+  const row = totals[category] ??= { hits: 0, samples: 0, flagged: 0, pairs: 0 };
+  const n = Math.max(1, Math.ceil(edge.len / 2));
+  let minimum = Infinity, hits = 0;
+  for (let i = 0; i <= n; i++) {
+    const p = fittedLanePoint(edge, 0, edge.len * i / n, {});
+    const q = projectFittedLane(reverse, 0, p.x, p.z, 0, reverse.len, {});
+    const gap = (p.x - q.x) * q.dz - (p.z - q.z) * q.dx;
+    if (gap < 1.82) hits++;
+    minimum = Math.min(minimum, gap);
+  }
+  row.pairs++;
+  row.samples += n + 1;
+  row.hits += hits;
+  if (!hits) return;
+  row.flagged++;
+  flags.push({ category, road: edge.roadName || edge.roadRef, key: streetRoadKey(edge), lane: 0,
+    hits, samples: n + 1, minimum: +minimum.toFixed(3) });
+}
+const spacing = process.argv.includes('--spacing');
 for (const edge of network.edges) {
+  if (spacing) checkSpacing(edge);
   const ring = rings.has(edge.wayId);
   const reverse = edge.to.out.find(other => other.to === edge.from && other.layer === edge.layer);
   if (reverse && reverse.id > edge.id && included(edge, 0) && included(reverse, 0)) {

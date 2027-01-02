@@ -4,6 +4,7 @@ const { join } = require('node:path');
 const test = require('node:test');
 const { gunzipSync } = require('node:zlib');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 function load(name, imports) {
   return loadModule(readFileSync(join(__dirname, '../js', name), 'utf8'), { imports, filename: name });
@@ -23,10 +24,9 @@ test('rural landmarks use mapped footprints, reachable arrivals and finite model
   const field = terrainModule.decodeTerrain(heights.buffer.slice(heights.byteOffset, heights.byteOffset + heights.byteLength));
   const terrain = { getTerrain: () => field, terrainHeightAt: (x, z) => terrainModule.sampleTerrain(field, x, z) };
   const engine = { 'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain };
-  const civic = load('ede-civic-landmarks.js', {
-    ...engine, './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] },
-    './ede-geodata.js': { EDE_DATA: {} }, './ede-wind-props.js': {}, './aerial-colors.js': {},
-    './ede-facades.js': {}, './ede-facade-material.js': {},
+  const civic = loadCivicLandmarks({
+    ...engine,
+    './ede-grade.js': { buildingPassageOpenings: () => [] },
   });
   const { RURAL_LANDMARK_FACTORIES } = load('ede-rural-landmarks.js', {
     ...engine, './ede-civic-landmarks.js': civic, './ede-rural-landmark-survey.js': survey,

@@ -4,6 +4,7 @@ const { join } = require('node:path');
 const { gunzipSync } = require('node:zlib');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 const { pitches } = require('../assets/ede-sports.json');
 
 const file = path => readFileSync(join(__dirname, '..', path));
@@ -24,10 +25,9 @@ test('football stands match their mapped pitches and provide seating, walkable s
   const terrain = { getTerrain: () => field, terrainHeightAt: (x, z) => terrainModule.sampleTerrain(field, x, z) };
   const context = { fillRect() {}, save() {}, translate() {}, restore() {}, fillText() {} };
   const document = { createElement: () => ({ getContext: () => context }) };
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] }, './ede-geodata.js': { EDE_DATA: {} },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-grade.js': { buildingPassageOpenings: () => [] },
   }, { document });
   const standSites = await import('../js/ede-sport-stand-sites.js');
   const surveys = await import('../js/ede-sport-landmark-survey.js');

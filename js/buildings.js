@@ -7,6 +7,8 @@ import {
   vec2,
   color,
   vertexColor,
+  attribute,
+  texture,
   uv,
   positionWorld,
   normalWorldGeometry,
@@ -40,6 +42,8 @@ import {
   createPreWarBuildingMaterial,
   createCurtainWallMaterial,
   createFacadeBoxes,
+  cityUniforms,
+  displayLight,
   createBillboardMaterial,
   filteredPulse,
   WALL_KINDS
@@ -364,7 +368,7 @@ function addAerialBuildingTiles(group, batches, linkFallback) {
 
 // `bag`: 3D BAG meshes already supply the facades and roofs, so only colliders and street-level details are built here.
 async function buildCityBlocks(scene, { bag = false, streamBag = false, corridorFacades, replacementOsmIds, roofProfileData = null,
-  roofSurveyData = null, aerialLod = false, compact = false, yieldTask } = {}) {
+  roofSurveyData = null, aerialLod = false, compact = false, yieldTask, displayLights = [] } = {}) {
   const group = new THREE.Group();
   group.name = EDE_DATA ? 'EdeCityBlocks' : 'ManhattanCityBlocks';
   const colliders = [];
@@ -2199,7 +2203,8 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
 
       const kind = registeredHouse && (!source.kind || source.kind === 'yes') ? 'house' : source.kind;
       const yardRole = !registeredHouse && EDE_DATA.yards?.byOsm.get(source.osmId ?? source.id);
-      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, kind, registeredHouse ? 'home' : source.bagUse, yardRole);
+      const neighbourhood = edeFacadeAt(cx, cz, height, source.buildYear, kind,
+        registeredHouse ? 'home' : source.bagUse, yardRole, source.housingFacade);
       const windowKey = shed ? 0 : windowLightKey(source, cx, cz, yardRole);
       const facadeColour = new THREE.Color(neighbourhood.color);
       const facadeLayout = shed ? EDE_FACADE_STYLES.shed.layout : neighbourhood.layout;
@@ -2897,6 +2902,7 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
   }
 
   const activeAwnings = [];
+  const nearbyDisplays = [];
   const spotCandidates = [];
 
   // ============================================================================
@@ -2932,6 +2938,10 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
       return da - db;
     });
     activeAwnings.length = 0;
+    nearbyDisplays.length = 0;
+    for (const lamp of displayLights) {
+      if ((lamp.x - focusX) ** 2 + (lamp.z - focusZ) ** 2 < 110 ** 2) nearbyDisplays.push(lamp);
+    }
 
     let corniceCount = 0;
     let wtCount = 0;
@@ -3064,6 +3074,12 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
     const STORE_MAX_DIST = 115;
 
     spotCandidates.length = 0;
+    const { x: threshold, y: dusk } = cityUniforms.uFacadeLights.value;
+    if (dusk > 0) for (const lamp of nearbyDisplays) {
+      const effDist = Math.hypot(lamp.x - camX, lamp.y - camY, lamp.z - camZ);
+      if (effDist >= 90 || threshold <= lamp.rank - 0.055) continue;
+      spotCandidates.push({ lamp, effDist });
+    }
     for (let i = 0; i < activeAwnings.length; i++) {
       const item = activeAwnings[i];
       const a = item.a;
@@ -3087,8 +3103,20 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
       const spot = storeSpotPool[i];
       if (i < activeSpots) {
         const cand = spotCandidates[i];
-        const { a, themeIdx, ry } = cand.item;
         const fade = smoothFade(cand.effDist, storeCutoff * 0.62, storeCutoff);
+        if (cand.lamp) {
+          const { x, y, z, tx, ty, tz, intensity, rank } = cand.lamp;
+          spot.position.set(x, y, z);
+          spot.target.position.set(tx, ty, tz);
+          spot.target.updateMatrixWorld();
+          spot.color.setHex(0xffdaae);
+          spot.distance = 5;
+          spot.intensity = intensity * dusk * THREE.MathUtils.smoothstep(threshold, rank - 0.055, rank + 0.055)
+            * fade * smoothFade(cand.effDist, 60, 90);
+          continue;
+        }
+        const { a, themeIdx, ry } = cand.item;
+        spot.distance = 12;
         const sideDir = a.sideDir || 1;
         const outX = Math.cos(ry) * sideDir;
         const outZ = -Math.sin(ry) * sideDir;
@@ -3104,15 +3132,19 @@ async function buildCityBlocks(scene, { bag = false, streamBag = false, corridor
     }
   }
 
-  // Initial Quadtree stream centered at Midtown 5th Ave & 42nd St
-  update(0, 62, true);
-
   if (EDE_DATA) {
     const shopSigns = createShopSigns(EDE_DATA.buildings || [], bag ? undefined : buildingGrounds, isGrotestraatPilotShop);
     buildingGrounds.clear();
-    if (shopSigns) group.add(shopSigns);
+    if (shopSigns) {
+      displayLights = displayLights.concat(shopSigns.userData.displayLights);
+      const rank = attribute('shopRank', 'float');
+      const intensity = mix(1, 0.12, cityUniforms.uFacadeLights.y).add(displayLight(rank).mul(1.05));
+      shopSigns.material.colorNode = texture(shopSigns.material.map).rgb.mul(rank.lessThan(0).select(1, intensity));
+      group.add(shopSigns);
+    }
   }
 
+  update(0, 62, true);
   scene.add(group);
   return {
     group,

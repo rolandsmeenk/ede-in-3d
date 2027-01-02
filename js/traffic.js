@@ -61,12 +61,13 @@ const NUM_BUSES = 24;
 const NUM_BIKES = 96;
 const MAX_MOUNTAIN_BIKES = 5;
 const TRAFFIC_WEATHER = {
-  dry: { speed: 1, headway: 1, cornering: 1, passing: 0.6, spreaders: 0 },
-  rain: { speed: 0.88, headway: 1.3, cornering: 0.83, passing: 1.0, spreaders: 0 },
-  fog: { speed: 0.76, headway: 1.5, cornering: 1, passing: 1.4, spreaders: 0 },
-  frost: { speed: 0.77, headway: 1.55, cornering: 0.67, passing: 1.4, spreaders: 1 },
-  snow: { speed: 0.65, headway: 1.8, cornering: 0.53, passing: 1.8, spreaders: 2 }
+  dry: { speed: 1, headway: 1, cornering: 1, passing: 0.6 },
+  rain: { speed: 0.88, headway: 1.3, cornering: 0.83, passing: 1.0 },
+  fog: { speed: 0.76, headway: 1.5, cornering: 1, passing: 1.4 },
+  frost: { speed: 0.77, headway: 1.55, cornering: 0.67, passing: 1.4 },
+  snow: { speed: 0.65, headway: 1.8, cornering: 0.53, passing: 1.8 }
 };
+const SPREADER_PAUSE = 10 * 60; // seconds of traffic simulation after a passage
 
 // Intelligent Driver Model: max acceleration, comfortable braking, time headway, standstill gap; the sideways
 // acceleration drivers accept in bends, which sets how fast they take each turn or lane shift; and how hard they brake
@@ -553,9 +554,8 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
     { warningBeacon: { x: 0, y: 2.781, z: 0.29, color: 0x2870ff } })];
   const fireEngines = [Object.assign(modeledVehicle(buildEdeFireEngine(), FIRE_ENGINE, 'fire', BUS_DRIVER, 'bus'),
     { warningBeacon: { x: 0, y: 3.116, z: 3.02, color: 0x2870ff } })];
-  const saltSpreaders = Array.from({ length: TRAFFIC_WEATHER.snow.spreaders }, () =>
-    Object.assign(modeledVehicle(buildSaltSpreader(), SALT_SPREADER, 'spreader', BUS_DRIVER, 'bus'),
-      { warningBeacon: { x: 0, y: 3.35, z: -2.8, color: 0xff9209 } }));
+  const saltSpreaders = [Object.assign(modeledVehicle(buildSaltSpreader(), SALT_SPREADER, 'spreader', BUS_DRIVER, 'bus'),
+    { warningBeacon: { x: 0, y: 3.35, z: -2.8, color: 0xff9209 } })];
   const responseFleet = { police: cars.filter(v => v.isPolice), ambulance: ambulances, fire: fireEngines };
   const modeledVehicles = [...refuseTrucks, ...tractors, ...ambulances, ...fireEngines, ...saltSpreaders];
   const cargoMaterial = createCargoTruckMaterial();
@@ -3245,7 +3245,56 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   let lastFocusZ = Infinity;
   const carPopulation={cursor:0}, bikePopulation={cursor:0}, mountainBikePopulation={cursor:0}, refusePopulation={cursor:0};
   const tractorPopulation = { cursor: 0 }, ambulancePopulation = { cursor: 0 };
-  const spreaderPopulation = { cursor: 0 };
+  let nextSpreaderSpawn = 0;
+  function spawnLiveSpreader(v, row) {
+    if (Math.hypot(row.x - focusX, row.z - focusZ) > NEAR_RADIUS) return false;
+    // RWS bearings run clockwise from north. Scene Z points south.
+    const angle = row.heading * Math.PI / 180;
+    const dx = Math.sin(angle), dz = -Math.cos(angle);
+    const margin = v.half + 5;
+    let best, error = 20;
+    for (const edge of nearEdges) {
+      if (!edge.spreaderLanes?.length || edge.len < 2 * margin || roadTraffic.isClosed(edge)) continue;
+      const lane = edge.spreaderLanes.at(-1);
+      const p = projectFittedLane(edge, lane, row.x, row.z, margin, edge.len - margin, fittedA);
+      if (p.dx * dx + p.dz * dz < 0.8) continue;
+      const distance = Math.hypot(p.x - row.x, p.z - row.z);
+      if (distance >= error) continue;
+      best = { edge, lane, s: p.station, x: p.x, z: p.z };
+      error = distance;
+    }
+    if (!best || (player.active && Math.hypot(best.x - player.x, best.z - player.z) < 25) ||
+        !laneClear(best.edge.occ[best.lane], best.s, v.half + 8)) return false;
+    place(v, best.edge, best.lane, best.s);
+    return true;
+  }
+
+  function updateSpreader(mode, jump) {
+    const v = saltSpreaders[0];
+    const report = mode === 'live' ? roadTraffic.spreaders : null;
+    if (v.edge) {
+      const active = v.rwsId
+        ? report?.vehicles.some(row => row.id === v.rwsId && (report.observedAt === v.rwsTime ||
+          Math.hypot(row.x - v.x, row.z - v.z) <= NEAR_RADIUS))
+        : mode === 'simulated';
+      if (!active || Math.hypot(v.x - focusX, v.z - focusZ) > VEHICLE_RADIUS) v.edge = null;
+      else if (v.rwsId) v.rwsTime = report.observedAt;
+    }
+    if (!v.edge && clock >= nextSpreaderSpawn) {
+      if (mode === 'simulated') {
+        if (spawnVehicle(v, jump ? 0 : 85, NEAR_RADIUS, !jump)) v.rwsId = null;
+      } else if (report && report.observedAt !== v.rwsTime) {
+        for (const row of report.vehicles) {
+          if (!spawnLiveSpreader(v, row)) continue;
+          v.rwsId = row.id;
+          v.rwsTime = report.observedAt;
+          break;
+        }
+      }
+    }
+    if (v.edge) nextSpreaderSpawn = clock + SPREADER_PAUSE;
+  }
+
   let nextTractorPalette = 0, nextTractorSpawn = 0;
   function spawnTractor(v, min, max, protect) {
     if (clock < nextTractorSpawn) return false;
@@ -3380,7 +3429,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
   }
 
   function update(dt, elapsed, focusPos = null, playerEntity = null, activeMode = 'car', camera = null, weather = 'dry', activity = null,
-    trainHeadlights = []) {
+    trainHeadlights = [], spreaderMode = 'off') {
     clock = elapsed;
     trafficWeather = TRAFFIC_WEATHER[weather];
     if (activity !== activitySnapshot) {
@@ -3428,7 +3477,7 @@ function createTrafficSystem(scene, sidewalks, obstacles, signalIntersections, b
       mesh.count = 0;
     }
     populate(refuseTrucks, refusePopulation, 1, spawnVehicle, 85, jump);
-    populate(saltSpreaders, spreaderPopulation, trafficWeather.spreaders, spawnVehicle, 85, jump);
+    updateSpreader(spreaderMode, jump);
     if (tractors[0].edge) nextTractorSpawn = clock + 45;
     populate(tractors, tractorPopulation, tractors.length, spawnTractor, 100, jump);
     populate(ambulances, ambulancePopulation, ambulances.length, spawnAmbulance, 100, jump);

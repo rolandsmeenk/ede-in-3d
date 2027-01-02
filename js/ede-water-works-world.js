@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { gateHeight, weirInMap } from './ede-fountain-sites.js';
 import { CivicBatch } from './ede-civic-landmarks.js';
 import { EDE_RENDER_CELL } from './ede-geometry.js';
 import { readMapAsset } from './ede-geodata.js';
@@ -42,14 +43,20 @@ function weir(batch, record) {
     box(u, (top - 0.42) / 2, 0, pier, top + 0.42, depth + 0.48, color);
     if (adjustable) box(u, top + 0.08, -0.13, pier * 0.56, 0.16, 0.20, STEEL);
   }
+  if (record.code === 'KST-1106') {
+    // Short concrete cheeks and the grate at the entrance to the buried culvert.
+    for (const side of [-1, 1]) box(side * (width + pier) / 2, 0.32, 0.91, pier, 1.26, 0.9, color);
+    box(0, 0.91, 1.35, width, 0.22, 0.22, color);
+    for (let i = 1; i < 16; i++) box(width * (i / 16 - 0.5), 0.32, 1.29, 0.035, 1, 0.05, STEEL);
+  }
   if (adjustable) {
-    const gate = Math.min(0.56, top * 0.75);
+    const gate = gateHeight(record);
     box(0, gate / 2, -0.09, width, gate, 0.10, 0x475550);
     box(0, gate + 0.015, -0.09, width, 0.035, 0.14, STEEL);
   }
 }
 
-export function buildEdeWaterWorks(scene, asset) {
+export function buildEdeWaterWorks(scene, asset, meta) {
   const { version, weirs } = asset;
   if (version !== 1 || !Array.isArray(weirs)) throw new Error('Invalid Ede water works asset');
   const group = new THREE.Group();
@@ -63,9 +70,8 @@ export function buildEdeWaterWorks(scene, asset) {
   }
 
   for (const record of weirs) {
-    const { x, y, z, heading, width, height } = record;
-    if (![x, y, z, heading, width, height].every(Number.isFinite) || width <= 0 || height <= 0) continue;
-    weir(batchAt(x, z), record);
+    if (!weirInMap(record, meta)) continue;
+    weir(batchAt(record.x, record.z), record);
     counts.weirs++;
   }
 

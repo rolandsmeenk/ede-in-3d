@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 function load(name, imports) {
   return loadModule(readFileSync(join(__dirname, '../js/', name), 'utf8'), { imports, filename: name });
@@ -23,10 +24,9 @@ test('Wekerom lookouts align with their paths and can be climbed and descended o
   await terrain.loadTerrain({ expanded: true });
   await grade.loadEdeGrade();
   const { terrainHeightAt } = terrain;
-  const civic = load('ede-civic-landmarks.js', {
-    'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain, './bag3d.js': {},
+  const civic = loadCivicLandmarks({
+    'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
     './ede-grade.js': grade, './ede-geodata.js': { EDE_DATA },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
   });
   const { EDE_NORTH_LOOKOUTS } = load('ede-north-lookout-sites.js');
   const { EDE_NORTH_LOOKOUT_FACTORIES } = load('ede-north-lookouts.js', {

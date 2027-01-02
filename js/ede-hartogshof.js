@@ -3,6 +3,7 @@ import { CivicBatch, facePanel, faceWindow, makeGroup, wallColliders, addLandmar
 import { createFacadeSurfaceTexture } from './ede-facade-material.js';
 import { HARTOGSHOF_COS, HARTOGSHOF_FOOTPRINTS, HARTOGSHOF_SIN, HARTOGSHOF_WINGS, hartogshofPoint } from './ede-hartogshof-survey.js';
 import { terrainHeightAt } from './terrain.js';
+import { GalleryLights } from './ede-gallery-lights.js';
 
 const STOREY = 3.04;
 const GROUND_FLOOR = 0.30;
@@ -44,7 +45,7 @@ function envelope(polygon, minY, maxY) {
     minY, maxY, polygon };
 }
 
-function wallBatch(shell, trim, a, b, width, normal, from, top, y0, levels, style, brick, court) {
+function wallBatch(shell, trim, a, b, width, normal, from, top, y0, levels, style, brick, court, lights) {
   const panel = (lo, hi, low, high, color, depth = 0, sheen = 0) =>
     facePanel(shell, a, b, normal, lo / width, hi / width, low, high, color, depth, sheen);
   const point = (u, y, depth = 0) => [
@@ -89,6 +90,10 @@ function wallBatch(shell, trim, a, b, width, normal, from, top, y0, levels, styl
         columns: 2, border: [0.055, 0.055], mullions: [0.058, 0], sheen: 0.78,
       }, glazingPlane + 0.015);
       if (loggia) {
+        if (style === 'gallery' && court && width > 16) {
+          lights.add({ trim, point, width }, (s + e) / 2, sill + 0.01, head,
+            { back: glazingPlane, depth: inset - 0.02, span: e - s, covered: true });
+        }
         panel(s, e, sill + 0.12, sill + 0.92, 0x6f7c76, -0.06, 0.53);
         panel(s, e, sill + 0.91, sill + 0.96, FRAME, -0.05);
       }
@@ -101,7 +106,7 @@ function wallBatch(shell, trim, a, b, width, normal, from, top, y0, levels, styl
   }
 }
 
-function wing(shell, trim, silhouette, part, outline, base, levels, style, green = false) {
+function wing(shell, trim, silhouette, part, outline, base, levels, style, green = false, lights) {
   const top = base + levels * STOREY + 0.29;
   const roof = green ? 0x818453 : GRAVEL;
   horizontal(shell, outline, top, roof);
@@ -117,7 +122,7 @@ function wing(shell, trim, silhouette, part, outline, base, levels, style, green
     const interior = (u + p) / 2 > 14.9 && (u + p) / 2 < 87 && (v + q) / 2 > 13.5 && (v + q) / 2 < 61.3;
     const lower = style === 'penthouse' ? [base - 0.29, base - 0.29] :
       [Math.min(base, grade(u, v) - 0.20), Math.min(base, grade(p, q) - 0.20)];
-    wallBatch(shell, trim, a, b, width, normal, lower, top, base, levels, style, part.wall, interior);
+    wallBatch(shell, trim, a, b, width, normal, lower, top, base, levels, style, part.wall, interior, lights);
     silhouette.quad(at(u, v, lower[0]), at(u, v, top), at(p, q, top), at(p, q, lower[1]), part.wall);
     if (width >= 1.7) for (let row = 0; row < levels; row++) {
       const floor = base + row * STOREY;
@@ -212,9 +217,10 @@ function court(shell, trim, silhouette, colliders, platforms) {
 
 export function createHartogshof(footprints = HARTOGSHOF_FOOTPRINTS) {
   const shell = new CivicBatch(), trim = new CivicBatch(), silhouette = new CivicBatch();
+  const lights = new GalleryLights();
   const colliders = [], platforms = [];
   for (const [i, part] of HARTOGSHOF_WINGS.entries()) {
-    const top = wing(shell, trim, silhouette, part, part.outline, GROUND_FLOOR, part.levels, part.style, part.green);
+    const top = wing(shell, trim, silhouette, part, part.outline, GROUND_FLOOR, part.levels, part.style, part.green, lights);
     let high = top;
     if (part.setback) {
       const base = GROUND_FLOOR + part.levels * STOREY + 0.29;
@@ -239,5 +245,6 @@ export function createHartogshof(footprints = HARTOGSHOF_FOOTPRINTS) {
   details.castShadow = false;
   details.userData.nearDetail = 160;
   group.add(details);
+  lights.attach(group);
   return addLandmarkLod(group, silhouette, 225);
 }

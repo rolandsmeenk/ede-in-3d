@@ -28,9 +28,12 @@ import { EDE_BIKE_STYLES } from './ede-bikes.js';
 import { TouchControls } from './touch-controls.js';
 import { GamepadControls } from './gamepad-controls.js';
 import { CameraSystem, CAMERA_PRESETS } from './cameras.js';
-import { LightingSystem } from './lighting.js?v=20261228-fast';
-import { createLiveWeather, formatWeatherTime, PHOTO_WEATHER_PRESETS, weatherCondition } from './ede-weather.js?v=20261127-weather-surfaces';
+import { LightingSystem } from './lighting.js?v=20261231-apartments';
+import { createLiveWeather, formatWeatherTime, PHOTO_WEATHER_PRESETS, weatherCondition } from './ede-weather.js?v=20261230-spreaders';
 import { loadEdePondLevels, resolveFrankenengLevels, watchFrankenengLevels } from './ede-water-levels.js';
+import { buildEdeStairs, loadEdeStairs } from './ede-stairs.js';
+import { buildEdeFountains } from './ede-fountains.js';
+import { fountainSites } from './ede-fountain-sites.js';
 import { loadEdeWaterWorks, buildEdeWaterWorks } from './ede-water-works-world.js';
 import { createWeatherPrecipitation } from './weather-precipitation.js?v=20261126-wind';
 import { setSurfaceFields, updateSceneWind } from './tsl-materials.js';
@@ -39,8 +42,8 @@ import { createKiteFlyers } from './ede-kites.js';
 import { formatEdeTime } from './live-sky.js';
 import { NYCMapSystem } from './nyc-map.js?v=20261122-municipal-coverage';
 import { createExpansionCulling, renderCompactFirstView, setupSceneCulling, updateSceneCulling, updateViewRange } from './scene-culling.js?v=20261130-iphone-startup';
-import { CityAudioSystem } from './audio-system.js?v=20261228-centrum';
-import { getExpansionTerrain, loadTerrain, renderedTerrainHeightAt, terrainHeightAt } from './terrain.js';
+import { CityAudioSystem } from './audio-system.js?v=20261230-water';
+import { getExpansionTerrain, loadTerrain, renderedTerrainHeightAt, setStairTerrain, terrainHeightAt } from './terrain.js';
 import { createTerrainTiles } from './ede-terrain-tiles.js';
 import { createEdeHeathCover } from './ede-heath.js';
 import { createForestCanopy, loadForestCanopy } from './ede-forest-canopy.js';
@@ -69,7 +72,7 @@ import { buildEdeRecreationRoutes } from './ede-recreation-routes.js';
 import { buildEdeSeasonalDecorations } from './ede-seasonal-decorations.js';
 import { localClock } from './ede-transit-time.js';
 import { buildEdeLunterenPlatforms } from './ede-lunteren-platforms.js';
-import { gradeProfileAt, gradeWayAt, loadEdeGrade, setEdeHelipads, setEdePlatforms, setEdeStructureRoofs, structureGradeAt } from './ede-grade.js';
+import { gradeProfileAt, gradeWayAt, loadEdeGrade, setEdeHelipads, setEdePlatforms, setEdeStairCuts, setEdeStructureRoofs, structureGradeAt } from './ede-grade.js';
 import { buildEdeSports, loadEdeSports, setEdeSportsIceCover } from './ede-sports.js?v=20261127-black-ice';
 import { buildEdeGradeWorld } from './ede-grade-world.js';
 import { buildEdeBgtWorld } from './ede-bgt-world.js';
@@ -226,21 +229,22 @@ export async function initApp() {
       enabled('laneFits', !compactGraphics || query.get('laneFits') === 'on') ? loadEdeFittedLanes() : null,
       enabled('sports', !compactGraphics) ? loadEdeSports() : null,
       compactGraphics ? null : loadEdeCorridorFallbacks(),
-      enabled('forestCanopy', !compactGraphics) ? loadForestCanopy() : null,
+      enabled('forestCanopy', !compactGraphics) ? loadForestCanopy(treeSeasonsEnabled) : null,
       useUtilityDetails ? import('./ede-utility-landmarks.js') : null,
       loadEdeSignalHardware(),
       loadEdeLiveSignals(),
-      useDetail && enabled('waterWorks') ? loadEdeWaterWorks() : null,
+      enabled('waterWorks') ? loadEdeWaterWorks() : null,
       compactGraphics ? null : loadExteriorBagFootprints(),
       enabled('roadFurniture', !compactGraphics) ? loadEdeRoadFurniture() : null,
       loadEdePondLevels(),
       enabled('curbs', !compactGraphics) ? loadEdeCurbs(enabled('curbRollout') && !compactGraphics) : null,
-      compactGraphics ? null : loadEdeWoodland(),
+      loadEdeWoodland(compactGraphics),
       compactGraphics ? null : loadEdeNatureHabitats(),
       enabled('lidarTrees', !compactGraphics) && graphics.vegetation && treeInventory !== 'baseline'
         ? loadLidarTrees() : null,
       loadStreetClearance(), loadEdeTreeTypes(),
       loadTreeAI(enabled('lidarTrees', !compactGraphics) && graphics.vegetation && treeInventory !== 'baseline'),
+      enabled('stairs') ? loadEdeStairs() : null,
     ]);
     if (compactGraphics) {
       const a = await first();
@@ -251,7 +255,7 @@ export async function initApp() {
     return [...a, ...b];
   };
   let [terrainResult, aerialResult, treeResult, lampResult, busResult, gradeResult, speedResult, motorwayResult, trainResult,
-    featureResult, roadSurfaceResult, parkingResult, detailResult, laneFitResult, sportsResult, corridorFacadesResult, forestCanopyResult, historicUtilitiesResult, signalHardwareResult, liveSignalsResult, waterWorksResult, exteriorFootprintsResult, roadFurnitureResult, pondLevelsResult, curbResult, woodlandResult, natureResult, lidarResult, clearanceResult, treeTypesResult, treeAIResult] = await loadAssets();
+    featureResult, roadSurfaceResult, parkingResult, detailResult, laneFitResult, sportsResult, corridorFacadesResult, forestCanopyResult, historicUtilitiesResult, signalHardwareResult, liveSignalsResult, waterWorksResult, exteriorFootprintsResult, roadFurnitureResult, pondLevelsResult, curbResult, woodlandResult, natureResult, lidarResult, clearanceResult, treeTypesResult, treeAIResult, stairResult] = await loadAssets();
   if (curbResult.status === 'rejected') console.warn('[curbs] using original pavement:', curbResult.reason);
   else bindEdeCurbPaving(roadSurfaceResult.value?.surfaces ?? []);
   if (terrainResult.status === 'fulfilled') {
@@ -347,33 +351,59 @@ export async function initApp() {
   const exteriorBag = compactGraphics ? null : createExteriorBagStream(scene);
   const forest = getExpansionTerrain() && forestCanopyResult.value;
   if (pondLevelsResult.status === 'rejected') console.warn('[water] using terrain-draped ponds:', pondLevelsResult.reason);
+  let bgtWorld;
+  try {
+    bgtWorld = await buildEdeBgtWorld(scene, structureGradeAt, getExpansionTerrain() ? stairResult.value : undefined);
+  } catch (error) {
+    console.warn('[bgt] structure layer unavailable:', error);
+  }
+  let stairs;
+  try {
+    if (stairResult.status === 'rejected') throw stairResult.reason;
+    if (terrainResult.status === 'fulfilled' && stairResult.value) {
+      stairs = buildEdeStairs(scene, stairResult.value, bgtWorld);
+      applySnowToModel(stairs.group);
+      container.dataset.stairs = String(stairs.group.userData.counts.flights);
+    }
+  } catch (error) {
+    stairs?.group.removeFromParent();
+    stairs = undefined;
+    setStairTerrain();
+    console.warn('[stairs] using the original terrain:', error);
+  }
+  setEdeStairCuts(stairs?.cuts ?? [], stairs?.terrainCells);
+  // Give the three previously draped basins one common surface for the banks and spray.
+  const pondLevels = pondLevelsResult.value ?? new Map();
+  if (terrainResult.status === 'fulfilled') {
+    for (const { water, x, z, estimateLevel } of fountainSites(EDE_DATA.meta)) {
+      if (estimateLevel && !pondLevels.has(water)) pondLevels.set(water, { y: terrainHeightAt(x, z) - 0.045 });
+    }
+  }
   const cityGrid = await buildCityGrid(scene, loadedTrees?.records, detailData?.landCover, loadedTrees?.canopyDensity,
     replacedPitches, forest?.cells, EDE_DATA.meta.north ? forest?.northernTreeSamples : undefined,
-    heath, pondLevelsResult.value, { compact: compactGraphics, yieldTask, woodlandComposition: woodlandResult.value,
+    heath, pondLevels, { compact: compactGraphics, yieldTask, woodlandComposition: woodlandResult.value,
+      weirs: waterWorksResult.value?.version === 1 ? waterWorksResult.value.weirs : undefined,
       streetClearance, treeTypes, treeAI: treeTypes && treeAI?.inventory });
   const terrainTiles = createTerrainTiles(scene, heath, detailData?.fringeLandCover, cityGrid.shorelineCuts,
     compactGraphics ? { maxBytes: 12 * 1024 * 1024, maxActiveTiles: 48 } : undefined);
   markInit('cityGrid');
   await showLoadingStage('Building bridges, tunnels and railways…');
-  let bgtWorld;
-  try {
-    bgtWorld = await buildEdeBgtWorld(scene, structureGradeAt);
-  } catch (error) {
-    console.warn('[bgt] structure layer unavailable:', error);
-  }
   const gradeWorld = buildEdeGradeWorld(scene, bgtWorld?.bridgeFootprints);
   markInit('grade and BGT structures');
   let waterWorks;
   try {
     if (waterWorksResult.status === 'rejected') throw waterWorksResult.reason;
     if (terrainResult.status === 'fulfilled' && waterWorksResult.value) {
-      waterWorks = buildEdeWaterWorks(scene, waterWorksResult.value);
+      waterWorks = buildEdeWaterWorks(scene, waterWorksResult.value, EDE_DATA.meta);
       applySnowToModel(waterWorks);
       markInit('water works');
     }
   } catch (error) {
     console.warn('[water works] weirs unavailable:', error);
   }
+  const fountains = buildEdeFountains(scene, EDE_DATA.meta, pondLevels,
+    waterWorks ? waterWorksResult.value.weirs : [], compactGraphics);
+  applySnowToModel(fountains.root);
   await showLoadingStage('Building landmarks…');
   if (historicUtilitiesResult.status === 'rejected') console.warn('[electricity landmarks] using existing buildings:', historicUtilitiesResult.reason);
   const roofSurveyData = compactGraphics ? null : await loadEdeRoofSurvey().catch(error => {
@@ -383,9 +413,10 @@ export async function initApp() {
   const landmarks = await buildLandmarks(scene, {
     roofSurveyData,
     historicUtilities: historicUtilitiesResult.value, stationPlatforms: bgtWorld?.platforms,
+    stairIds: stairs?.ids,
   });
   const lunterenPlatforms = buildEdeLunterenPlatforms(scene);
-  setEdePlatforms([...(bgtWorld?.platforms ?? []), ...landmarks.platforms, ...lunterenPlatforms]);
+  setEdePlatforms([...(stairs?.platforms ?? []), ...(bgtWorld?.platforms ?? []), ...landmarks.platforms, ...lunterenPlatforms]);
   setEdeHelipads(landmarks.helipads);
   markInit('landmarks');
   const mappedLamps = lampResult.value && streetClearance
@@ -447,6 +478,7 @@ export async function initApp() {
     return null;
   }) : null;
   const cityBlocks = await buildCityBlocks(scene, { bag: !!bagBuildings, streamBag, roofProfileData: fallbackRoofProfiles,
+    displayLights: landmarks.displayLights,
     roofSurveyData,
     aerialLod: !compactGraphics && Boolean(terrainTiles),
     compact: compactGraphics, yieldTask, corridorFacades: corridorFacadesResult.value, replacementOsmIds: replacements?.osm });
@@ -469,12 +501,13 @@ export async function initApp() {
   setEdeStructureRoofs(weatherCovers);
   setSnowShelters(weatherCovers);
   const forestCanopy = terrainTiles && createForestCanopy(scene, forest?.cells, treeSeasonsEnabled,
-    compactGraphics ? { residentLimit: 24, farLimit: 3000 } : undefined);
+    { seasons: forest?.seasons, coverAt: woodlandResult.value?.coverAt,
+      ...(compactGraphics ? { residentLimit: 24, farLimit: 3000 } : {}) });
   if (forestCanopy) forestCanopy.group.visible = graphics.vegetation;
   if (signalHardwareResult.status === 'rejected') console.warn('[signals] using generated roadside placements:', signalHardwareResult.reason);
   const streetDetails = buildStreetDetails(scene, allColliders, mappedLamps, importedDetail?.gantryLampMounts,
     { quality: treeQuality, compact: compactGraphics, regional: true, season: treeSeasonsEnabled, lidar, canopyCovers: forestCanopy?.covers,
-      clearance: landmarks.treeClearance },
+      clearance: [...landmarks.treeClearance, ...fountains.treeClearance] },
     signalHardwareResult.value, importedDetail?.gantries, landmarks.forecourtLights);
   const { treeField } = streetDetails;
   let adDate = localClock(Date.now() / 1000).date;
@@ -490,6 +523,7 @@ export async function initApp() {
   }
   const decorations = buildEdeSeasonalDecorations(scene, mappedLamps);
   treeField.group.visible = graphics.vegetation;
+  allColliders.push(...fountains.colliders);
   if (importedDetail) allColliders.push(...importedDetail.colliders);
   markInit('streetDetails');
   await showLoadingStage('Preparing traffic and walking routes…');
@@ -669,7 +703,7 @@ export async function initApp() {
   // (scene-culling.js)
   await showLoadingStage('Preparing shadows…');
   const cullingRoots = ['EdeCityGrid', 'EdeCityBlocks', 'EdeStreetDetails', 'EdeGradeWorld', 'Ede BGT structures', 'Ede sports fields',
-    'EdeLandmarks', 'Ede Lunteren platforms', 'EdeBoundaryContext', 'RoadMarkings', 'EdeStreetFeatures', 'EdeImportedDetail',
+    'EdeLandmarks', 'Ede BGT stairs', 'Ede Lunteren platforms', 'EdeBoundaryContext', 'RoadMarkings', 'EdeStreetFeatures', 'EdeImportedDetail',
     'EdeBusStops', 'Ede Water Works', 'Ede walking and cycling markers']
     .map((name) => scene.getObjectByName(name))
     .filter(Boolean);
@@ -1827,7 +1861,7 @@ export async function initApp() {
       profiler?.stage('Rail and signals');
       trafficSystem.update(dt, trafficClock, cameraSystem.currentPos, controllerManager.getActiveEntity(),
         controllerManager.activeMode, cameraSystem.camera, liveWeather.trafficCondition, cityActivity,
-        trainSystem?.headlightSources);
+        trainSystem?.headlightSources, liveWeather.spreaderMode);
       profiler?.stage('Traffic simulation');
       highwayTraffic.update(dt, cameraSystem.camera, controllerManager.getActiveEntity(), controllerManager.activeMode);
     }
@@ -1890,6 +1924,7 @@ export async function initApp() {
         document.hidden || mapSystem.isFullMapOpen || document.body.classList.contains('hud-minimized'));
     }
     markets.update(dt, cameraPosition, cityActivity);
+    fountains.update(dt, camera, cityActivity, weatherEffects, cityGrid.waterLevels);
     centrum.update(dt, cameraPosition, natureState);
     const windReading = liveWeather.windReading;
     const windDt = fixedStep ? dt : THREE.MathUtils.clamp(rawDt, 0, 0.25);
@@ -1913,6 +1948,7 @@ export async function initApp() {
       turbineWindSpeed: liveWeather.turbineWind?.windSpeed,
       wildlifeSources: wildlife.soundSources,
       market: markets.audioSource ?? centrum.audioSource,
+      flowingWater: fountains.audioSource,
       guitar: centrum.guitar,
       bellPreviewTime: previewingDate() ? previewInstant.getTime() : null
     });
@@ -2094,7 +2130,7 @@ export async function initApp() {
     get weather() { return liveWeather.state; }, wildlife, wildflowers, markets, centrum, habitatAt,
     get natureState() { return natureState; }, streetFeatures, importedDetail, parcelTiles: parcelTiles?.stats, murals: murals.statistics,
     get waterLevels() { return cityGrid.waterLevels; },
-    waterWorks: waterWorks?.userData.counts,
+    waterWorks: waterWorks?.userData.counts, fountains,
     teleport: teleportToLandmark,
     teleportXZ(x, z, heading = 0) { return teleportTo(x, z, heading); },
     mode(m) { selectMode(m); },

@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 function load(name, imports, globals) {
   return loadModule(readFileSync(join(__dirname, '../js/', name), 'utf8'), { imports, globals, filename: name });
@@ -23,10 +24,9 @@ test('Lunteren models are grounded, batched, and replace only the surveyed footp
   const heights = gunzipSync(readFileSync(join(__dirname, '../assets/ede-terrain-tiles/collision.bin.gz')));
   const field = terrainModule.decodeTerrain(heights.buffer.slice(heights.byteOffset, heights.byteOffset + heights.byteLength));
   const terrain = { getTerrain: () => field, terrainHeightAt: (x, z) => terrainModule.sampleTerrain(field, x, z) };
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': { buildingPassageOpenings: () => [] }, './ede-geodata.js': { EDE_DATA: {} },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
+    './ede-grade.js': { buildingPassageOpenings: () => [] },
   });
   const survey = load('ede-lunteren-survey.js');
   const rail = load('ede-north-rail-data.js');

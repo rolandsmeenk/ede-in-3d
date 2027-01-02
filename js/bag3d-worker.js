@@ -3,7 +3,7 @@ import {
   BufferAttribute, Float16BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, Matrix4
 } from '../vendor/three/build/three.core.js';
 import { projectBagMesh, projectEcefToScene } from './bag3d-projection.js';
-import { bakeFacadeMaskAtlas } from './ede-facade-atlas.js';
+import { bakeFacadeMaskAtlas } from './ede-facade-atlas.js?v=20261231-apartments';
 import { matchBagCoverage } from './bag3d-coverage.js?v=20261127-holes-fix';
 
 function attribute(data) {
@@ -23,7 +23,10 @@ globalThis.onmessage = ({ data: { affine, limitToMunicipality, matrix, primitive
   try {
     if (walls) {
       const atlas = finish(bakeFacadeMaskAtlas(walls));
-      globalThis.postMessage(atlas, atlas ? [atlas.data.buffer, atlas.paletteData.buffer] : []);
+      const buffers = atlas ? [atlas.data.buffer, atlas.paletteData.buffer] : [];
+      if (atlas?.displays) buffers.push(atlas.displays.buffer);
+      if (atlas?.rooms) buffers.push(atlas.rooms.buffer);
+      globalThis.postMessage(atlas, buffers);
       return;
     }
     if (coverage) {

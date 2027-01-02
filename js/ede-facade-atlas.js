@@ -11,7 +11,7 @@ const powerOfTwo = (n) => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 const wallWidth = ({ a, b }) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 // Shared RGBA channels contain glass, doors, frames and sills. Coverage is exact per texel.
-function fillOpening(data, stride, tile, opening) {
+function fillOpening(data, stride, tile, opening, displayMask) {
   const { x, y, width, height, kind } = opening;
   const fx = (m) => m * tile.width / tile.metres;
   const fy = (m) => m * tile.height / tile.wall.height;
@@ -66,10 +66,24 @@ function fillOpening(data, stride, tile, opening) {
       }
       const ledge = coverage(sillLeft, sillBottom, sillRight, bottom, px, py);
       data[index + channel] = Math.max(data[index + channel], Math.round(inner * 255));
+      if (displayMask) displayMask[index / 4] = Math.round(inner * 255);
       data[index + 2] = Math.max(data[index + 2], Math.round((outer - inner) * 255));
       data[index + 3] = Math.max(data[index + 3], Math.round(ledge * 255));
     }
   }
+}
+
+// Store one switch per measured opening. The existing glass mask supplies
+// the exact outline, so a nearest-sampled label at half resolution suffices.
+function markRoom(labels, width, height, tile, opening, index) {
+  const sx = tile.width / tile.metres, sy = tile.height / tile.wall.height;
+  const col = x => Math.floor((tile.x + x * sx) / 2);
+  const row = y => Math.floor((tile.y + y * sy) * Math.ceil(height / 2) / height);
+  const left = col(Math.max(0, opening.x)), right = col(Math.min(tile.metres, opening.x + opening.width));
+  const low = row(Math.max(0, opening.y)), high = row(Math.min(tile.wall.height, opening.y + opening.height));
+  // The high bit distinguishes rooms upstairs. Zero means no measured switch.
+  const label = 1 + index % 127 + (opening.y >= 2.6 ? 128 : 0);
+  for (let y = low; y <= high; y++) labels.fill(label, y * width / 2 + left, y * width / 2 + right + 1);
 }
 
 function pack(walls, density, measuredMinimum = 12) {
@@ -170,14 +184,24 @@ function* bakeFacadeMaskAtlas(walls) {
   }
   const { width, height } = atlas;
   const data = new Uint8Array(width * height * 4);
+  // Only tiles with street-level storefronts need this extra single-channel
+  // mask. A tall shop window can span multiple nominal residential storeys.
+  let displays, rooms;
   const blank = [0.5 / width, 0.5 / height, 0, 0];
   const rects = new Map(candidates.map(wall => [indices.get(wall), blank]));
   for (const tile of atlas.tiles) {
+    let room = 0;
     for (const opening of tile.wall.openings) {
       if (!['window', 'door', 'storefront', 'panel'].includes(opening.kind) ||
           ![opening.x, opening.y, opening.width, opening.height].every(Number.isFinite) ||
           opening.width <= 0 || opening.height <= 0) continue;
-      fillOpening(data, width, tile, opening);
+      const display = opening.kind === 'storefront' && opening.y < 1.2 && !isCorridorFacade(tile.wall);
+      if (display) displays ??= new Uint8Array(width * height);
+      if (!display && (opening.kind === 'window' || opening.kind === 'storefront')) {
+        rooms ??= new Uint8Array(width / 2 * Math.ceil(height / 2));
+        markRoom(rooms, width, height, tile, opening, room++);
+      }
+      fillOpening(data, width, tile, opening, display ? displays : null);
       yield;
     }
     rects.set(indices.get(tile.wall), [tile.x / width, tile.y / height, tile.width / width, tile.height / height]);
@@ -192,10 +216,10 @@ function* bakeFacadeMaskAtlas(walls) {
     physical.add(indices.get(wall));
   }
   const palette = buildPalette(candidates, indices);
-  return { ...palette, data, width, height,
+  return { ...palette, data, displays, rooms, width, height,
     rects, physical, motorway: candidates.some(isCorridorFacade),
     metal: candidates.some(wall => (SURFACE_CODES[wall.wallMaterial ?? wall.masonry] ?? 0) >= 4),
-    byteLength: mipBytes(width, height) + palette.paletteData.byteLength };
+    byteLength: mipBytes(width, height) * (displays ? 1.25 : 1) + (rooms?.byteLength ?? 0) + palette.paletteData.byteLength };
 }
 
 export { bakeFacadeMaskAtlas };

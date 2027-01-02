@@ -500,9 +500,98 @@ test('adverse weather lowers target speed and increases braking for a nearby lea
     assert.ok(freeAcc(car) < dry.acceleration);
     assert.ok(brake(car, 40, 20) < dry.braking);
   }
-  assert.equal(profiles.dry.spreaders + profiles.rain.spreaders + profiles.fog.spreaders, 0);
-  assert.equal(profiles.frost.spreaders, 1);
-  assert.equal(profiles.snow.spreaders, 2);
+});
+
+function spreaderContext() {
+  const context = populationContext();
+  const truck = { roadProfile: 'spreader', half: 4.275, edge: null };
+  const road = { ...straightEdge(150, 100), spreaderLanes: [0] };
+  context.nearEdges.push(road);
+  context.vehicleSpawns.spreader.push({ segment: road, end: 100 });
+  Object.assign(context, {
+    saltSpreaders: [truck], VEHICLE_RADIUS: 380, nextSpreaderSpawn: 0,
+    SPREADER_PAUSE: vm.runInNewContext(source.match(/const SPREADER_PAUSE = ([^;]+);/)[1]),
+    spawnVehicle: trafficFunction('spawnVehicle', context),
+    spawnLiveSpreader: trafficFunction('spawnLiveSpreader', context)
+  });
+  return { context, truck, road, update: trafficFunction('updateSpreader', context) };
+}
+
+test('a winter passage is followed by ten quiet minutes even after teleporting or switching presets', () => {
+  const { context, truck, road, update } = spreaderContext();
+  update('off', true);
+  assert.equal(truck.edge, null);
+  update('simulated', false);
+  assert.equal(truck.edge, null, 'protect visible nearby lanes');
+  update('simulated', true);
+  assert.equal(truck.edge, road);
+  Object.assign(truck, { x: 0, z: 200 });
+  context.clock = 30;
+  update('simulated', false);
+  truck.z = 381;
+  update('simulated', false);
+  assert.equal(truck.edge, null);
+  update('off', true);
+  context.clock = 629.99;
+  update('simulated', true);
+  assert.equal(truck.edge, null);
+  context.clock = 630;
+  update('simulated', true);
+  assert.equal(truck.edge, road);
+  update('live', false);
+  assert.equal(truck.edge, null, 'simulated vehicle immediately leaves Live');
+});
+
+test('Live requires a fresh local RWS fix, a matching open lane and room for the truck', async () => {
+  const { projectFittedLane } = await import('../js/ede-lane-geometry.js');
+  const { createEdeRoadTraffic } = await import('../js/ede-road-traffic.js');
+  const { context, truck, road, update } = spreaderContext();
+  const start = Date.parse('2026-12-30T16:20:00Z');
+  let now = start;
+  const traffic = createEdeRoadTraffic({}, () => now);
+  Object.assign(context, { roadTraffic: traffic, projectFittedLane });
+  const row = { id: 'one', x: 3, z: 194, heading: 180 };
+  function feed(vehicles, observedAt = now) {
+    traffic.setSnapshot({ version: 1, spreaders: { observedAt, vehicles } });
+    update('live', true);
+  }
+  update('live', true);
+  assert.equal(truck.edge, null);
+  feed([row], now - 600000);
+  feed([row], now + 60000);
+  feed([null, { ...row, heading: null }, { ...row, x: 42 }, { ...row, heading: 0 }, { ...row, z: 550 }]);
+  assert.equal(truck.edge, null);
+  traffic.isClosed = () => true;
+  feed([row]);
+  assert.equal(truck.edge, null);
+  traffic.isClosed = () => false;
+  context.player = { active: true, x: 1, z: 197 };
+  feed([row]);
+  assert.equal(truck.edge, null);
+  context.player.active = false;
+  context.laneClear = () => false;
+  feed([row]);
+  assert.equal(truck.edge, null);
+  context.laneClear = () => true;
+  feed([row, { ...row, id: 'two' }]);
+  assert.equal(truck.edge, road);
+  assert.equal(truck.s, 44);
+  assert.equal(truck.rwsId, 'one');
+  Object.assign(truck, { x: 0, z: 200 });
+  now += 300000;
+  feed([row]);
+  assert.equal(truck.edge, road);
+  feed([]);
+  assert.equal(truck.edge, null, 'a stop report removes the visible model');
+  context.clock = 601;
+  feed([row]);
+  assert.equal(truck.edge, null, 'do not replay a consumed map time');
+  now += 300000;
+  feed([row]);
+  assert.equal(truck.edge, road);
+  now += 600000;
+  update('live', false);
+  assert.equal(truck.edge, null, 'server disconnection cannot keep a stale truck alive');
 });
 
 test('a scheduled collection stop leaves room at intersections and mapped crossings', () => {

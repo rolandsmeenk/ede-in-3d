@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { createRoadPaintMaterial } from './tsl-materials.js';
-import { fittedLanePoint, mappedRoadPath, mappedRoadPoint } from './ede-lane-geometry.js';
+import { fittedBikeBorderPoint, fittedLanePoint, mappedRoadPath, mappedRoadPoint } from './ede-lane-geometry.js';
 
 // Road markings follow the lane layout and stop lines supplied by the road network.
 
@@ -307,6 +307,10 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
   // Translate original paint offsets through the fitted lane band, including its opposite direction.
   const straightAt = (e, s, o) => [e.sx + e.dx * s + e.rx * o, e.sz + e.dz * s + e.rz * o];
   function at(e, s, o) {
+    if (o === 'bikeBorder') {
+      const { x, z } = fittedBikeBorderPoint(e, s, {});
+      return [x, z];
+    }
     const rows = fittedRoads.get(e);
     if (!rows) {
       const path = mappedRoads.get(e);
@@ -396,7 +400,7 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
   }
 
   for (const [e, back] of roads.values()) {
-    if (e.fittedLanes || back?.fittedLanes) {
+    if (e.fittedLanes || back?.fittedLanes || e.bikeBorder || back?.bikeBorder) {
       for (const [forward, opposing] of back ? [[e, back], [back, e]] : [[e]]) {
         const rows = (edge, dir) => edge.lanes.map((offset, lane) => ({
           edge, lane, offset: offset * dir,
@@ -454,11 +458,15 @@ function buildRoadPaint(scene, network, sharedBuilder = null, heightAt, { survey
       const bikeBorders = new Set();
       for (const [edge, dir] of back ? [[e, 1], [back, -1]] : [[e, 1]]) {
         for (const bike of edge.laneDefinition.bikes) {
+          const advisory = bike.kind === 'advisory';
+          if (edge.bikeBorder && bike.offset > 0) {
+            along(edge, 'bikeBorder', advisory ? 0.10 : 0.14, WHITE, advisory ? 2 : 1, advisory ? 0.5 : 1);
+            continue;
+          }
           const offset = (bike.offset - Math.sign(bike.offset) * bike.width / 2) * dir;
           const key = offset.toFixed(2);
           if (bikeBorders.has(key)) continue;
           bikeBorders.add(key);
-          const advisory = bike.kind === 'advisory';
           along(e, offset, advisory ? 0.10 : 0.14, WHITE, advisory ? 2 : 1, advisory ? 0.5 : 1);
         }
         if (edge.laneDefinition.markings) turnArrows(edge);

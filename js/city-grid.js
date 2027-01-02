@@ -16,11 +16,12 @@ import {
 import { LANDMARK_EXCLUSIONS, BERGHAIN_TREE_SITES } from './landmarks.js';
 import { edePoints, edeBounds, edePolygonGeometry, edeStrip, edeRailStrip, edeRoadSegments, edeRoadCells, edeGeometryGroups, edeTerrainGeometries, edeWaterBanks, edeSurfaceCuts, indexEdeSurfaceCuts, drapeEdeSurface, drapeEdeVertices } from './ede-geometry.js';
 import { captureTerrainContext, getExpansionTerrain, getTerrain, terrainHeightAt } from './terrain.js';
-import { FRANKENENG_GAUGES, resolveFrankenengLevels } from './ede-water-levels.js';
+import { weirInMap, weirBasins } from './ede-fountain-sites.js';
+import { FRANKENENG_GAUGES, frankenengInlet, resolveFrankenengLevels } from './ede-water-levels.js';
 import { SCENE_NAP_ORIGIN } from './ede-scene-coordinates.js';
 import { getRailCorridors, gradeCuts, gradeSections, gradeWayAt, localGradeSurface, nearbyRailHeightAt, railBedHeightAt, railHeightAt, RAIL_BALLAST_WIDTH, RAIL_TOP } from './ede-grade.js';
 import { buildRailBallastGeometry, indexBallastFootprints } from './ede-rail-ballast.js';
-import { edeTreeSite, woodlandTreeSpecies } from './ede-tree-data.js?v=20261122-safari-cache';
+import { edeTreeSite, registeredTreeSite, treeDisplayPosition, woodlandSampleSite, woodlandTreeSpecies } from './ede-tree-data.js?v=20261122-safari-cache';
 import { REEMST_TREES } from './ede-reemst-landmark-survey.js';
 import { LUNTEREN_STRUCTURES } from './ede-lunteren-survey.js';
 import { getAerialColors, sampleGroundColor, sampleRoadColor } from './aerial-colors.js';
@@ -32,14 +33,6 @@ import { curbGeometryFor, curbTactileFor } from './ede-curbs.js';
 import { curbBoxGeometry, curbFaceGeometry, curbTopGeometry } from './ede-curb-geometry.js';
 import { EDE_PAVING_STYLE, getEdeRoadSurfaces, hasEdeMappedSurface, isEdeTrafficPavement, osmRoadMaterial } from './ede-road-surfaces.js';
 import { EDE_MTB_WAYS } from './ede-active-travel.js';
-
-// Four BGT stems fall inside the surveyed WVEde return. Place them on its south verge.
-const WVEDE_TREE_POSITIONS = new Map([
-  ['-2026.4/1366.6', [-2025.55, 1369.06]],
-  ['-2023.2/1364.6', [-2022.38, 1368.19]],
-  ['-2018.6/1365', [-2018.28, 1367.49]],
-  ['-2013.2/1363.6', [-2013.03, 1367.01]],
-]);
 
 // The fitted Hessenhut stairs and deck replace these surfaces. Their routes still use OSM.
 const HESSENHUT_SURFACES = new Set(['w571480170', 'w571480171', 'w572392681', 'w571480172']);
@@ -71,7 +64,7 @@ function setAerialSurfaceColors(geometry, segment, asphalt, sampleGround = true)
 }
 
 async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, replacedPitches, forestCells, northernTreeSamples = [], heath, pondLevels = new Map(),
-  { compact = false, woodlandComposition, yieldTask, streetClearance, treeTypes, treeAI } = {}) {
+  { compact = false, woodlandComposition, yieldTask, streetClearance, treeTypes, treeAI, weirs = [] } = {}) {
   const spacing = compact ? 36 : 12;
   const group = new THREE.Group();
   group.name = 'EdeCityGrid';
@@ -218,20 +211,29 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
   let waterLevels = [], flatPonds = 0, shorelineCuts;
   if (terrain) {
     const expanded = getExpansionTerrain();
+    const gates = Array.isArray(weirs) ? weirs.filter(w => weirInMap(w, EDE_DATA.meta)) : [];
+    const frankenengGate = gates.find(w => w.code === 'KST-1106');
     if (FRANKENENG_GAUGES.every(({ waterId }) => water.some(({ id }) => id === waterId))) {
       waterLevels = resolveFrankenengLevels();
-      for (const [i, level] of waterLevels.entries()) {
-        const feature = water.find(({ id }) => id === level.waterId);
-        const ring = edePoints(feature.ring), holes = feature.holes.map(edePoints);
+      function reach(level, ring, holes) {
         const geometry = edePolygonGeometry(ring, holes);
         const mesh = new THREE.Mesh(geometry, waterMat);
         mesh.name = `Frankeneng water · ${level.code}`;
         mesh.position.y = level.y;
         mesh.userData.keepInAerial = true;
         group.add(mesh);
-        frankenengMeshes.set(level.waterId, mesh);
+        if (!frankenengMeshes.has(level.waterId)) frankenengMeshes.set(level.waterId, []);
+        frankenengMeshes.get(level.waterId).push(mesh);
         waterCuts.push(...edeSurfaceCuts(geometry));
-        collect(edeWaterBanks([ring, ...holes], FRANKENENG_GAUGES[i].minNap - SCENE_NAP_ORIGIN - 0.05), terrainMat);
+      }
+      for (const [i, level] of waterLevels.entries()) {
+        const feature = water.find(({ id }) => id === level.waterId);
+        const ring = edePoints(feature.ring), holes = feature.holes.map(edePoints);
+        const inlet = i === 0 && frankenengInlet(ring, frankenengGate);
+        reach(level, inlet?.upstream ?? ring, holes);
+        if (inlet) reach(waterLevels[1], inlet.pool, []);
+        const bottom = FRANKENENG_GAUGES[inlet ? 1 : i].minNap - SCENE_NAP_ORIGIN - 0.05;
+        collect(edeWaterBanks([inlet?.banks ?? ring, ...holes], bottom), terrainMat);
       }
     }
     const draped = [];
@@ -251,6 +253,14 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
       const slope = !compact && ['water', 'lake', 'pond'].includes(feature.kind);
       collect(edeWaterBanks([outer, ...holes], level.y - 0.08, slope), terrainMat);
       flatPonds++;
+    }
+    for (const w of gates) {
+      for (const { ring, y } of weirBasins(w, terrainHeightAt, waterAt)) {
+        const surface = edePolygonGeometry(ring, [], y);
+        waterCuts.push(...edeSurfaceCuts(surface));
+        collect(surface, waterMat);
+        collect(edeWaterBanks([ring], y), terrainMat);
+      }
     }
     shorelineCuts = indexEdeSurfaceCuts(waterCuts);
     for (const geometry of edeTerrainGeometries(-0.025, shorelineCuts)) {
@@ -663,8 +673,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
 
   if (treeInventory) {
     for (const source of [treeInventory, EDE_DATA.northTrees ?? []]) for (const tree of source) {
-      const manual = tree.x > -2027 && tree.x < -2013 ? WVEDE_TREE_POSITIONS.get(`${tree.x}/${tree.z}`) : undefined;
-      const verge = manual ?? streetClearance?.tree(tree);
+      const verge = treeDisplayPosition(tree, streetClearance);
       if (verge === null) continue;
       const x = verge?.[0] ?? tree.x, z = verge?.[1] ?? tree.z;
       if (!containsPlayablePoint(x, z) || waterAt(x, z)) continue;
@@ -672,14 +681,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
       if (block && !block.park && !block.sidewalk) continue;
       // Seed the phenotype at the source stem, then ground the tree at the corrected position.
       const record = source === treeInventory ? tree : { x: tree.x, z: tree.z, height: tree.h, species: 255 };
-      const site = edeTreeSite(record, terrainHeightAt(x, z));
-      const model = treeTypes?.get(`${tree.x}/${tree.z}`);
-      if (model && !site.priority) site.model = model;
-      else if (treeAI && !site.priority && record.species === 255) {
-        const prediction = treeAI.modelAt(tree.x, tree.z, woodlandComposition?.coverAt(tree.x, tree.z));
-        if (prediction) site.aiModel = prediction;
-      }
-      if (record.sources & 128) site.recordedGroup = record.seasonGroup;
+      const site = registeredTreeSite(record, terrainHeightAt(x, z), treeTypes, treeAI, woodlandComposition?.coverAt);
       if (verge) [site.x, site.z] = verge;
       parkTreeSites.push(site);
     }
@@ -695,7 +697,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
   const inMiddelpunt = (x, z) => EDE_DATA.meta.north && (x - courtX) ** 2 + (z - courtZ) ** 2 < 12.6 ** 2;
   if (EDE_DATA.meta.north) {
     const [x, z] = LUNTEREN_STRUCTURES.middelpuntLime;
-    const lime = edeTreeSite({ x, z, height: 12.0, species: 0, crownWidth: 7, seasonGroup: 4, sources: 8 }, terrainHeightAt(x, z));
+    const lime = edeTreeSite({ x, z, height: 12.0, species: 0, crownWidth: 7, seasonGroup: 0, sources: 8 }, terrainHeightAt(x, z));
     const mapped = parkTreeSites.find(tree => Math.hypot(tree.x - x, tree.z - z) < 0.25);
     if (mapped) Object.assign(mapped, lime);
     else parkTreeSites.push(lime);
@@ -755,11 +757,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
     if (nearestRoads(x, z, 20).some(q => q.dist < q.road.w / 2 + 3)) continue;
     const block = blockAt(x, z);
     if (block && !block.park && !block.sidewalk) continue;
-    const species = woodlandTreeSpecies(woodlandCover?.(x, z), x, z);
-    const tree = edeTreeSite({ x, z, height, species }, terrainHeightAt(x, z));
-    tree.generatedWoodland = true;
-    const prediction = treeAI?.modelAt(x, z, woodlandCover?.(x, z));
-    if (prediction) tree.aiModel = prediction;
+    const tree = woodlandSampleSite(x, z, height, terrainHeightAt(x, z), treeAI, woodlandCover);
     parkTreeSites.push(tree);
     indexTree(tree);
   }
@@ -817,7 +815,7 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
     }
   }
   // Infill mapped Scots pine stands after the other placement passes have claimed their sites.
-  if (woodlandComposition) {
+  if (woodlandComposition && !compact) {
     const { pineCells, step } = woodlandComposition;
     for (const [cx, cz] of pineCells) {
       const gx = cx / step, gz = cz / step;
@@ -870,10 +868,11 @@ async function buildCityGrid(scene, treeInventory, landCover, canopyDensity, rep
     get waterLevels() { return waterLevels; },
     setWaterLevels(levels) {
       for (const level of levels) {
-        const mesh = frankenengMeshes.get(level.waterId);
-        mesh.position.y = level.y;
-        // The static city scene skips automatic world-matrix updates.
-        mesh.updateMatrixWorld();
+        for (const mesh of frankenengMeshes.get(level.waterId)) {
+          mesh.position.y = level.y;
+          // The static city scene skips automatic world-matrix updates.
+          mesh.updateMatrixWorld();
+        }
       }
       waterLevels = levels;
     },

@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { attribute, color, mix, texture } from 'three/tsl';
+import { displayLight } from './tsl-materials.js';
 import { CivicBatch, civicSigns, facePanel, polygonNormal } from './ede-civic-landmarks.js';
 import { createSurveyLandmark, surveyWindow } from './ede-survey-landmark.js';
 import { terrainHeightAt } from './terrain.js';
@@ -16,6 +18,7 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
   const group = new THREE.Group();
   group.name = 'Grotestraat · Shopfronts';
   const detail = new CivicBatch(), glass = new CivicBatch(), labels = [];
+  const lighting = [], signRanks = [], lights = [];
   for (const [index, shop] of GROTESTRAAT_SHOPS.entries()) {
     const [ax, az] = shop.a, [bx, bz] = shop.b;
     const span = Math.hypot(bx - ax, bz - az);
@@ -37,10 +40,17 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
     const margin = 0.071;
     const lintel = shop.name === 'HEMA' ? 2.57 : 2.68;
     const frame = shop.frame ?? '#373839';
+    // Both halves of a shop and its lettering share one stable closing time.
+    const rank = ((index * 7 + 3) % GROTESTRAAT_SHOPS.length + 0.5) / GROTESTRAAT_SHOPS.length;
+    for (let i = 0; i < 6; i++) signRanks.push(rank);
+    const mark = (intensity) => {
+      while (lighting.length / 2 < detail.vertices.length / 3) lighting.push(rank, intensity);
+    };
     const doorWidth = Math.min(span * 0.39, span > 7 ? 1.9 : 1.53);
     const cut = span * (shop.door ?? 0.5);
     const leftDoor = cut - doorWidth / 2, rightDoor = cut + doorWidth / 2;
     panel(detail, margin, span - margin, 0.01, lintel, 0x463e35, 0.071);
+    mark(1.65);
     box(span / 2, lintel + 0.269, 0.14 - storefrontMount / 2,
       span - 2 * margin, 0.54, 0.19 + storefrontMount, shop.fascia);
     box(span / 2, lintel + 0.013, 0.18, span - 2 * margin, 0.037, 0.245, frame);
@@ -56,7 +66,9 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
     const outer = 0.319, doorGlass = 0.112;
     for (const u of [leftDoor, rightDoor]) box(u, lintel / 2, (outer + doorGlass) / 2, 0.064, lintel, outer - doorGlass, frame);
     box(cut, 0.033, (outer + doorGlass) / 2, doorWidth, 0.065, outer - doorGlass + 0.035, 0x6f685d);
+    mark(0.10);
     panel(detail, leftDoor + 0.035, rightDoor - 0.035, 0.067, lintel - 0.046, 0x565653, doorGlass, 0.7);
+    mark(0.56);
     box(cut, lintel / 2, doorGlass + 0.022, 0.048, lintel - 0.088, 0.035, frame);
     for (const side of [-1, 1]) box(cut + side * 0.115, 1.11, doorGlass + 0.05, 0.032, 0.28, 0.052, 0xb7b4a9);
 
@@ -71,6 +83,7 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
       for (let i = 1; i < panes; i++) box(left + width * i / panes, (lintel + 0.337) / 2, outer,
         0.043, lintel - 0.337, 0.049, frame);
       const displays = Math.max(1, Math.floor(width / 0.61));
+      mark(0.09);
       const shelf = ['shelves', 'tech', 'toys', 'food', 'optics'].includes(shop.display);
       if (shelf) {
         for (const height of [0.68, 1.12, 1.56]) {
@@ -97,7 +110,13 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
             .scale(0.85, 1.25, 0.63).translate(...point(u, 1.82, 0.195)), 0xc2b29d);
         }
       }
+      mark(1.12);
       box(centre, lintel - 0.145, 0.202, width * 0.85, 0.043, 0.098, 0xe5cb96);
+      mark(3.2);
+      // Aim from the lintel towards the paving. Reuse the existing local spot pool.
+      const [x, y, z] = point(centre, lintel - 0.18, 0.39);
+      const [tx, ty, tz] = point(centre, 0, 1.55);
+      lights.push({ x, y, z, tx, ty, tz, rank, intensity: Math.min(9, width * 3.2) });
     }
 
     if (shop.awning) {
@@ -109,8 +128,14 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
         point(end, high - 0.025, 0.21), point(end, low - 0.025, projection), 0x60584b);
       box(span / 2, low - 0.053, projection, end - start, 0.117, 0.058, shop.fascia);
     }
+    mark(0.05);
   }
   const fronts = detail.mesh();
+  fronts.geometry.setAttribute('shopLight', new THREE.Float32BufferAttribute(lighting, 2));
+  const light = attribute('shopLight', 'vec2');
+  const tint = mix(color(0xffc68c), color(0xfff2df), light.x);
+  fronts.material.emissiveNode = attribute('color', 'vec3').add(0.035).mul(tint)
+    .mul(light.y).mul(displayLight(light.x));
   fronts.name = 'Shopfront trim, canopies and window displays';
   fronts.userData.nearDetail = 105;
   fronts.castShadow = false;
@@ -124,11 +149,16 @@ export function buildGrotestraatShopfronts(heightAt = terrainHeightAt) {
   group.add(fronts, panes);
   const signs = civicSigns(labels, { wide: true });
   if (signs) {
+    signs.geometry.setAttribute('shopRank', new THREE.Float32BufferAttribute(signRanks, 1));
+    const { map, side, roughness } = signs.material;
+    signs.material = new THREE.MeshStandardNodeMaterial({ map, side, roughness });
+    signs.material.emissiveNode = texture(map).rgb.mul(displayLight(attribute('shopRank', 'float'))).mul(0.85);
     signs.name = 'Fitted shop signs';
     signs.userData.nearDetail = 135;
     group.add(signs);
   }
   group.userData.shopCount = labels.length;
+  group.userData.displayLights = lights;
   return group;
 }
 

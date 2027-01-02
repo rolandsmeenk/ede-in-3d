@@ -47,7 +47,7 @@ const infrastructure = new Set(['balustrade', 'guardrail', 'gutter', 'drain',
 const WASTE_COLORS = {
   residual: 0x43494a, restafval: 0x43494a, glass: 0x398253, glas: 0x398253,
   textiles: 0x806450, textile: 0x806450, textiel: 0x806450, paper: 0x316b9a, papier: 0x316b9a,
-  pmd: 0xc47736, organic: 0x638044, gft: 0x638044, 'food-waste': 0x638044,
+  pmd: 0xc47736, organic: 0x638044, gft: 0x638044, 'food-waste': 0x638044, diapers: 0x7499ba,
 };
 const PLAY_SURFACES = { sand: 0xbba984, bark: 0x84664e, gravel: 0xaca394, rubber: 0x794c45, path: 0x9d927f };
 
@@ -99,7 +99,8 @@ export async function loadEdeDetail({
     bgt && bgtStage === 'all' && municipal && 'municipal',
     bgt && bgtStage === 'all' && parcels && 'parcel', utilities && 'utility'].filter(Boolean);
   const assetUrl = (source, extension) => new URL(`../assets/${files[source]}.${extension}`, import.meta.url);
-  const extensions = { bgt: 'json.gz?v=20261127-planting-types', parcel: 'json.gz?v=20261121-map' };
+  const extensions = { bgt: 'json.gz?v=20261127-planting-types', parcel: 'json.gz?v=20261121-map',
+    municipal: 'json.gz?v=20261230-acv' };
   let nbdTexture, parcelTiles;
   const replacedBgt = new Set();
   const fullBgt = bgt && bgtStage === 'all';
@@ -1011,10 +1012,17 @@ export function buildEdeDetail(scene, features = [], { deckProfiles, mappedLamps
             }
             part(0.026, height * 0.66, 0.018, 0, height * 0.40, openingZ, 0x4e5555);
             part(width * 0.94, 0.035, depth * 0.61, 0, height * 0.988, 0, 0x404a4c);
+          } else if (feature.atlasOpening === 'doorstort') {
+            part(width * .65, height * .195, .028, 0, openingY, openingZ, 0x1b2223);
+            part(width * .7, height * .028, .065, 0, height * .88, openingZ, GALVANIZED);
+          } else if (feature.atlasOpening?.endsWith('lit')) {
+            // A metered drum with a front handle. Dimensions are illustrative.
+            part(width * .68, height * .19, .035, 0, openingY, openingZ, 0x41494b);
+            part(width * .46, height * .026, .055, 0, height * .82, openingZ, GALVANIZED);
           } else {
             part(width * 0.62, height * 0.105, 0.032, 0, openingY, openingZ, 0x1b2223);
           }
-          const streams = feature.streams ?? [];
+          const streams = feature.streams?.length ? feature.streams : feature.atlasStreams ?? [];
           for (let i = 0; i < Math.min(streams.length, 4); i++) {
             const stream = streams[i];
             if (Object.hasOwn(WASTE_COLORS, stream)) {

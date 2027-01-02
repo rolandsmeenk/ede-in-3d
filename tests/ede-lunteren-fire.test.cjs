@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
 const { loadModule } = require('./helpers/module.cjs');
+const { loadCivicLandmarks } = require('./helpers/civic-landmarks.cjs');
 
 test('Lunteren fire station keeps its surveyed silhouette, grounded collider and open approach', async () => {
   const three = await import('../vendor/three/build/three.webgpu.js');
@@ -17,10 +18,8 @@ test('Lunteren fire station keeps its surveyed silhouette, grounded collider and
   const terrain = { getTerrain: () => field, terrainHeightAt: (x, z) => sampleTerrain(field, x, z) };
   const load = (name, imports) => loadModule(readFileSync(join(__dirname, '../js', name), 'utf8'),
     { imports, filename: name });
-  const civic = load('ede-civic-landmarks.js', {
+  const civic = loadCivicLandmarks({
     'three/webgpu': three, 'three/tsl': tsl, './terrain.js': terrain,
-    './bag3d.js': {}, './ede-grade.js': {}, './ede-geodata.js': { EDE_DATA: {} },
-    './ede-wind-props.js': {}, './aerial-colors.js': {}, './ede-facades.js': {}, './ede-facade-material.js': {},
   });
   const survey = load('ede-survey-landmark.js', { './ede-civic-landmarks.js': civic, './terrain.js': terrain });
   const { createLunterenFireStation } = load('ede-lunteren-fire.js', {

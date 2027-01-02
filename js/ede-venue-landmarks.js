@@ -199,7 +199,7 @@ function steppedApron(group, batch, frame, width, inner, outer, highest, tread, 
   group.userData.platforms.push(...levels.map((step, i) => ({ id: `${group.name}-entry-${i}`, ...step })));
 }
 
-export function createReehorst() {
+export function createReehorst(mappedStairs = false) {
   return buildVenue('De ReeHorst', REEHORST, {
     wall: (points, frame) => !(frame?.high > 8) && Math.max(...points.map(p => p[0])) > -19
       ? 0xe1ddd1 : frame?.high > 16 ? 0x8e8b87 : 0xa0958b,
@@ -249,7 +249,8 @@ export function createReehorst() {
     panel(trim, entryFrame, 0, w, soffit, canopyTop + 0.03, 0xcac6b8, 4.18);
     label(labels, entryFrame, mid, w * 0.87, canopyTop + 0.09, canopyTop + 0.78, 'DE REEHORST', '#d9d5c8', '#b33e34', 4.29);
     // AHN's public forecourt is about 0.45 m below the surveyed door landing.
-    steppedApron(group, trim, entryFrame, w - 0.10, 0.46, 5.34, floor, 0.13, 4, 0x827873);
+    if (mappedStairs) steppedApron(group, trim, entryFrame, w - 0.10, 0.46, 3.52, floor, 0.13, 1, 0x827873);
+    else steppedApron(group, trim, entryFrame, w - 0.10, 0.46, 5.34, floor, 0.13, 4, 0x827873);
     const sign = wallFrame([[8.0,-2.12,2404.7],[7.8,-2.12,2402.4],[7.8,1.4,2402.4],[8.0,1.4,2404.7]]);
     panel(trim, sign, 0, sign.width, -2.04, 1.02, 0x242828, 0.083);
     label(labels, sign, sign.width * 0.5, sign.width - 0.24, 0.19, 0.85, 'ReeHorst', '#8b202b', '#f2e3ce', 0.099);

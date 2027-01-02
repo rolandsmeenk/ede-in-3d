@@ -35,13 +35,14 @@ export function surveyOpeningFits(wall, u, v, lo, hi) {
 }
 
 export function surveyWindow(wall, u, v, lo, hi, {
-  color = 0x435963, frame = 0xafa99b, columns = 1, rows = 1,
+  color = 0x435963, frame = 0xafa99b, columns = 1, rows = 1, storefront = false,
 } = {}) {
   if (!surveyOpeningFits(wall, u, v, lo, hi)) return false;
   const rim = Math.min(0.055, (v - u) / 8, (hi - lo) / 8);
   const { trim, a, b, normal, width } = wall;
   faceWindow(trim, a, b, normal, u / width, v / width, lo, hi, {
     color, frame, columns, rows, border: [rim, rim],
+    displayRank: storefront ? Math.abs(Math.sin(a.x * 17 + a.z * 31) * 4859) % 1 : undefined,
   });
   return true;
 }

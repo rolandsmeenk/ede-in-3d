@@ -7,7 +7,7 @@ import { terrainHeightAt } from './terrain.js';
 import { createWindFlag } from './ede-wind-props.js';
 import { sampleRoofColor } from './aerial-colors.js';
 import { applyBagFacades, loadEdeFacades } from './ede-facades.js';
-import { buildFacadeMaskAtlas, createBagFacadeMaterial, createFacadeSurfaceTexture, projectFacadeUv } from './ede-facade-material.js';
+import { buildFacadeMaskAtlas, createBagFacadeMaterial, createFacadeSurfaceTexture, displayEmission, projectFacadeUv } from './ede-facade-material.js';
 import { roofSurfaceColor, roofSurfaceStyle } from './ede-roof-surface.js';
 
 const coffee = 0x726a63, grey = 0x706c69, dark = 0x333a3b, glass = 0x648994;
@@ -512,7 +512,7 @@ export function polygonNormal(points) {
 }
 
 // Integrate the pane over a screen pixel so narrow frames and muntins converge to their average colour.
-function paneCoverage(position, border, repeat, gap) {
+export function paneCoverage(position, border, repeat, gap) {
   const halfPixel = fwidth(position).mul(0.5).max(0.00005).toVar();
   const lo = position.sub(halfPixel).max(0).toVar();
   const hi = position.add(halfPixel).min(1).toVar();
@@ -524,7 +524,12 @@ function paneCoverage(position, border, repeat, gap) {
   return clamp(integral(end).sub(integral(start)).div(hi.sub(lo).max(0.00005).mul(count)), 0, 1);
 }
 
-function civicMaterial(windows, styledRoof) {
+export function civicGlass(opening, grid) {
+  return paneCoverage(opening.x, opening.z, grid.x, grid.z)
+    .mul(paneCoverage(opening.y, opening.w, grid.y, grid.w));
+}
+
+function civicMaterial(windows, styledRoof, displays) {
   // colorNode reads the vertex tint for every batch. Enabling vertexColors would multiply it in again.
   const material = new THREE.MeshStandardNodeMaterial();
   const sheen = attribute('civicGloss', 'float');
@@ -533,11 +538,14 @@ function civicMaterial(windows, styledRoof) {
   if (windows) {
     const opening = attribute('civicWindow', 'vec4');
     const grid = attribute('civicWindowGrid', 'vec4');
-    const glass = paneCoverage(opening.x, opening.z, grid.x, grid.z)
-      .mul(paneCoverage(opening.y, opening.w, grid.y, grid.w));
+    const glass = civicGlass(opening, grid);
     const frame = glass.oneMinus().mul(grid.x.min(1)).toVar();
     material.colorNode = mix(color, attribute('civicWindowFrame', 'vec3'), frame);
     material.roughnessNode = mix(0.86, 0.26, sheen.mul(frame.oneMinus()));
+    if (displays) {
+      const rank = attribute('shopRank', 'float');
+      material.emissiveNode = displayEmission(glass, rank.max(0), opening.y).mul(rank.greaterThanEqual(0).select(1, 0));
+    }
   } else {
     material.colorNode = color;
     material.roughnessNode = mix(0.86, 0.26, sheen);
@@ -569,7 +577,14 @@ export class CivicBatch {
     this.triangle(a, c, d, color, sheen);
   }
 
-  window(a, b, c, d, { color, frame, columns = 1, rows = 1, border, mullions = border, sheen = 0.75 }) {
+  // Some apartments have custom glazing built from several panes or a solid
+  // instead of a standard window. Keep its vertices on one light switch.
+  markApartment(start, shared = false) {
+    const end = this.vertices.length;
+    if (end > start) (this.geometry.userData.apartmentPanes ??= []).push([start / 3, end / 3, shared]);
+  }
+
+  window(a, b, c, d, { color, frame, columns = 1, rows = 1, border, mullions = border, sheen = 0.75, displayRank }) {
     const start = this.vertices.length / 3;
     const width = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const height = d[1] - a[1];
@@ -578,7 +593,7 @@ export class CivicBatch {
     this.quad(a, b, c, d, color, sheen);
     this.tint.set(frame);
     this.windows.push({
-      start,
+      start, displayRank,
       border: border.map((value, axis) => Math.min(0.5, value / size[axis])),
       grid: [...repeats, ...mullions.map((value, axis) => Math.min(0.5, value * repeats[axis] / (2 * size[axis])))],
       frame: this.tint.toArray(),
@@ -668,7 +683,15 @@ export class CivicBatch {
       geometry.setAttribute('civicWindowGrid', new THREE.InterleavedBufferAttribute(attributes, 4, 4));
       geometry.setAttribute('civicWindowFrame', new THREE.InterleavedBufferAttribute(attributes, 3, 8));
     }
-    const mesh = new THREE.Mesh(geometry, civicMaterial(this.windows.length > 0, this.styledTriangles.length > 0));
+    const displays = this.windows.some(w => w.displayRank !== undefined);
+    if (displays) {
+      const ranks = new Float32Array(this.vertices.length / 3).fill(-1);
+      for (const { start, displayRank } of this.windows) {
+        if (displayRank !== undefined) ranks.fill(displayRank, start, start + 6);
+      }
+      geometry.setAttribute('shopRank', new THREE.BufferAttribute(ranks, 1));
+    }
+    const mesh = new THREE.Mesh(geometry, civicMaterial(this.windows.length > 0, this.styledTriangles.length > 0, displays));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
@@ -1112,6 +1135,8 @@ function detailCulturaFront(mesh, baseY) {
       if (measured?.matched.length !== walls.length) {
         geometry.dispose();
         atlas.texture.dispose();
+        atlas.displays?.dispose();
+        atlas.rooms?.dispose();
         atlas.palette.dispose();
         return;
       }
